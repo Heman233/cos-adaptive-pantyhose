@@ -1,0 +1,2806 @@
+#include "pch.h"
+
+#include "CosAdaptive.h"
+
+#include "SKEEIntegration.h"
+
+#include <bcrypt.h>
+
+namespace {
+
+constexpr std::string_view kDataRoot = "Data/SKSE/Plugins/CosAdaptivePantyhose"sv;
+constexpr std::string_view kBaselineFile = "baseline.json"sv;
+constexpr std::string_view kOverridesFile = "overrides.json"sv;
+constexpr std::string_view kSettingsFile = "settings.ini"sv;
+constexpr std::string_view kStateFile = "state.json"sv;
+constexpr std::string_view kAssetMorphIndexFile = "asset-morph-index.json"sv;
+constexpr std::string_view kProfilesDirectory = "profiles"sv;
+constexpr std::string_view kLegacyCosProfileId = "cos-caenarvon"sv;
+
+using CosAdaptive::MorphChannel;
+using CosAdaptive::StockingProfile;
+using CosAdaptive::UnknownShoeStrategy;
+
+struct ArmorIdentity {
+    RE::TESObjectARMO* armor = nullptr;
+    std::string key;
+    std::string normalizedKey;
+    std::string plugin;
+    std::string localFormId;
+    std::string editorId;
+    std::string name;
+    std::vector<std::string> models;
+    std::vector<std::string> assetKeys;
+};
+
+struct ShoeResolution {
+    std::optional<float> heelElevation;
+    std::unordered_map<std::string, float> learnedChannels;
+    std::string category;
+    std::string source;
+    std::string detail;
+    std::string reason;
+    float confidence = 0.0F;
+};
+
+auto FindLoadedMorphProvider() -> std::optional<std::string>
+{
+    static constexpr std::array kKnownProviders{
+        std::pair{L"AdeptivePantyhose_SE.dll"sv, "AdeptivePantyhose_SE.dll"sv},
+        std::pair{L"AdeptivePantyhose_SE_Log.dll"sv, "AdeptivePantyhose_SE_Log.dll"sv},
+        std::pair{L"AdeptivePantyhose_AE.dll"sv, "AdeptivePantyhose_AE.dll"sv},
+        std::pair{L"AdeptivePantyhose_AE_Log.dll"sv, "AdeptivePantyhose_AE_Log.dll"sv},
+        std::pair{
+            L"Automatic_Stocking_Adaptation_for_Heel.dll"sv,
+            "Automatic_Stocking_Adaptation_for_Heel.dll"sv,
+        },
+    };
+
+    for (const auto& [moduleName, displayName] : kKnownProviders) {
+        if (::GetModuleHandleW(moduleName.data()) != nullptr) {
+            return std::string{displayName};
+        }
+    }
+    return std::nullopt;
+}
+
+auto CaseFoldAscii(std::string_view a_value) -> std::string
+{
+    std::string result{a_value};
+    std::ranges::transform(result, result.begin(), [](unsigned char a_char) {
+        return static_cast<char>(std::tolower(a_char));
+    });
+    return result;
+}
+
+auto Sha256File(const fs::path& a_path) -> std::optional<std::string>
+{
+    std::ifstream input{a_path, std::ios::binary};
+    if (!input) {
+        return std::nullopt;
+    }
+
+    BCRYPT_ALG_HANDLE algorithm{};
+    BCRYPT_HASH_HANDLE hash{};
+    const auto cleanup = [&]() {
+        if (hash != nullptr) {
+            ::BCryptDestroyHash(hash);
+            hash = nullptr;
+        }
+        if (algorithm != nullptr) {
+            ::BCryptCloseAlgorithmProvider(algorithm, 0);
+            algorithm = nullptr;
+        }
+    };
+
+    if (::BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    DWORD objectLength = 0;
+    DWORD resultLength = 0;
+    if (::BCryptGetProperty(algorithm,
+                            BCRYPT_OBJECT_LENGTH,
+                            reinterpret_cast<PUCHAR>(&objectLength),
+                            sizeof(objectLength),
+                            &resultLength,
+                            0) != 0) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    DWORD digestLength = 0;
+    if (::BCryptGetProperty(algorithm,
+                            BCRYPT_HASH_LENGTH,
+                            reinterpret_cast<PUCHAR>(&digestLength),
+                            sizeof(digestLength),
+                            &resultLength,
+                            0) != 0) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> hashObject(objectLength);
+    if (::BCryptCreateHash(algorithm,
+                           &hash,
+                           hashObject.data(),
+                           static_cast<ULONG>(hashObject.size()),
+                           nullptr,
+                           0,
+                           0) != 0) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    std::array<uint8_t, 64 * 1024> buffer{};
+    while (input) {
+        input.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
+        const auto count = static_cast<ULONG>(input.gcount());
+        if (count > 0 &&
+            ::BCryptHashData(hash, buffer.data(), count, 0) != 0) {
+            cleanup();
+            return std::nullopt;
+        }
+    }
+    if (!input.eof()) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> digest(digestLength);
+    if (::BCryptFinishHash(hash, digest.data(), static_cast<ULONG>(digest.size()), 0) != 0) {
+        cleanup();
+        return std::nullopt;
+    }
+    cleanup();
+
+    std::string result;
+    result.reserve(digest.size() * 2);
+    for (const auto byte : digest) {
+        result += std::format("{:02X}", byte);
+    }
+    return result;
+}
+
+auto NormalizeModelPath(std::string_view a_path) -> std::string
+{
+    std::string result{a_path};
+    std::ranges::replace(result, '\\', '/');
+    result = CaseFoldAscii(result);
+    constexpr std::string_view kMeshesPrefix = "meshes/";
+    if (result.starts_with(kMeshesPrefix)) {
+        result.erase(0, kMeshesPrefix.size());
+    }
+    return result;
+}
+
+auto NormalizeFormKey(std::string_view a_key) -> std::string
+{
+    return CaseFoldAscii(a_key);
+}
+
+auto AssetKeyForModel(std::string_view a_plugin, std::string_view a_model) -> std::string
+{
+    auto path = NormalizeModelPath(a_model);
+    const auto slash = path.find_last_of('/');
+    if (slash != std::string::npos) {
+        path.erase(0, slash + 1);
+    }
+    const auto dot = path.find_last_of('.');
+    if (dot != std::string::npos) {
+        path.erase(dot);
+    }
+    return CaseFoldAscii(std::format("{}|{}", a_plugin, path));
+}
+
+auto NowUtc() -> std::string
+{
+    const auto now = std::chrono::system_clock::now();
+    const auto time = std::chrono::system_clock::to_time_t(now);
+    std::tm utc{};
+    gmtime_s(&utc, &time);
+
+    char buffer[32]{};
+    std::strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", &utc);
+    return buffer;
+}
+
+auto ConfigPath(std::string_view a_fileName) -> fs::path
+{
+    return fs::path{kDataRoot} / a_fileName;
+}
+
+auto JsonString(const json& a_node, std::string_view a_key, std::string a_default = {}) -> std::string
+{
+    const auto iter = a_node.find(a_key);
+    if (iter == a_node.end() || !iter->is_string()) {
+        return a_default;
+    }
+    return iter->get<std::string>();
+}
+
+auto JsonBool(const json& a_node, std::string_view a_key, bool a_default) -> bool
+{
+    const auto iter = a_node.find(a_key);
+    if (iter == a_node.end() || !iter->is_boolean()) {
+        return a_default;
+    }
+    return iter->get<bool>();
+}
+
+auto JsonFloat(const json& a_node, std::string_view a_key, float a_default) -> float
+{
+    const auto iter = a_node.find(a_key);
+    if (iter == a_node.end() || !iter->is_number()) {
+        return a_default;
+    }
+    return iter->get<float>();
+}
+
+auto JsonInt(const json& a_node, std::string_view a_key, int a_default) -> int
+{
+    const auto iter = a_node.find(a_key);
+    if (iter == a_node.end() || !iter->is_number_integer()) {
+        return a_default;
+    }
+    return iter->get<int>();
+}
+
+auto ParseUnknownShoeStrategy(std::string_view a_value) -> UnknownShoeStrategy
+{
+    const auto value = CaseFoldAscii(a_value);
+    if (value == "manual_required") {
+        return UnknownShoeStrategy::kManualRequired;
+    }
+    if (value == "treat_as_flat") {
+        return UnknownShoeStrategy::kTreatAsFlat;
+    }
+    if (value == "treat_as_high") {
+        return UnknownShoeStrategy::kTreatAsHigh;
+    }
+    if (value == "preserve_last") {
+        return UnknownShoeStrategy::kPreserveLast;
+    }
+    return UnknownShoeStrategy::kUnresolvedNoWrite;
+}
+
+auto UnknownShoeStrategyName(UnknownShoeStrategy a_strategy) -> std::string_view
+{
+    switch (a_strategy) {
+        case UnknownShoeStrategy::kManualRequired:
+            return "manual_required"sv;
+        case UnknownShoeStrategy::kTreatAsFlat:
+            return "treat_as_flat"sv;
+        case UnknownShoeStrategy::kTreatAsHigh:
+            return "treat_as_high"sv;
+        case UnknownShoeStrategy::kPreserveLast:
+            return "preserve_last"sv;
+        default:
+            return "unresolved_no_write"sv;
+    }
+}
+
+auto UnknownShoeStrategyDisplay(UnknownShoeStrategy a_strategy) -> std::string_view
+{
+    switch (a_strategy) {
+        case UnknownShoeStrategy::kManualRequired:
+            return "仅玩家校准"sv;
+        case UnknownShoeStrategy::kTreatAsFlat:
+            return "显式按平底"sv;
+        case UnknownShoeStrategy::kTreatAsHigh:
+            return "显式按高跟"sv;
+        case UnknownShoeStrategy::kPreserveLast:
+            return "保留上次值"sv;
+        default:
+            return "未知鞋不写入"sv;
+    }
+}
+
+auto EvaluateChannel(const MorphChannel& a_channel, float a_heelElevation) -> float
+{
+    if (a_channel.points.empty()) {
+        return 0.0F;
+    }
+    if (a_heelElevation <= a_channel.points.front().heelElevation) {
+        return std::clamp(a_channel.points.front().value, a_channel.min, a_channel.max);
+    }
+    for (std::size_t index = 1; index < a_channel.points.size(); ++index) {
+        const auto& right = a_channel.points[index];
+        const auto& left = a_channel.points[index - 1];
+        if (a_heelElevation <= right.heelElevation) {
+            const auto span = right.heelElevation - left.heelElevation;
+            const auto alpha = span > 0.00001F ? (a_heelElevation - left.heelElevation) / span : 0.0F;
+            return std::clamp(std::lerp(left.value, right.value, alpha), a_channel.min, a_channel.max);
+        }
+    }
+    const auto value = a_channel.points.back().value;
+    return value < a_channel.min ? a_channel.min : (value > a_channel.max ? a_channel.max : value);
+}
+
+auto HasAnyToken(std::string_view a_haystack, const std::vector<std::string>& a_needles) -> bool
+{
+    const auto haystack = CaseFoldAscii(a_haystack);
+    return std::ranges::any_of(a_needles, [&](const auto& needle) {
+        return !needle.empty() && haystack.contains(CaseFoldAscii(needle));
+    });
+}
+
+auto EqualsAnyFold(std::string_view a_value, const std::vector<std::string>& a_expected) -> bool
+{
+    const auto value = CaseFoldAscii(a_value);
+    return std::ranges::any_of(a_expected, [&](const auto& expected) {
+        return !expected.empty() && CaseFoldAscii(expected) == value;
+    });
+}
+
+auto ParseSlot(std::string_view a_name) -> std::optional<RE::BGSBipedObjectForm::BipedObjectSlot>
+{
+    using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+    static constexpr std::array kSlots{
+        std::pair{"kHead"sv, Slot::kHead},
+        std::pair{"kHair"sv, Slot::kHair},
+        std::pair{"kBody"sv, Slot::kBody},
+        std::pair{"kHands"sv, Slot::kHands},
+        std::pair{"kForearms"sv, Slot::kForearms},
+        std::pair{"kAmulet"sv, Slot::kAmulet},
+        std::pair{"kRing"sv, Slot::kRing},
+        std::pair{"kFeet"sv, Slot::kFeet},
+        std::pair{"kCalves"sv, Slot::kCalves},
+        std::pair{"kShield"sv, Slot::kShield},
+        std::pair{"kTail"sv, Slot::kTail},
+        std::pair{"kLongHair"sv, Slot::kLongHair},
+        std::pair{"kCirclet"sv, Slot::kCirclet},
+        std::pair{"kEars"sv, Slot::kEars},
+        std::pair{"kModMouth"sv, Slot::kModMouth},
+        std::pair{"kModNeck"sv, Slot::kModNeck},
+        std::pair{"kModChest"sv, Slot::kModChestPrimary},
+        std::pair{"kModChestPrimary"sv, Slot::kModChestPrimary},
+        std::pair{"kModChestSecondary"sv, Slot::kModChestSecondary},
+        std::pair{"kModBack"sv, Slot::kModBack},
+        std::pair{"kModMisc"sv, Slot::kModMisc1},
+        std::pair{"kModMisc1"sv, Slot::kModMisc1},
+        std::pair{"kModMisc2"sv, Slot::kModMisc2},
+        std::pair{"kModPelvis"sv, Slot::kModPelvisPrimary},
+        std::pair{"kModPelvisPrimary"sv, Slot::kModPelvisPrimary},
+        std::pair{"kModPelvisSecondary"sv, Slot::kModPelvisSecondary},
+        std::pair{"kModLegRight"sv, Slot::kModLegRight},
+        std::pair{"kModLegLeft"sv, Slot::kModLegLeft},
+        std::pair{"kModShoulder"sv, Slot::kModShoulder},
+        std::pair{"kModArmLeft"sv, Slot::kModArmLeft},
+        std::pair{"kModArmRight"sv, Slot::kModArmRight},
+    };
+    for (const auto& [name, slot] : kSlots) {
+        if (CaseFoldAscii(a_name) == CaseFoldAscii(name)) {
+            return slot;
+        }
+    }
+    return std::nullopt;
+}
+
+auto WornArmorForSlot(RE::Actor& a_actor, std::string_view a_slotName) -> RE::TESObjectARMO*
+{
+    const auto parsed = ParseSlot(a_slotName);
+    return parsed.has_value() ? a_actor.GetWornArmor(*parsed) : nullptr;
+}
+
+auto ProfileMatches(const StockingProfile& a_profile,
+                    std::string_view a_stockingKey,
+                    std::string_view a_editorId,
+                    const std::vector<std::string>& a_assetKeys) -> bool
+{
+    if (!a_profile.enabled) {
+        return false;
+    }
+    if (a_profile.matchAll) {
+        return true;
+    }
+
+    const auto normalizedKey = NormalizeFormKey(a_stockingKey);
+    if (!normalizedKey.empty()) {
+        for (const auto& key : a_profile.stockingKeys) {
+            if (NormalizeFormKey(key) == normalizedKey) {
+                return true;
+            }
+        }
+    }
+    if (!a_editorId.empty() && EqualsAnyFold(a_editorId, a_profile.stockingEditorIds)) {
+        return true;
+    }
+    for (const auto& assetKey : a_assetKeys) {
+        for (const auto& expected : a_profile.stockingAssetKeys) {
+            if (CaseFoldAscii(assetKey) == CaseFoldAscii(expected)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+auto ProfileSpecificity(const StockingProfile& a_profile,
+                        std::string_view a_stockingKey,
+                        std::string_view a_editorId,
+                        const std::vector<std::string>& a_assetKeys) -> int
+{
+    const auto normalizedKey = NormalizeFormKey(a_stockingKey);
+    for (const auto& key : a_profile.stockingKeys) {
+        if (!normalizedKey.empty() && NormalizeFormKey(key) == normalizedKey) {
+            return 4;
+        }
+    }
+    if (!a_editorId.empty() && EqualsAnyFold(a_editorId, a_profile.stockingEditorIds)) {
+        return 3;
+    }
+    for (const auto& assetKey : a_assetKeys) {
+        for (const auto& expected : a_profile.stockingAssetKeys) {
+            if (CaseFoldAscii(assetKey) == CaseFoldAscii(expected)) {
+                return 2;
+            }
+        }
+    }
+    return a_profile.matchAll ? 1 : 0;
+}
+
+auto ReadJson(const fs::path& a_path, json& a_out) -> bool
+{
+    std::ifstream input{a_path, std::ios::binary};
+    if (!input) {
+        return false;
+    }
+
+    try {
+        input >> a_out;
+        return !input.fail();
+    } catch (const std::exception& e) {
+        logger::error("JSON parse failed for '{}': {}", a_path.string(), e.what());
+        return false;
+    }
+}
+
+auto WriteTextAtomic(const fs::path& a_path, std::string_view a_content, bool a_makeBackup) -> bool
+{
+    std::error_code ec;
+    fs::create_directories(a_path.parent_path(), ec);
+    if (ec) {
+        logger::error("Could not create config directory '{}': {}", a_path.parent_path().string(), ec.message());
+        return false;
+    }
+
+    const auto tempPath = fs::path{a_path.string() + ".tmp"};
+    {
+        std::ofstream output{tempPath, std::ios::binary | std::ios::trunc};
+        if (!output) {
+            logger::error("Could not open temporary file '{}'", tempPath.string());
+            return false;
+        }
+        output.write(a_content.data(), static_cast<std::streamsize>(a_content.size()));
+        output.flush();
+        if (!output) {
+            logger::error("Could not fully write temporary file '{}'", tempPath.string());
+            fs::remove(tempPath, ec);
+            return false;
+        }
+    }
+
+    if (a_makeBackup && fs::exists(a_path, ec) && !ec) {
+        const auto backupPath = fs::path{a_path.string() + ".bak"};
+        if (!::CopyFileW(a_path.c_str(), backupPath.c_str(), FALSE)) {
+            logger::warn("Could not create backup '{}'; continuing without replacing it", backupPath.string());
+        }
+    }
+
+    if (!::MoveFileExW(tempPath.c_str(), a_path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        const auto error = ::GetLastError();
+        logger::error("Atomic replace failed for '{}' (Win32={})", a_path.string(), error);
+        fs::remove(tempPath, ec);
+        return false;
+    }
+
+    return true;
+}
+
+auto CollectArmorModels(RE::TESObjectARMO* a_armor) -> std::vector<std::string>
+{
+    std::vector<std::string> models;
+    if (a_armor == nullptr) {
+        return models;
+    }
+
+    std::unordered_set<std::string> seen;
+    for (auto* addon : a_armor->armorAddons) {
+        if (addon == nullptr) {
+            continue;
+        }
+
+        for (const auto sex : {RE::SEXES::kMale, RE::SEXES::kFemale}) {
+            const char* model = addon->bipedModels[sex].GetModel();
+            if (model == nullptr || model[0] == '\0') {
+                continue;
+            }
+
+            auto normalized = NormalizeModelPath(model);
+            if (seen.insert(normalized).second) {
+                models.emplace_back(std::move(normalized));
+            }
+        }
+    }
+    return models;
+}
+
+auto MakeArmorIdentity(RE::TESObjectARMO* a_armor) -> ArmorIdentity
+{
+    ArmorIdentity identity;
+    if (a_armor == nullptr) {
+        return identity;
+    }
+
+    identity.armor = a_armor;
+    auto* file = a_armor->GetFile(0);
+    if (file == nullptr) {
+        file = a_armor->GetFile(-1);
+    }
+
+    if (file == nullptr || file->GetFilename().empty()) {
+        return identity;
+    }
+
+    identity.plugin = file->GetFilename();
+    identity.localFormId = std::format("{:06X}", a_armor->GetLocalFormID() & 0xFFFFFF);
+    identity.key = std::format("{}|{}", identity.plugin, identity.localFormId);
+    identity.normalizedKey = NormalizeFormKey(identity.key);
+
+    if (const char* editorId = a_armor->GetFormEditorID(); editorId != nullptr) {
+        identity.editorId = editorId;
+    }
+    if (const char* name = a_armor->GetName(); name != nullptr) {
+        identity.name = name;
+    }
+    identity.models = CollectArmorModels(a_armor);
+    std::unordered_set<std::string> seenAssetKeys;
+    for (const auto& model : identity.models) {
+        const auto assetKey = AssetKeyForModel(identity.plugin, model);
+        if (seenAssetKeys.insert(assetKey).second) {
+            identity.assetKeys.emplace_back(assetKey);
+        }
+    }
+    return identity;
+}
+
+auto IsFlat(float a_value) -> bool
+{
+    return std::abs(a_value) < 0.00001F;
+}
+
+}  // namespace
+
+namespace CosAdaptive {
+
+auto Manager::GetSingleton() -> Manager&
+{
+    static Manager s_singleton;
+    return s_singleton;
+}
+
+auto Manager::ConfigDirectory() const -> fs::path
+{
+    HMODULE module = ::GetModuleHandleW(L"CosAdaptivePantyhose.dll");
+    if (module != nullptr) {
+        std::wstring modulePath(32768, L'\0');
+        const auto length = ::GetModuleFileNameW(module, modulePath.data(), static_cast<DWORD>(modulePath.size()));
+        if (length > 0 && length < modulePath.size()) {
+            modulePath.resize(length);
+            return fs::path{modulePath}.parent_path() / "CosAdaptivePantyhose";
+        }
+    }
+    return fs::path{kDataRoot};
+}
+
+void Manager::Load()
+{
+    if (m_loaded.exchange(true)) {
+        return;
+    }
+
+    logger::info("Plugin version: {}", kPluginVersion);
+    logger::info("Configuration directory: {}", ConfigDirectory().string());
+
+    LoadSettings();
+    LoadAppliedChannelLedger();
+    LoadAssetMorphIndex();
+    LoadProfileVerification();
+    LoadBaseline();
+    LoadProfiles();
+    if (m_dataValid) {
+        LoadOverrides();
+    }
+
+    if (const auto provider = FindLoadedMorphProvider(); provider.has_value()) {
+        m_conflictProvider = *provider;
+        m_legacyConflict = true;
+    }
+    if (m_legacyConflict) {
+        logger::error(
+            "Known morph provider '{}' is loaded. Automatic morph writes are paused to prevent "
+            "two providers from fighting over the same morph.",
+            m_conflictProvider);
+    }
+
+    {
+        std::scoped_lock lock{m_mutex};
+        const auto skee = SKEEIntegration::GetSingleton().IsAvailable();
+        m_snapshot.dataLoaded = true;
+        m_snapshot.dataValid = m_dataValid;
+        m_snapshot.skeeAvailable = skee;
+        m_snapshot.legacyConflict = m_legacyConflict;
+        m_snapshot.conflictProvider = m_conflictProvider;
+        m_snapshot.lastAction = "初始化";
+        if (m_settings.safeUninstallMode) {
+            m_snapshot.status = "安全卸载模式已启用：自动 morph 写入暂停";
+        } else if (!m_dataValid) {
+            m_snapshot.status = "baseline.json 加载失败，自动匹配已禁用";
+        } else if (m_legacyConflict) {
+            m_snapshot.status = "检测到已知 morph 提供者，自动匹配已暂停";
+        } else if (!skee) {
+            m_snapshot.status = "SKEE BodyMorph 不可用";
+        } else {
+            m_snapshot.status = "数据已加载，等待进入游戏";
+        }
+        if (m_profileErrorCount > 0) {
+            m_snapshot.status += std::format("；{} 个 profile 校验失败，详见日志", m_profileErrorCount);
+        }
+    }
+
+    AppendActivity(std::format("初始化完成：袜子白名单 {} 条，内置鞋 {} 条，profile {} 个，玩家覆盖 {} 条",
+                               m_activeStockings.size(),
+                               m_baselineShoes.size(),
+                               m_profiles.size(),
+                               m_overrides.size()));
+    logger::info("Runtime data: activeStockings={} shoes={} profiles={} overrides={} configDir={}",
+                 m_activeStockings.size(),
+                 m_baselineShoes.size(),
+                 m_profiles.size(),
+                 m_overrides.size(),
+                 ConfigDirectory().string());
+    {
+        std::scoped_lock lock{m_mutex};
+        if (m_appliedChannelLedgerDirty && !SaveAppliedChannelLedgerLocked()) {
+            logger::error("Could not persist the initial applied-channel ledger");
+        }
+        m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
+    }
+}
+
+void Manager::LoadSettings()
+{
+    Settings settings{};
+    CSimpleIniA ini;
+    ini.SetUnicode();
+
+    const auto path = ConfigPath(kSettingsFile);
+    if (ini.LoadFile(path.string().c_str()) >= 0) {
+        settings.realTimePreview = ini.GetBoolValue("General", "EnableRealTimePreview", true);
+        settings.userOverrides = ini.GetBoolValue("General", "EnableUserOverrides", true);
+        settings.builtInData = ini.GetBoolValue("General", "EnableBuiltInData", true);
+        settings.debugLogging = ini.GetBoolValue("General", "DebugLogging", true);
+        settings.safeUninstallMode = ini.GetBoolValue("General", "SafeUninstallPending", false);
+        if (const char* preferred = ini.GetValue("General", "PreferredProfile", "");
+            preferred != nullptr) {
+            settings.preferredProfile = preferred;
+        }
+        if (const char* strategy = ini.GetValue("General", "UnknownShoeStrategy", "unresolved_no_write");
+            strategy != nullptr) {
+            settings.unknownShoeStrategy = ParseUnknownShoeStrategy(strategy);
+        }
+    } else {
+        logger::warn("settings.ini missing or unreadable; defaults are active");
+    }
+
+    {
+        std::scoped_lock lock{m_mutex};
+        m_settings = settings;
+    }
+
+    if (auto loggerPtr = spdlog::default_logger(); loggerPtr) {
+        loggerPtr->set_level(settings.debugLogging ? spdlog::level::debug : spdlog::level::info);
+    }
+}
+
+void Manager::LoadBaseline()
+{
+    json root;
+    const auto path = ConfigPath(kBaselineFile);
+    if (!ReadJson(path, root)) {
+        logger::critical("Required baseline file is missing or invalid: '{}'", path.string());
+        m_dataValid = false;
+        return;
+    }
+
+    if (!root.is_object()) {
+        logger::critical("baseline.json root is not an object");
+        m_dataValid = false;
+        return;
+    }
+
+    const auto schemaVersion = root.value("schemaVersion", 0);
+    if (schemaVersion != 1) {
+        logger::critical("Unsupported baseline schemaVersion {} in '{}'", schemaVersion, path.string());
+        m_dataValid = false;
+        return;
+    }
+
+    float defaultNoheel = 1.0F;
+    if (const auto defaultsIter = root.find("defaults");
+        defaultsIter != root.end() && defaultsIter->is_object()) {
+        const auto parsedDefault = JsonFloat(*defaultsIter, "noheel", defaultNoheel);
+        if (std::isfinite(parsedDefault)) {
+            defaultNoheel = parsedDefault;
+        } else {
+            logger::warn("baseline defaults.noheel is not finite; using 1.000");
+        }
+    } else {
+        logger::warn("baseline defaults.noheel is missing; using 1.000 for barefoot adaptation");
+    }
+
+    std::unordered_map<std::string, std::string> shoeAssets;
+    if (const auto assetsIter = root.find("shoeAssets"); assetsIter != root.end() && assetsIter->is_array()) {
+        for (const auto& asset : *assetsIter) {
+            if (!asset.is_object()) {
+                continue;
+            }
+            const auto assetKey = JsonString(asset, "assetKey");
+            const auto nif = JsonString(asset, "nif");
+            if (!assetKey.empty() && !nif.empty()) {
+                shoeAssets.emplace(CaseFoldAscii(assetKey), nif);
+            }
+        }
+    }
+
+    std::unordered_map<std::string, std::string> stockings;
+    if (const auto stockingsIter = root.find("stockings"); stockingsIter != root.end() && stockingsIter->is_array()) {
+        for (const auto& stocking : *stockingsIter) {
+            if (!stocking.is_object() || !JsonBool(stocking, "enabled", false)) {
+                continue;
+            }
+            const auto key = JsonString(stocking, "key");
+            if (!key.empty()) {
+                stockings.emplace(NormalizeFormKey(key), key);
+            }
+        }
+    }
+
+    std::unordered_map<std::string, ShoeRecord> shoes;
+    if (const auto shoesIter = root.find("shoes"); shoesIter != root.end() && shoesIter->is_array()) {
+        for (const auto& shoe : *shoesIter) {
+            if (!shoe.is_object()) {
+                continue;
+            }
+
+            ShoeRecord record;
+            record.key = JsonString(shoe, "key");
+            record.plugin = JsonString(shoe, "plugin");
+            record.localFormId = JsonString(shoe, "localFormId");
+            record.editorId = JsonString(shoe, "editorId");
+            record.name = JsonString(shoe, "name");
+            record.category = JsonString(shoe, "category");
+            record.noheel = JsonFloat(shoe, "noheel", 1.0F);
+            record.heelElevation = record.category == "high_heel" ? 1.0F : 0.0F;
+            record.confidence = 1.0F;
+            record.source = "baseline-formkey";
+            if (record.key.empty() || record.plugin.empty() || record.localFormId.empty()) {
+                logger::warn("Skipping malformed baseline shoe record");
+                continue;
+            }
+            record.normalizedKey = NormalizeFormKey(record.key);
+
+            const auto assetKey = CaseFoldAscii(JsonString(shoe, "assetKey"));
+            if (const auto assetIter = shoeAssets.find(assetKey); assetIter != shoeAssets.end()) {
+                record.baselineModel = assetIter->second;
+            }
+            shoes.emplace(record.normalizedKey, std::move(record));
+        }
+    }
+
+    if (stockings.empty() || shoes.empty()) {
+        logger::critical("baseline.json did not contain active stockings and shoes");
+        m_dataValid = false;
+        return;
+    }
+
+    m_activeStockings = std::move(stockings);
+    m_baselineShoes = std::move(shoes);
+    m_defaultNoheel = defaultNoheel;
+    m_dataValid = true;
+    logger::info("Baseline ready: schema={} activeStockings={} shoes={} barefootNoHeel={:.3f}",
+                 schemaVersion,
+                 m_activeStockings.size(),
+                 m_baselineShoes.size(),
+                 m_defaultNoheel);
+}
+
+void Manager::LoadLegacyCosProfile()
+{
+    if (!m_dataValid) {
+        return;
+    }
+
+    StockingProfile profile;
+    profile.id = std::string{kLegacyCosProfileId};
+    profile.name = "Cos × Caenarvon 精确适配（v1 baseline）";
+    profile.enabled = true;
+    profile.builtIn = true;
+    profile.priority = 100;
+    profile.slots.emplace_back("kCalves");
+    profile.stockingKeys.reserve(m_activeStockings.size());
+    for (const auto& [_, key] : m_activeStockings) {
+        profile.stockingKeys.emplace_back(key);
+    }
+
+    MorphChannel channel;
+    channel.name = std::string{kNoHeelMorph};
+    channel.min = -3.0F;
+    channel.max = 2.0F;
+    channel.points.push_back(MorphPoint{0.0F, m_defaultNoheel});
+    channel.points.push_back(MorphPoint{1.0F, 0.0F});
+    profile.channels.emplace_back(std::move(channel));
+
+    profile.shoeRules.reserve(m_baselineShoes.size());
+    for (const auto& [_, shoe] : m_baselineShoes) {
+        ProfileShoeRule rule;
+        rule.key = shoe.key;
+        rule.normalizedKey = shoe.normalizedKey;
+        rule.category = shoe.category;
+        rule.heelElevation = shoe.heelElevation;
+        rule.confidence = 1.0F;
+        rule.source = "formkey";
+        profile.shoeRules.emplace_back(std::move(rule));
+    }
+
+    m_profiles[CaseFoldAscii(profile.id)] = std::move(profile);
+    logger::info("Legacy baseline converted to in-memory profile '{}'", kLegacyCosProfileId);
+}
+
+auto Manager::LoadProfileFile(const fs::path& a_path, StockingProfile& a_out) const -> bool
+{
+    json root;
+    if (!ReadJson(a_path, root) || !root.is_object()) {
+        logger::error("Profile is not a readable JSON object: '{}'", a_path.string());
+        return false;
+    }
+    if (root.value("schemaVersion", 0) != 2) {
+        logger::error("Profile schemaVersion must be 2: '{}'", a_path.string());
+        return false;
+    }
+    if (JsonString(root, "kind", "stockingProfile") != "stockingProfile") {
+        logger::error("Unsupported profile kind in '{}'", a_path.string());
+        return false;
+    }
+
+    StockingProfile profile;
+    profile.id = JsonString(root, "id");
+    profile.name = JsonString(root, "name", profile.id);
+    profile.enabled = JsonBool(root, "enabled", true);
+    profile.builtIn = JsonBool(root, "builtIn", false);
+    profile.priority = JsonInt(root, "priority", 0);
+    profile.sourcePath = a_path.string();
+    if (profile.id.empty()) {
+        logger::error("Profile id is empty: '{}'", a_path.string());
+        return false;
+    }
+
+    if (const auto selector = root.find("selector"); selector != root.end() && selector->is_object()) {
+        profile.matchAll = JsonBool(*selector, "matchAll", false);
+        const auto readStrings = [&](std::string_view a_key, std::vector<std::string>& a_target) {
+            if (const auto iter = selector->find(a_key); iter != selector->end() && iter->is_array()) {
+                for (const auto& item : *iter) {
+                    if (item.is_string() && !item.get_ref<const std::string&>().empty()) {
+                        a_target.emplace_back(item.get<std::string>());
+                    }
+                }
+            }
+        };
+        readStrings("stockingKeys", profile.stockingKeys);
+        readStrings("stockingEditorIds", profile.stockingEditorIds);
+        readStrings("stockingAssetKeys", profile.stockingAssetKeys);
+        readStrings("slots", profile.slots);
+    }
+    if (profile.slots.empty()) {
+        profile.slots.emplace_back("kCalves");
+    }
+
+    const auto channelsIter = root.find("channels");
+    if (channelsIter == root.end() || !channelsIter->is_array() || channelsIter->empty()) {
+        logger::error("Profile has no morph channels: '{}'", a_path.string());
+        return false;
+    }
+    std::unordered_set<std::string> seenChannelNames;
+    for (const auto& channelNode : *channelsIter) {
+        if (!channelNode.is_object()) {
+            logger::error("Profile has a non-object channel: '{}'", a_path.string());
+            return false;
+        }
+
+        MorphChannel channel;
+        channel.name = JsonString(channelNode, "name");
+        channel.min = JsonFloat(channelNode, "min", -3.0F);
+        channel.max = JsonFloat(channelNode, "max", 2.0F);
+        if (channel.name.empty() || !std::isfinite(channel.min) || !std::isfinite(channel.max) ||
+            channel.min >= channel.max) {
+            logger::error("Invalid morph channel in '{}'", a_path.string());
+            return false;
+        }
+        if (!seenChannelNames.insert(CaseFoldAscii(channel.name)).second) {
+            logger::error("Duplicate morph channel '{}' in '{}'", channel.name, a_path.string());
+            return false;
+        }
+
+        if (const auto pointsIter = channelNode.find("points");
+            pointsIter != channelNode.end() && pointsIter->is_array()) {
+            for (const auto& pointNode : *pointsIter) {
+                if (!pointNode.is_object()) {
+                    continue;
+                }
+                const auto elevation = JsonFloat(pointNode, "heelElevation", JsonFloat(pointNode, "x", NAN));
+                const auto value = JsonFloat(pointNode, "value", JsonFloat(pointNode, "y", NAN));
+                if (std::isfinite(elevation) && std::isfinite(value)) {
+                    channel.points.push_back(MorphPoint{elevation, value});
+                }
+            }
+        } else if (const auto statesIter = channelNode.find("states");
+                   statesIter != channelNode.end() && statesIter->is_object()) {
+            static constexpr std::array kStateOrder{
+                std::pair{"barefoot"sv, 0.0F},
+                std::pair{"flat"sv, 0.0F},
+                std::pair{"low"sv, 0.25F},
+                std::pair{"mid"sv, 0.5F},
+                std::pair{"high"sv, 1.0F},
+            };
+            for (const auto& [name, elevation] : kStateOrder) {
+                if (const auto iter = statesIter->find(name); iter != statesIter->end() && iter->is_number()) {
+                    channel.points.push_back(MorphPoint{elevation, iter->get<float>()});
+                }
+            }
+        }
+
+        if (channel.points.empty()) {
+            logger::error("Morph channel '{}' has no finite points in '{}'", channel.name, a_path.string());
+            return false;
+        }
+        std::ranges::stable_sort(channel.points, {}, &MorphPoint::heelElevation);
+        profile.channels.emplace_back(std::move(channel));
+    }
+
+    if (const auto shoeRules = root.find("shoeRules"); shoeRules != root.end() && shoeRules->is_array()) {
+        for (const auto& ruleNode : *shoeRules) {
+            if (!ruleNode.is_object()) {
+                continue;
+            }
+            ProfileShoeRule rule;
+            rule.key = JsonString(ruleNode, "key");
+            rule.normalizedKey = NormalizeFormKey(rule.key);
+            rule.category = JsonString(ruleNode, "category", "custom");
+            rule.heelElevation = std::clamp(JsonFloat(ruleNode, "heelElevation", 0.0F), -1.0F, 2.0F);
+            rule.confidence = std::clamp(JsonFloat(ruleNode, "confidence", 1.0F), 0.0F, 1.0F);
+            rule.source = JsonString(ruleNode, "source", "formkey");
+            if (const auto modelsIter = ruleNode.find("assetModels");
+                modelsIter != ruleNode.end() && modelsIter->is_array()) {
+                for (const auto& model : *modelsIter) {
+                    if (model.is_string()) {
+                        rule.assetModels.push_back(CaseFoldAscii(model.get<std::string>()));
+                    }
+                }
+            }
+            if (!rule.key.empty() || !rule.assetModels.empty()) {
+                profile.shoeRules.emplace_back(std::move(rule));
+            }
+        }
+    }
+
+    if (const auto keywordRules = root.find("keywordRules");
+        keywordRules != root.end() && keywordRules->is_array()) {
+        for (const auto& ruleNode : *keywordRules) {
+            if (!ruleNode.is_object()) {
+                continue;
+            }
+            ProfileKeywordRule rule;
+            rule.contains = JsonString(ruleNode, "contains");
+            rule.category = JsonString(ruleNode, "category", "keyword");
+            rule.heelElevation = std::clamp(JsonFloat(ruleNode, "heelElevation", 0.0F), -1.0F, 2.0F);
+            rule.confidence = std::clamp(JsonFloat(ruleNode, "confidence", 0.5F), 0.0F, 1.0F);
+            if (!rule.contains.empty()) {
+                profile.keywordRules.emplace_back(std::move(rule));
+            }
+        }
+    }
+
+    a_out = std::move(profile);
+    return true;
+}
+
+void Manager::LoadProfiles()
+{
+    m_profiles.clear();
+    m_profileErrorCount = 0;
+    LoadLegacyCosProfile();
+
+    const auto directory = ConfigDirectory() / kProfilesDirectory;
+    std::error_code ec;
+    fs::create_directories(directory, ec);
+    if (ec) {
+        logger::warn("Could not create profile directory '{}': {}", directory.string(), ec.message());
+        return;
+    }
+
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator{directory, fs::directory_options::skip_permission_denied, ec}) {
+        if (!ec && entry.is_regular_file(ec) && CaseFoldAscii(entry.path().extension().string()) == ".json") {
+            files.emplace_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    for (const auto& path : files) {
+        StockingProfile profile;
+        if (!LoadProfileFile(path, profile)) {
+            ++m_profileErrorCount;
+            continue;
+        }
+        ApplyProfileVerification(profile);
+        const auto key = CaseFoldAscii(profile.id);
+        if (m_profiles.contains(key)) {
+            logger::warn("Profile '{}' replaces an earlier profile with the same id", profile.id);
+        }
+        m_profiles[key] = std::move(profile);
+    }
+    logger::info("Profiles ready: {} loaded, {} invalid", m_profiles.size(), m_profileErrorCount);
+}
+
+void Manager::RecoverCorruptOverridesLocked(std::string_view a_reason)
+{
+    const auto path = ConfigPath(kOverridesFile);
+    const auto backupPath = fs::path{path.string() + ".bak"};
+    std::error_code ec;
+
+    if (!fs::exists(path, ec) || ec) {
+        return;
+    }
+
+    auto stamp = NowUtc();
+    std::erase(stamp, ':');
+    const auto corruptPath = fs::path{path.string() + ".corrupt-" + stamp};
+    fs::copy_file(path, corruptPath, fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+        logger::warn("Could not preserve corrupt overrides copy: {}", ec.message());
+    }
+
+    if (fs::exists(backupPath, ec) && !ec) {
+        if (::CopyFileW(backupPath.c_str(), path.c_str(), FALSE)) {
+            logger::warn("overrides.json was invalid ({}); restored from .bak", a_reason);
+        } else {
+            logger::error("overrides.json was invalid ({}), and .bak restore failed (Win32={})",
+                          a_reason,
+                          ::GetLastError());
+        }
+    } else {
+        logger::error("overrides.json was invalid ({}), and no .bak was available", a_reason);
+    }
+}
+
+void Manager::LoadOverrides()
+{
+    m_overrides.clear();
+    const auto path = ConfigPath(kOverridesFile);
+    std::error_code ec;
+    if (!fs::exists(path, ec)) {
+        logger::info("overrides.json does not exist yet; starting with an empty override set");
+        return;
+    }
+
+    json root;
+    if (!ReadJson(path, root)) {
+        {
+            std::scoped_lock lock{m_mutex};
+            RecoverCorruptOverridesLocked("JSON parse failure");
+        }
+        if (!ReadJson(path, root)) {
+            return;
+        }
+    }
+
+    if (!root.is_object()) {
+        {
+            std::scoped_lock lock{m_mutex};
+            RecoverCorruptOverridesLocked("root is not an object");
+        }
+        if (!ReadJson(path, root) || !root.is_object()) {
+            return;
+        }
+    }
+
+    const auto schemaVersion = root.value("schemaVersion", 0);
+    if (schemaVersion != 1 && schemaVersion != 2) {
+        {
+            std::scoped_lock lock{m_mutex};
+            RecoverCorruptOverridesLocked("unsupported schemaVersion");
+        }
+        if (!ReadJson(path, root)) {
+            return;
+        }
+        const auto recoveredVersion = root.value("schemaVersion", 0);
+        if (recoveredVersion != 1 && recoveredVersion != 2) {
+            return;
+        }
+    }
+
+    const auto recoveredVersion = root.value("schemaVersion", 0);
+    if (recoveredVersion == 1) {
+        const auto legacyBackup = fs::path{path.string() + ".v1.json"};
+        if (!fs::exists(legacyBackup, ec)) {
+            fs::copy_file(path, legacyBackup, fs::copy_options::none, ec);
+            if (ec) {
+                logger::warn("Could not preserve v1 overrides at '{}': {}", legacyBackup.string(), ec.message());
+                ec.clear();
+            } else {
+                logger::info("Preserved v1 overrides at '{}'", legacyBackup.string());
+            }
+        }
+    }
+
+    const auto shoesIter = root.find("shoes");
+    if (shoesIter == root.end() || !shoesIter->is_array()) {
+        {
+            std::scoped_lock lock{m_mutex};
+            RecoverCorruptOverridesLocked("missing shoes array");
+        }
+        if (!ReadJson(path, root)) {
+            return;
+        }
+    }
+
+    const auto recoveredShoes = root.find("shoes");
+    if (recoveredShoes == root.end() || !recoveredShoes->is_array()) {
+        return;
+    }
+
+    for (const auto& shoe : *recoveredShoes) {
+        if (!shoe.is_object()) {
+            continue;
+        }
+
+        ShoeOverride record;
+        record.key = JsonString(shoe, "key");
+        record.plugin = JsonString(shoe, "plugin");
+        record.localFormId = JsonString(shoe, "localFormId");
+        record.editorId = JsonString(shoe, "editorId");
+        record.name = JsonString(shoe, "name");
+        record.mode = JsonString(shoe, "mode", "manual_override");
+        record.profileId = JsonString(shoe, "profileId");
+        record.updatedAt = JsonString(shoe, "updatedAt");
+        record.noheel = JsonFloat(shoe, "noheel", 0.0F);
+        record.enabled = JsonBool(shoe, "enabled", true);
+
+        if (record.key.empty() || record.plugin.empty() || record.localFormId.empty()) {
+            logger::warn("Skipping malformed override entry");
+            continue;
+        }
+
+        if (const auto modelsIter = shoe.find("armaModels"); modelsIter != shoe.end() && modelsIter->is_array()) {
+            for (const auto& model : *modelsIter) {
+                if (model.is_string()) {
+                    record.armaModels.emplace_back(model.get<std::string>());
+                }
+            }
+        }
+        if (const auto channelsIter = shoe.find("channels");
+            channelsIter != shoe.end() && channelsIter->is_object()) {
+            for (auto iter = channelsIter->begin(); iter != channelsIter->end(); ++iter) {
+                if (iter.value().is_number()) {
+                    record.channels[iter.key()] = iter.value().get<float>();
+                }
+            }
+        }
+        if (const auto elevationIter = shoe.find("heelElevation");
+            elevationIter != shoe.end() && elevationIter->is_number()) {
+            record.heelElevation = elevationIter->get<float>();
+        }
+        if (record.channels.empty()) {
+            record.channels[std::string{kNoHeelMorph}] = record.noheel;
+        } else if (const auto noheelIter = record.channels.find(std::string{kNoHeelMorph});
+                   noheelIter != record.channels.end()) {
+            record.noheel = noheelIter->second;
+        }
+
+        record.normalizedKey = NormalizeFormKey(record.key);
+        m_overrides.emplace(record.normalizedKey, std::move(record));
+    }
+
+    logger::info("Loaded {} player shoe override(s) from schema v{}", m_overrides.size(), recoveredVersion);
+}
+
+void Manager::LoadAppliedChannelLedger()
+{
+    m_appliedChannelLedger.clear();
+    m_appliedChannelLedgerDirty = false;
+    m_appliedChannelLedgerRestoredFromBackup = false;
+
+    const auto path = ConfigPath(kStateFile);
+    json root;
+    bool loaded = ReadJson(path, root);
+    fs::path loadedPath = path;
+    if (!loaded) {
+        const auto backupPath = fs::path{path.string() + ".bak"};
+        if (ReadJson(backupPath, root)) {
+            loaded = true;
+            loadedPath = backupPath;
+            m_appliedChannelLedgerDirty = true;
+            m_appliedChannelLedgerRestoredFromBackup = true;
+            logger::warn("state.json was invalid or missing; restored channel history from '{}'",
+                         backupPath.string());
+        }
+    }
+
+    if (loaded && root.is_object() && root.value("schemaVersion", 0) == 1) {
+        const auto channelsIter = root.find("channels");
+        if (channelsIter != root.end() && channelsIter->is_array()) {
+            for (const auto& item : *channelsIter) {
+                if (!item.is_object()) {
+                    continue;
+                }
+                const auto name = JsonString(item, "name");
+                if (name.empty()) {
+                    continue;
+                }
+
+                const auto now = NowUtc();
+                AppliedChannelLedgerEntry entry;
+                entry.name = name;
+                entry.firstUsedAt = JsonString(item, "firstUsedAt", now);
+                entry.lastUsedAt = JsonString(item, "lastUsedAt", entry.firstUsedAt);
+                m_appliedChannelLedger[CaseFoldAscii(name)] = std::move(entry);
+            }
+        } else {
+            loaded = false;
+        }
+    } else if (loaded) {
+        logger::error("Unsupported or malformed state.json schema in '{}'", loadedPath.string());
+        loaded = false;
+    }
+
+    const auto now = NowUtc();
+    const auto noheelKey = CaseFoldAscii(kNoHeelMorph);
+    if (!m_appliedChannelLedger.contains(noheelKey)) {
+        m_appliedChannelLedger.emplace(
+            noheelKey,
+            AppliedChannelLedgerEntry{
+                std::string{kNoHeelMorph},
+                now,
+                now,
+            });
+        m_appliedChannelLedgerDirty = true;
+    }
+
+    if (!loaded) {
+        logger::warn(
+            "Applied-channel ledger is unavailable; seeded the known legacy NoHeel channel and "
+            "will persist it before morph writes");
+    }
+    logger::info("Applied-channel ledger ready: {} historical channel(s), source='{}'",
+                 m_appliedChannelLedger.size(),
+                 loaded ? loadedPath.string() : "seeded");
+}
+
+void Manager::LoadAssetMorphIndex()
+{
+    m_shoeMorphAssetCounts.clear();
+    const auto path = ConfigPath(kAssetMorphIndexFile);
+    json root;
+    if (!ReadJson(path, root) || !root.is_object()) {
+        logger::warn(
+            "Shoe morph index is missing or invalid: '{}'; menu collision warnings are disabled",
+            path.string());
+        return;
+    }
+    const auto byMorphIter = root.find("byMorph");
+    if (byMorphIter == root.end() || !byMorphIter->is_object()) {
+        logger::warn("Shoe morph index has no byMorph object: '{}'", path.string());
+        return;
+    }
+    for (auto iter = byMorphIter->begin(); iter != byMorphIter->end(); ++iter) {
+        if (iter.value().is_array() && !iter.value().empty()) {
+            m_shoeMorphAssetCounts[CaseFoldAscii(iter.key())] = iter.value().size();
+        }
+    }
+    logger::info("Shoe morph index ready: {} morph name(s), {} asset(s)",
+                 m_shoeMorphAssetCounts.size(),
+                 root.value("counts", json::object()).value("uniqueAssets", 0));
+}
+
+void Manager::LoadProfileVerification()
+{
+    m_profileVerifications.clear();
+    const auto path = ConfigPath(kProfileVerificationFile);
+    json root;
+    if (!ReadJson(path, root) || !root.is_object()) {
+        logger::warn(
+            "Profile verification index is missing or invalid: '{}'; "
+            "profiles will remain diagnostic-only",
+            path.string());
+        return;
+    }
+    if (root.value("schemaVersion", 0) != 1 ||
+        root.value("kind", std::string{}) != "profileVerificationIndex") {
+        logger::warn("Profile verification index has an unsupported schema or kind: '{}'",
+                     path.string());
+        return;
+    }
+
+    const auto profiles = root.find("profiles");
+    if (profiles == root.end() || !profiles->is_array()) {
+        logger::warn("Profile verification index has no profiles array: '{}'", path.string());
+        return;
+    }
+    for (const auto& node : *profiles) {
+        if (!node.is_object()) {
+            continue;
+        }
+        const auto id = JsonString(node, "id");
+        const auto status = JsonString(node, "status");
+        const auto hash = JsonString(node, "profileSha256");
+        if (id.empty() || status.empty() || hash.empty()) {
+            continue;
+        }
+        ProfileVerificationEntry entry;
+        entry.status = status;
+        entry.profileSha256 = hash;
+        if (const auto reasons = node.find("reasons");
+            reasons != node.end() && reasons->is_array()) {
+            for (const auto& reason : *reasons) {
+                if (reason.is_string() && !reason.get_ref<const std::string&>().empty()) {
+                    entry.reasons.emplace_back(reason.get<std::string>());
+                }
+            }
+        }
+        m_profileVerifications[CaseFoldAscii(id)] = std::move(entry);
+    }
+    logger::info("Profile verification index ready: {} profile(s)", m_profileVerifications.size());
+}
+
+void Manager::ApplyProfileVerification(StockingProfile& a_profile) const
+{
+    const auto iter = m_profileVerifications.find(CaseFoldAscii(a_profile.id));
+    if (iter == m_profileVerifications.end()) {
+        a_profile.verificationStatus = "unverified";
+        a_profile.verificationReasons.emplace_back("profile 没有经过资产验证");
+        return;
+    }
+
+    const auto actualHash = Sha256File(a_profile.sourcePath);
+    if (!actualHash.has_value() || CaseFoldAscii(*actualHash) != CaseFoldAscii(iter->second.profileSha256)) {
+        a_profile.verificationStatus = "unverified";
+        a_profile.verificationReasons.emplace_back("profile 文件 SHA256 与验证索引不一致");
+        return;
+    }
+
+    a_profile.profileSha256 = *actualHash;
+    a_profile.verificationStatus = iter->second.status;
+    a_profile.verificationReasons = iter->second.reasons;
+    if (a_profile.verificationStatus != "verified" &&
+        a_profile.verificationReasons.empty()) {
+        a_profile.verificationReasons.emplace_back(
+            std::format("profile 验证状态为 {}", a_profile.verificationStatus));
+    }
+}
+
+auto Manager::SaveOverridesLocked() -> bool
+{
+    json root;
+    root["schemaVersion"] = 2;
+    root["shoes"] = json::array();
+
+    std::vector<const ShoeOverride*> records;
+    records.reserve(m_overrides.size());
+    for (const auto& [_, record] : m_overrides) {
+        records.push_back(&record);
+    }
+    std::ranges::sort(records, [](const auto* a_lhs, const auto* a_rhs) {
+        return a_lhs->normalizedKey < a_rhs->normalizedKey;
+    });
+
+    for (const auto* record : records) {
+        json item;
+        item["key"] = record->key;
+        item["plugin"] = record->plugin;
+        item["localFormId"] = record->localFormId;
+        item["editorId"] = record->editorId;
+        item["name"] = record->name;
+        item["mode"] = record->mode;
+        if (!record->profileId.empty()) {
+            item["profileId"] = record->profileId;
+        }
+        item["noheel"] = record->noheel;
+        item["channels"] = record->channels;
+        if (record->heelElevation.has_value()) {
+            item["heelElevation"] = *record->heelElevation;
+        }
+        item["armaModels"] = record->armaModels;
+        item["enabled"] = record->enabled;
+        item["updatedAt"] = record->updatedAt;
+        root["shoes"].push_back(std::move(item));
+    }
+
+    return WriteTextAtomic(
+        ConfigPath(kOverridesFile),
+        root.dump(2, ' ', false, json::error_handler_t::replace) + "\n",
+        true);
+}
+
+auto Manager::SaveAppliedChannelLedgerLocked() -> bool
+{
+    json root;
+    root["schemaVersion"] = 1;
+    root["channels"] = json::array();
+
+    std::vector<const AppliedChannelLedgerEntry*> entries;
+    entries.reserve(m_appliedChannelLedger.size());
+    for (const auto& [_, entry] : m_appliedChannelLedger) {
+        entries.push_back(&entry);
+    }
+    std::ranges::sort(entries, [](const auto* a_lhs, const auto* a_rhs) {
+        return CaseFoldAscii(a_lhs->name) < CaseFoldAscii(a_rhs->name);
+    });
+
+    for (const auto* entry : entries) {
+        json item;
+        item["name"] = entry->name;
+        item["firstUsedAt"] = entry->firstUsedAt;
+        item["lastUsedAt"] = entry->lastUsedAt;
+        root["channels"].push_back(std::move(item));
+    }
+
+    const bool makeBackup = !m_appliedChannelLedgerRestoredFromBackup;
+    const auto saved = WriteTextAtomic(
+        ConfigPath(kStateFile),
+        root.dump(2, ' ', false, json::error_handler_t::replace) + "\n",
+        makeBackup);
+    if (saved) {
+        m_appliedChannelLedgerDirty = false;
+        m_appliedChannelLedgerRestoredFromBackup = false;
+    }
+    return saved;
+}
+
+auto Manager::RecordAppliedChannelsLocked(const std::unordered_set<std::string>& a_names) -> bool
+{
+    const auto now = NowUtc();
+    bool changed = false;
+    for (const auto& name : a_names) {
+        if (name.empty()) {
+            continue;
+        }
+
+        const auto key = CaseFoldAscii(name);
+        const auto iter = m_appliedChannelLedger.find(key);
+        if (iter == m_appliedChannelLedger.end()) {
+            m_appliedChannelLedger.emplace(
+                key,
+                AppliedChannelLedgerEntry{name, now, now});
+            changed = true;
+        } else {
+            iter->second.lastUsedAt = now;
+            changed = true;
+        }
+    }
+
+    if (!changed) {
+        return true;
+    }
+    m_appliedChannelLedgerDirty = true;
+    return SaveAppliedChannelLedgerLocked();
+}
+
+auto Manager::SaveSettingsLocked() -> bool
+{
+    CSimpleIniA ini;
+    ini.SetUnicode();
+    ini.SetBoolValue("General", "EnableRealTimePreview", m_settings.realTimePreview);
+    ini.SetBoolValue("General", "EnableUserOverrides", m_settings.userOverrides);
+    ini.SetBoolValue("General", "EnableBuiltInData", m_settings.builtInData);
+    ini.SetBoolValue("General", "DebugLogging", m_settings.debugLogging);
+    ini.SetBoolValue("General", "SafeUninstallPending", m_settings.safeUninstallMode);
+    ini.SetValue("General", "PreferredProfile", m_settings.preferredProfile.c_str());
+    ini.SetValue("General", "UnknownShoeStrategy",
+                 std::string{UnknownShoeStrategyName(m_settings.unknownShoeStrategy)}.c_str());
+
+    std::string output;
+    ini.Save(output);
+    return WriteTextAtomic(ConfigPath(kSettingsFile), output, true);
+}
+
+auto Manager::GetSnapshot() const -> Snapshot
+{
+    std::scoped_lock lock{m_mutex};
+    return m_snapshot;
+}
+
+auto Manager::GetSettings() const -> Settings
+{
+    std::scoped_lock lock{m_mutex};
+    return m_settings;
+}
+
+auto Manager::IsDataReady() const -> bool
+{
+    std::scoped_lock lock{m_mutex};
+    return m_snapshot.dataLoaded && m_snapshot.dataValid;
+}
+
+void Manager::QueueTask(std::function<void()> a_task)
+{
+    auto* taskInterface = SKSE::GetTaskInterface();
+    if (taskInterface == nullptr) {
+        logger::error("SKSE TaskInterface is unavailable");
+        return;
+    }
+    taskInterface->AddTask(std::move(a_task));
+}
+
+void Manager::RequestApply(std::string_view a_reason)
+{
+    if (!m_loaded.load()) {
+        return;
+    }
+    if (m_applyPending.exchange(true)) {
+        return;
+    }
+
+    std::string reason{a_reason};
+    QueueTask([this, reason = std::move(reason)]() {
+        m_applyPending.store(false);
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (player == nullptr) {
+            return;
+        }
+        EvaluatePlayer(*player, reason);
+    });
+}
+
+void Manager::OnPostLoadGame(bool a_success)
+{
+    if (!a_success) {
+        AppendActivity("读档失败；未改写任何 NoHeel 值");
+        return;
+    }
+    RequestApply("读档完成");
+}
+
+void Manager::OnNewGame()
+{
+    RequestApply("新游戏");
+}
+
+void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equipped)
+{
+    if (a_actor == nullptr || !a_actor->IsPlayerRef()) {
+        return;
+    }
+    if (a_armor == nullptr) {
+        RequestApply("装备变化");
+        return;
+    }
+    bool tracked = a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet) ||
+                   a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kCalves);
+    if (!tracked) {
+        std::scoped_lock lock{m_mutex};
+        for (const auto& [_, profile] : m_profiles) {
+            for (const auto& slotName : profile.slots) {
+                if (const auto slot = ParseSlot(slotName);
+                    slot.has_value() && a_armor->HasPartOf(*slot)) {
+                    tracked = true;
+                    break;
+                }
+            }
+            if (tracked) {
+                break;
+            }
+        }
+    }
+    if (!tracked) {
+        return;
+    }
+
+    const auto sequence = m_equipSequence.fetch_add(1, std::memory_order_relaxed) + 1;
+    const auto* name = a_armor->GetName();
+    logger::info(
+        "[Lifecycle] EquipEvent #{} state={} armor='{}' form={:08X}",
+        sequence,
+        a_equipped ? "equipped" : "unequipped",
+        name != nullptr ? name : "<unnamed>",
+        a_armor->GetFormID());
+    RequestApply(a_equipped ? "穿鞋/换袜" : "卸下鞋袜");
+}
+
+void Manager::ApplyChannels(RE::Actor& a_player,
+                            const std::vector<MorphValue>& a_channels,
+                            bool a_mustUpdate)
+{
+    std::unordered_map<std::string, float> targets;
+    for (const auto& channel : a_channels) {
+        if (channel.managed) {
+            targets[channel.name] = channel.value;
+        }
+    }
+
+    std::unordered_set<std::string> names;
+    for (const auto& [name, _] : targets) {
+        names.insert(name);
+    }
+    for (const auto& [name, _] : m_lastApplied) {
+        names.insert(name);
+    }
+
+    bool changed = false;
+    for (const auto& name : names) {
+        const auto targetIter = targets.find(name);
+        const auto previousIter = m_lastApplied.find(name);
+        const float target = targetIter != targets.end() ? targetIter->second : 0.0F;
+        const float previous = previousIter != m_lastApplied.end() ? previousIter->second : 0.0F;
+        if ((targetIter != targets.end()) != (previousIter != m_lastApplied.end()) ||
+            !IsFlat(target - previous)) {
+            changed = true;
+        }
+    }
+    if (!a_mustUpdate && !changed) {
+        return;
+    }
+
+    auto& skee = SKEEIntegration::GetSingleton();
+    if (!skee.IsAvailable()) {
+        return;
+    }
+    {
+        std::scoped_lock lock{m_mutex};
+        if (!RecordAppliedChannelsLocked(names)) {
+            logger::error(
+                "Applied-channel ledger could not be persisted; morph writes were aborted");
+            m_snapshot.status =
+                "通道账本写入失败；为避免无法安全卸载，本次自动 morph 写入已中止";
+            return;
+        }
+        m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
+    }
+    logger::info("[Lifecycle] ChannelCommit names={} changed={} mustUpdate={}",
+                 names.size(),
+                 changed,
+                 a_mustUpdate);
+    for (const auto& name : names) {
+        const auto targetIter = targets.find(name);
+        const auto previousIter = m_lastApplied.find(name);
+        logger::debug("[Lifecycle] Channel {} previous={} target={}",
+                      name,
+                      previousIter != m_lastApplied.end() ? previousIter->second : 0.0F,
+                      targetIter != targets.end() ? targetIter->second : 0.0F);
+        skee.SetAbsolute(a_player, name, targetIter != targets.end() ? targetIter->second : 0.0F);
+    }
+    if (!names.empty()) {
+        skee.QueueModelUpdate(a_player);
+        logger::info("[Lifecycle] ChannelCommit complete names={}", names.size());
+    }
+    m_lastApplied = std::move(targets);
+}
+
+auto Manager::ResolvePathChanged(const ShoeRecord& a_baseline,
+                                 const ShoeOverride* a_override,
+                                 const std::vector<std::string>& a_currentModels) const -> bool
+{
+    if (a_currentModels.empty()) {
+        return false;
+    }
+
+    std::vector<std::string> expected;
+    if (a_override != nullptr && !a_override->armaModels.empty()) {
+        expected = a_override->armaModels;
+    } else if (!a_baseline.baselineModel.empty()) {
+        expected.emplace_back(a_baseline.baselineModel);
+    }
+
+    if (expected.empty()) {
+        return false;
+    }
+
+    for (const auto& expectedPath : expected) {
+        const auto normalizedExpected = NormalizeModelPath(expectedPath);
+        if (std::ranges::find(a_currentModels, normalizedExpected) != a_currentModels.end()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow>
+{
+    std::vector<ShoeRow> rows;
+    rows.reserve(m_baselineShoes.size() + m_overrides.size());
+
+    std::unordered_set<std::string> seen;
+    const auto currentKey = NormalizeFormKey(a_snapshot.shoeKey);
+    for (const auto& [key, baseline] : m_baselineShoes) {
+        ShoeRow row;
+        row.key = baseline.key;
+        row.name = baseline.name;
+        row.category = baseline.category;
+        row.source = "内置数据";
+        row.noheel = baseline.noheel;
+        row.heelElevation = baseline.heelElevation;
+        row.confidence = baseline.confidence;
+        row.hasNoheel = true;
+        row.enabled = true;
+        row.current = key == currentKey;
+        row.builtIn = true;
+
+        const auto overrideIter = m_overrides.find(key);
+        const ShoeOverride* override = overrideIter != m_overrides.end() ? &overrideIter->second : nullptr;
+        if (override != nullptr) {
+            row.updatedAt = override->updatedAt;
+            row.noheel = override->enabled ? override->noheel : baseline.noheel;
+            row.heelElevation = override->heelElevation.value_or(baseline.heelElevation);
+            row.confidence = override->enabled ? 1.0F : baseline.confidence;
+            row.hasNoheel = true;
+            row.enabled = override->enabled;
+            row.source = override->enabled ? "玩家覆盖" : "内置数据（覆盖停用）";
+            row.hasOverride = true;
+        }
+
+        if (row.current) {
+            row.pathChanged = ResolvePathChanged(baseline, override, a_snapshot.shoeModels);
+        }
+
+        seen.insert(key);
+        rows.emplace_back(std::move(row));
+    }
+
+    for (const auto& [key, override] : m_overrides) {
+        if (seen.contains(key)) {
+            continue;
+        }
+
+        ShoeRow row;
+        row.key = override.key;
+        row.name = override.name;
+        row.source = override.mode == "registered_external" ? "外部注册" : "玩家覆盖";
+        row.updatedAt = override.updatedAt;
+        row.noheel = override.noheel;
+        row.heelElevation = override.heelElevation.value_or(0.0F);
+        row.confidence = 1.0F;
+        row.hasNoheel = override.enabled;
+        row.enabled = override.enabled;
+        row.current = key == currentKey;
+        row.hasOverride = true;
+        rows.emplace_back(std::move(row));
+    }
+
+    std::ranges::sort(rows, [](const auto& a_lhs, const auto& a_rhs) {
+        return CaseFoldAscii(a_lhs.name) < CaseFoldAscii(a_rhs.name);
+    });
+    return rows;
+}
+
+auto Manager::BuildProfileRows(std::string_view a_selected,
+                               std::string_view a_stockingKey,
+                               std::string_view a_stockingEditorId,
+                               const std::vector<std::string>& a_stockingAssetKeys) const
+    -> std::vector<ProfileRow>
+{
+    std::vector<ProfileRow> rows;
+    const auto selected = CaseFoldAscii(a_selected);
+    {
+        std::scoped_lock lock{m_mutex};
+        rows.reserve(m_profiles.size());
+        for (const auto& [_, profile] : m_profiles) {
+            ProfileRow row;
+            row.id = profile.id;
+            row.name = profile.name;
+            row.priority = profile.priority;
+            row.enabled = profile.enabled;
+            row.selected = !selected.empty() && CaseFoldAscii(profile.id) == selected;
+            row.matchesCurrent = ProfileMatches(profile,
+                                                a_stockingKey,
+                                                a_stockingEditorId,
+                                                a_stockingAssetKeys);
+            row.verified = profile.verificationStatus == "verified";
+            row.verificationStatus = profile.verificationStatus;
+            row.channelCount = profile.channels.size();
+            rows.emplace_back(std::move(row));
+        }
+    }
+    std::ranges::sort(rows, [](const auto& a_lhs, const auto& a_rhs) {
+        if (a_lhs.priority != a_rhs.priority) {
+            return a_lhs.priority > a_rhs.priority;
+        }
+        return CaseFoldAscii(a_lhs.name) < CaseFoldAscii(a_rhs.name);
+    });
+    return rows;
+}
+
+
+void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
+{
+    const auto primaryStockingIdentity = MakeArmorIdentity(
+        a_player.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kCalves));
+    const auto shoeIdentity = MakeArmorIdentity(
+        a_player.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet));
+
+    Settings settings;
+    std::vector<StockingProfile> profiles;
+    std::optional<std::pair<std::string, std::unordered_map<std::string, float>>> preview;
+    std::optional<float> previewFootState;
+    std::optional<ShoeOverride> shoeOverride;
+    std::optional<ShoeRecord> baseline;
+    float priorElevation = 0.0F;
+    std::size_t appliedChannelLedgerCount = 0;
+    std::unordered_map<std::string, std::size_t> shoeMorphAssetCounts;
+    std::unordered_set<std::string> safeCleanupNames;
+    {
+        std::scoped_lock lock{m_mutex};
+        settings = m_settings;
+        profiles.reserve(m_profiles.size());
+        for (const auto& [_, profile] : m_profiles) {
+            profiles.emplace_back(profile);
+        }
+        priorElevation = m_snapshot.heelElevation;
+        appliedChannelLedgerCount = m_appliedChannelLedger.size();
+        shoeMorphAssetCounts = m_shoeMorphAssetCounts;
+        if (settings.safeUninstallMode) {
+            safeCleanupNames.insert(std::string{kNoHeelMorph});
+            for (const auto& [name, _] : m_lastApplied) {
+                safeCleanupNames.insert(name);
+            }
+            for (const auto& [_, entry] : m_appliedChannelLedger) {
+                safeCleanupNames.insert(entry.name);
+            }
+            for (const auto& channel : m_snapshot.channels) {
+                if (channel.managed) {
+                    safeCleanupNames.insert(channel.name);
+                }
+            }
+        }
+
+        if (m_preview.has_value()) {
+            if (!shoeIdentity.normalizedKey.empty() &&
+                m_preview->first == shoeIdentity.normalizedKey) {
+                preview = m_preview;
+                previewFootState = m_previewFootState;
+            } else {
+                m_preview.reset();
+                m_previewFootState.reset();
+            }
+        }
+        if (!shoeIdentity.normalizedKey.empty()) {
+            if (settings.userOverrides) {
+                if (const auto iter = m_overrides.find(shoeIdentity.normalizedKey);
+                    iter != m_overrides.end() && iter->second.enabled) {
+                    shoeOverride = iter->second;
+                }
+            }
+            if (settings.builtInData) {
+                if (const auto iter = m_baselineShoes.find(shoeIdentity.normalizedKey);
+                    iter != m_baselineShoes.end()) {
+                    baseline = iter->second;
+                }
+            }
+        }
+    }
+
+    std::vector<MorphValue> safeCleanupChannels;
+    if (settings.safeUninstallMode) {
+        safeCleanupChannels.reserve(safeCleanupNames.size());
+        for (const auto& name : safeCleanupNames) {
+            safeCleanupChannels.push_back(MorphValue{name, -10.0F, 10.0F, 0.0F, true});
+        }
+        profiles.clear();
+        preview.reset();
+        previewFootState.reset();
+    }
+
+    const auto matchProfile = [&](const StockingProfile& a_profile,
+                                  ArmorIdentity& a_identity) -> bool {
+        if (a_profile.builtIn && !settings.builtInData) {
+            return false;
+        }
+        for (const auto& slotName : a_profile.slots) {
+            auto* armor = WornArmorForSlot(a_player, slotName);
+            if (armor == nullptr) {
+                continue;
+            }
+            auto identity = MakeArmorIdentity(armor);
+            if (ProfileMatches(a_profile,
+                               identity.normalizedKey,
+                               identity.editorId,
+                               identity.assetKeys)) {
+                a_identity = std::move(identity);
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const StockingProfile* selectedProfile = nullptr;
+    std::optional<ArmorIdentity> matchedStocking;
+    int selectedSpecificity = -1;
+    std::vector<std::string> runtimeWarnings;
+
+    if (!settings.preferredProfile.empty()) {
+        const auto preferred = CaseFoldAscii(settings.preferredProfile);
+        for (const auto& profile : profiles) {
+            if (CaseFoldAscii(profile.id) != preferred) {
+                continue;
+            }
+            ArmorIdentity identity;
+            if (matchProfile(profile, identity)) {
+                selectedProfile = &profile;
+                matchedStocking = std::move(identity);
+            }
+            break;
+        }
+        if (selectedProfile == nullptr) {
+            runtimeWarnings.emplace_back("首选 profile 与当前袜履不匹配，已回退自动选择");
+        }
+    }
+
+    if (selectedProfile == nullptr) {
+        for (const auto& profile : profiles) {
+            ArmorIdentity identity;
+            if (!matchProfile(profile, identity)) {
+                continue;
+            }
+            const auto specificity = ProfileSpecificity(profile,
+                                                        identity.normalizedKey,
+                                                        identity.editorId,
+                                                        identity.assetKeys);
+            const bool better =
+                selectedProfile == nullptr ||
+                specificity > selectedSpecificity ||
+                (specificity == selectedSpecificity && profile.priority > selectedProfile->priority) ||
+                (specificity == selectedSpecificity && profile.priority == selectedProfile->priority &&
+                 CaseFoldAscii(profile.id) < CaseFoldAscii(selectedProfile->id));
+            if (better) {
+                selectedProfile = &profile;
+                matchedStocking = std::move(identity);
+                selectedSpecificity = specificity;
+            }
+        }
+    }
+
+    if (selectedProfile != nullptr && settings.preferredProfile.empty()) {
+        bool ambiguousChannelWrite = false;
+        const auto selectedPriority = selectedProfile->priority;
+        for (const auto& profile : profiles) {
+            if (CaseFoldAscii(profile.id) == CaseFoldAscii(selectedProfile->id) ||
+                profile.priority != selectedPriority) {
+                continue;
+            }
+            ArmorIdentity identity;
+            if (!matchProfile(profile, identity) ||
+                ProfileSpecificity(profile,
+                                   identity.normalizedKey,
+                                   identity.editorId,
+                                   identity.assetKeys) != selectedSpecificity) {
+                continue;
+            }
+            for (const auto& left : selectedProfile->channels) {
+                const bool overlaps = std::ranges::any_of(profile.channels, [&](const auto& right) {
+                    return CaseFoldAscii(right.name) == CaseFoldAscii(left.name);
+                });
+                if (overlaps) {
+                    ambiguousChannelWrite = true;
+                    break;
+                }
+            }
+            if (ambiguousChannelWrite) {
+                break;
+            }
+        }
+        if (ambiguousChannelWrite) {
+            runtimeWarnings.emplace_back(
+                "多个同优先级 profile 写同一 morph，已停止自动写入；请设置首选 profile");
+            selectedProfile = nullptr;
+            matchedStocking.reset();
+            selectedSpecificity = -1;
+        }
+    }
+
+    const auto stockingIdentity = matchedStocking.value_or(primaryStockingIdentity);
+    ShoeResolution resolution;
+    resolution.source = "unresolved";
+    resolution.detail = "未命中解析器";
+    resolution.reason = "当前鞋未被高置信规则识别";
+
+    if (shoeOverride.has_value() &&
+        (!shoeOverride->channels.empty() || shoeOverride->heelElevation.has_value())) {
+        resolution.heelElevation = shoeOverride->heelElevation;
+        resolution.learnedChannels = shoeOverride->channels;
+        resolution.category =
+            shoeOverride->mode == "registered_external" ? "external" : "manual_override";
+        resolution.source = "manual";
+        resolution.detail =
+            shoeOverride->mode == "registered_external" ? "外部注册" : "玩家校准";
+        resolution.reason = "使用玩家保存的逐鞋校准";
+        resolution.confidence = 1.0F;
+    }
+    if (resolution.source == "unresolved" && baseline.has_value()) {
+        resolution.heelElevation = baseline->heelElevation;
+        resolution.category = baseline->category;
+        resolution.source = "formkey";
+        resolution.detail = "Cos 内置 FormKey";
+        resolution.reason = "精确 FormKey 命中冻结基线";
+        resolution.confidence = 1.0F;
+    }
+    if (resolution.source == "unresolved" && selectedProfile != nullptr && !shoeIdentity.key.empty()) {
+        for (const auto& rule : selectedProfile->shoeRules) {
+            if (!rule.normalizedKey.empty() && rule.normalizedKey == shoeIdentity.normalizedKey) {
+                resolution.heelElevation = rule.heelElevation;
+                resolution.category = rule.category;
+                resolution.source = rule.source.empty() ? "formkey" : rule.source;
+                resolution.detail = "profile FormKey: " + selectedProfile->id;
+                resolution.reason = "profile 的精确 FormKey 规则命中";
+                resolution.confidence = rule.confidence;
+                break;
+            }
+        }
+    }
+    if (resolution.source == "unresolved" && selectedProfile != nullptr && !shoeIdentity.assetKeys.empty()) {
+        for (const auto& rule : selectedProfile->shoeRules) {
+            const bool matches = std::ranges::any_of(shoeIdentity.assetKeys, [&](const auto& currentAsset) {
+                return std::ranges::any_of(rule.assetModels, [&](const auto& expectedAsset) {
+                    return CaseFoldAscii(currentAsset) == CaseFoldAscii(expectedAsset);
+                });
+            });
+            if (matches) {
+                resolution.heelElevation = rule.heelElevation;
+                resolution.category = rule.category;
+                resolution.source = rule.source.empty() ? "asset" : rule.source;
+                resolution.detail = "profile 资产指纹: " + selectedProfile->id;
+                resolution.reason = "当前 ARMA/NIF 模型指纹命中 profile";
+                resolution.confidence = rule.confidence;
+                break;
+            }
+        }
+    }
+    if (resolution.source == "unresolved" && selectedProfile != nullptr &&
+        (!shoeIdentity.editorId.empty() || !shoeIdentity.name.empty())) {
+        const auto searchText = std::format("{} {}", shoeIdentity.editorId, shoeIdentity.name);
+        for (const auto& rule : selectedProfile->keywordRules) {
+            if (HasAnyToken(searchText, {rule.contains})) {
+                resolution.heelElevation = rule.heelElevation;
+                resolution.category = rule.category;
+                resolution.source = "keyword";
+                resolution.detail = "关键词: " + rule.contains;
+                resolution.reason = "鞋名或 EditorID 命中显式关键词规则";
+                resolution.confidence = rule.confidence;
+                break;
+            }
+        }
+    }
+    if (resolution.source == "unresolved" && !shoeIdentity.key.empty()) {
+        switch (settings.unknownShoeStrategy) {
+            case UnknownShoeStrategy::kManualRequired:
+                resolution.source = "manual_required";
+                resolution.detail = "等待玩家校准";
+                resolution.reason = "未知鞋策略要求玩家校准；未写入 morph";
+                break;
+            case UnknownShoeStrategy::kTreatAsFlat:
+                resolution.heelElevation = 0.0F;
+                resolution.category = "flat_fallback";
+                resolution.source = "fallback";
+                resolution.detail = "用户显式保底";
+                resolution.reason = "未知鞋按平底状态处理";
+                resolution.confidence = 0.25F;
+                break;
+            case UnknownShoeStrategy::kTreatAsHigh:
+                resolution.heelElevation = 1.0F;
+                resolution.category = "high_fallback";
+                resolution.source = "fallback";
+                resolution.detail = "用户显式保底";
+                resolution.reason = "未知鞋按高跟状态处理";
+                resolution.confidence = 0.25F;
+                break;
+            case UnknownShoeStrategy::kPreserveLast:
+                resolution.heelElevation = priorElevation;
+                resolution.category = "preserve_last";
+                resolution.source = "fallback";
+                resolution.detail = "保留上次状态";
+                resolution.reason = "未知鞋按用户选择保留上次脚部状态";
+                resolution.confidence = 0.1F;
+                break;
+            default:
+                break;
+        }
+    }
+    if (shoeIdentity.key.empty() && selectedProfile != nullptr) {
+        resolution.heelElevation = 0.0F;
+        resolution.category = "barefoot";
+        resolution.source = "barefoot";
+        resolution.detail = "未穿 kFeet";
+        resolution.reason = "光脚状态使用 profile 的低跟端映射";
+        resolution.confidence = 1.0F;
+    }
+    if (previewFootState.has_value()) {
+        resolution.heelElevation = previewFootState;
+        resolution.source = "preview";
+        resolution.detail = "未保存脚部状态预览";
+        resolution.reason = "当前脚部状态来自菜单预览";
+    }
+
+    Snapshot snapshot;
+    snapshot.appliedChannelLedgerCount = appliedChannelLedgerCount;
+    snapshot.dataLoaded = true;
+    snapshot.dataValid = m_dataValid;
+    snapshot.skeeAvailable = SKEEIntegration::GetSingleton().IsAvailable();
+    snapshot.legacyConflict = m_legacyConflict;
+    snapshot.conflictProvider = m_conflictProvider;
+    snapshot.stockingKey = stockingIdentity.key;
+    snapshot.stockingName = stockingIdentity.name;
+    snapshot.stockingEditorId = stockingIdentity.editorId;
+    snapshot.stockingAssetKeys = stockingIdentity.assetKeys;
+    snapshot.stockingApplicable = selectedProfile != nullptr;
+    snapshot.shoeKey = shoeIdentity.key;
+    snapshot.shoeName = shoeIdentity.name;
+    snapshot.shoePlugin = shoeIdentity.plugin;
+    snapshot.shoeEditorId = shoeIdentity.editorId;
+    snapshot.shoeModels = shoeIdentity.models;
+    snapshot.lastAction = std::string{a_reason};
+    snapshot.heelElevation = resolution.heelElevation.value_or(priorElevation);
+    snapshot.confidence = resolution.confidence;
+    snapshot.source = resolution.source;
+    snapshot.sourceDetail = resolution.detail;
+    snapshot.reason = resolution.reason;
+    snapshot.fallbackStrategy = std::string{UnknownShoeStrategyName(settings.unknownShoeStrategy)};
+    snapshot.shoeCategory = resolution.category;
+    if (selectedProfile != nullptr) {
+        snapshot.profileId = selectedProfile->id;
+        snapshot.profileName = selectedProfile->name;
+        snapshot.profileVerified = selectedProfile->verificationStatus == "verified";
+        snapshot.profileVerificationStatus = selectedProfile->verificationStatus;
+        snapshot.profileVerificationReasons = selectedProfile->verificationReasons;
+    }
+
+    if (selectedProfile != nullptr &&
+        selectedProfile->verificationStatus == "verified" &&
+        (resolution.heelElevation.has_value() || !resolution.learnedChannels.empty())) {
+        for (const auto& channel : selectedProfile->channels) {
+            const auto learned = resolution.learnedChannels.find(channel.name);
+            snapshot.channels.push_back(MorphValue{
+                channel.name,
+                channel.min,
+                channel.max,
+                learned != resolution.learnedChannels.end()
+                    ? learned->second
+                    : EvaluateChannel(channel, resolution.heelElevation.value_or(0.0F)),
+                true,
+            });
+        }
+        for (const auto& [name, value] : resolution.learnedChannels) {
+            const bool present = std::ranges::any_of(snapshot.channels, [&](const auto& channel) {
+                return CaseFoldAscii(channel.name) == CaseFoldAscii(name);
+            });
+            if (!present) {
+                snapshot.channels.push_back(MorphValue{name, -10.0F, 10.0F, value, true});
+            }
+        }
+    }
+    if (preview.has_value()) {
+        for (const auto& [name, value] : preview->second) {
+            auto iter = std::ranges::find_if(snapshot.channels, [&](const auto& channel) {
+                return CaseFoldAscii(channel.name) == CaseFoldAscii(name);
+            });
+            if (iter != snapshot.channels.end()) {
+                iter->value = std::clamp(value, iter->min, iter->max);
+                iter->managed = true;
+            } else {
+                snapshot.channels.push_back(MorphValue{name, -10.0F, 10.0F, value, true});
+            }
+        }
+        snapshot.previewActive = true;
+        if (!snapshot.channels.empty()) {
+            snapshot.previewValue = snapshot.channels.front().value;
+        }
+    }
+
+    if (settings.safeUninstallMode) {
+        snapshot.channels.clear();
+        snapshot.previewActive = false;
+        snapshot.source = "safe-uninstall";
+        snapshot.sourceDetail = "自动写入暂停";
+        snapshot.reason = "安全卸载模式已启用";
+        snapshot.status = "自动 morph 写入已暂停；请另存新档、退出游戏并卸载本 Mod";
+    } else if (!m_dataValid) {
+        snapshot.channels.clear();
+        snapshot.source = "错误";
+        snapshot.status = "baseline.json 不可用";
+    } else if (m_legacyConflict) {
+        snapshot.channels.clear();
+        snapshot.source = "冲突";
+        snapshot.status = "检测到已知 morph 提供者，自动匹配暂停";
+    } else if (selectedProfile == nullptr) {
+        snapshot.channels.clear();
+        snapshot.source = "不适用";
+        snapshot.status = stockingIdentity.key.empty()
+                              ? "当前未穿匹配 profile 的袜履"
+                              : "当前袜子未匹配任何启用的 profile";
+    } else if (!snapshot.profileVerified) {
+        snapshot.channels.clear();
+        snapshot.source = "profile-blocked";
+        snapshot.sourceDetail = snapshot.profileVerificationStatus;
+        snapshot.reason = snapshot.profileVerificationReasons.empty()
+                              ? "profile 未经资产验证"
+                              : snapshot.profileVerificationReasons.front();
+        snapshot.status = std::format(
+            "profile 验证状态为 {}，已阻止自动 morph 写入",
+            snapshot.profileVerificationStatus);
+    } else if (snapshot.previewActive) {
+        snapshot.status = "临时预览（未保存）";
+    } else if (resolution.source == "unresolved" ||
+               resolution.source == "manual_required") {
+        snapshot.status = std::format(
+            "{}；{}",
+            resolution.reason,
+            UnknownShoeStrategyDisplay(settings.unknownShoeStrategy));
+    } else {
+        snapshot.status =
+            std::format("{}（{:.2f} 置信度）", resolution.reason, resolution.confidence);
+    }
+
+    const auto noheelIter = std::ranges::find_if(snapshot.channels, [](const auto& channel) {
+        return CaseFoldAscii(channel.name) == "noheel";
+    });
+    snapshot.currentHasNoheel = noheelIter != snapshot.channels.end() && noheelIter->managed;
+    if (snapshot.currentHasNoheel) {
+        snapshot.currentNoheel = noheelIter->value;
+    }
+
+    if (selectedProfile != nullptr && !shoeIdentity.normalizedKey.empty()) {
+        if (const auto baselineIter = m_baselineShoes.find(shoeIdentity.normalizedKey);
+            baselineIter != m_baselineShoes.end()) {
+            const auto overrideIter = m_overrides.find(shoeIdentity.normalizedKey);
+            const auto* overridePtr =
+                overrideIter != m_overrides.end() ? &overrideIter->second : nullptr;
+            snapshot.currentPathChanged =
+                ResolvePathChanged(baselineIter->second, overridePtr, shoeIdentity.models);
+            if (snapshot.currentPathChanged) {
+                snapshot.status += "；模型路径已变化";
+            }
+        }
+    }
+    if (!runtimeWarnings.empty()) {
+        snapshot.reason += "；" + runtimeWarnings.front();
+    }
+    if (!settings.safeUninstallMode && selectedProfile != nullptr) {
+        const auto elevation = resolution.heelElevation.value_or(0.0F);
+        for (const auto& channel : selectedProfile->channels) {
+            const auto countIter = shoeMorphAssetCounts.find(CaseFoldAscii(channel.name));
+            if (countIter == shoeMorphAssetCounts.end() || countIter->second == 0) {
+                continue;
+            }
+            snapshot.sharedMorphWarnings.emplace_back(std::format(
+                "{} 与 {} 个鞋资产同名；当前规则值 {:.3f}，修改 profile 前请复核",
+                channel.name,
+                countIter->second,
+                EvaluateChannel(channel, elevation)));
+        }
+    }
+
+    const bool shouldUpdate = selectedProfile != nullptr || !m_lastApplied.empty();
+    if (settings.safeUninstallMode) {
+        ApplyChannels(a_player, safeCleanupChannels, false);
+    } else if (!m_dataValid || m_legacyConflict) {
+        if (!m_lastApplied.empty()) {
+            ApplyChannels(a_player, {}, true);
+        }
+    } else if (shouldUpdate) {
+        ApplyChannels(a_player, snapshot.channels, selectedProfile != nullptr);
+    }
+
+    snapshot.rows = BuildRows(snapshot);
+    for (const auto& row : snapshot.rows) {
+        if (row.current) {
+            snapshot.currentPathChanged = row.pathChanged;
+        }
+    }
+    snapshot.profiles = BuildProfileRows(snapshot.profileId,
+                                         snapshot.stockingKey,
+                                         snapshot.stockingEditorId,
+                                         snapshot.stockingAssetKeys);
+
+    {
+        std::scoped_lock lock{m_mutex};
+        snapshot.activity = m_activity;
+        m_snapshot = std::move(snapshot);
+    }
+    const auto finalSnapshot = GetSnapshot();
+    if (settings.debugLogging) {
+        logger::debug(
+            "[Apply] reason='{}' stocking='{}' profile='{}' applicable={} shoe='{}' "
+            "source='{}' confidence={:.2f} elevation={:.3f} channels={}",
+            a_reason,
+            stockingIdentity.key,
+            finalSnapshot.profileId,
+            selectedProfile != nullptr,
+            shoeIdentity.key,
+            finalSnapshot.source,
+            finalSnapshot.confidence,
+            finalSnapshot.heelElevation,
+            finalSnapshot.channels.size());
+    }
+    AppendActivity(std::format(
+        "{}：{} / {} / profile={} -> {} elevation={:.3f} channels={}",
+        a_reason,
+        stockingIdentity.name.empty() ? "<无袜子>" : stockingIdentity.name,
+        shoeIdentity.name.empty() ? "<无鞋>" : shoeIdentity.name,
+        finalSnapshot.profileId.empty() ? "<无>" : finalSnapshot.profileId,
+        finalSnapshot.source,
+        finalSnapshot.heelElevation,
+        finalSnapshot.channels.size()));
+}
+
+void Manager::AppendActivity(std::string a_message)
+{
+    auto line = std::format("[{}] {}", NowUtc(), a_message);
+    {
+        std::scoped_lock lock{m_mutex};
+        m_activity.push_back(line);
+        if (m_activity.size() > 100) {
+            m_activity.erase(m_activity.begin(), m_activity.begin() + static_cast<std::ptrdiff_t>(m_activity.size() - 100));
+        }
+        m_snapshot.activity = m_activity;
+        m_snapshot.lastAction = std::move(a_message);
+    }
+    logger::info("{}", line);
+}
+
+void Manager::PreviewChannel(std::string_view a_channel, float a_value)
+{
+    bool previewEnabled = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        if (m_snapshot.shoeKey.empty()) {
+            return;
+        }
+        const auto shoeKey = NormalizeFormKey(m_snapshot.shoeKey);
+        if (!m_preview.has_value() || m_preview->first != shoeKey) {
+            m_preview = std::make_pair(shoeKey, std::unordered_map<std::string, float>{});
+        }
+        m_preview->second[std::string{a_channel}] = a_value;
+
+        auto iter = std::ranges::find_if(m_snapshot.channels, [&](const auto& item) {
+            return CaseFoldAscii(item.name) == CaseFoldAscii(a_channel);
+        });
+        if (iter != m_snapshot.channels.end()) {
+            iter->value = std::clamp(a_value, iter->min, iter->max);
+            iter->managed = true;
+        } else {
+            m_snapshot.channels.push_back(MorphValue{std::string{a_channel}, -10.0F, 10.0F, a_value, true});
+        }
+        m_snapshot.previewActive = true;
+        m_snapshot.previewValue = a_value;
+        if (CaseFoldAscii(a_channel) == "noheel") {
+            m_snapshot.currentHasNoheel = true;
+            m_snapshot.currentNoheel = a_value;
+        }
+        previewEnabled = m_settings.realTimePreview;
+    }
+    if (previewEnabled) {
+        RequestApply("实时预览");
+    }
+}
+
+void Manager::CancelPreview()
+{
+    bool hadPreview = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        hadPreview = m_preview.has_value() || m_previewFootState.has_value();
+        m_preview.reset();
+        m_previewFootState.reset();
+        m_snapshot.previewActive = false;
+    }
+    if (hadPreview) {
+        AppendActivity("撤销未保存预览");
+        RequestApply("撤销预览");
+    }
+}
+
+
+void Manager::RegisterCurrent()
+{
+    Snapshot snapshot = GetSnapshot();
+    if (snapshot.shoeKey.empty()) {
+        AppendActivity("注册失败：当前未穿鞋");
+        return;
+    }
+    if (!snapshot.profileVerified || !snapshot.stockingApplicable) {
+        AppendActivity("注册失败：当前 profile 没有通过资产验证");
+        return;
+    }
+
+    bool previewEnabled = false;
+    bool hasChannels = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        std::unordered_map<std::string, float> values;
+        for (const auto& channel : m_snapshot.channels) {
+            if (channel.managed) {
+                values[channel.name] = channel.value;
+            }
+        }
+        if (!values.empty()) {
+            m_preview = std::make_pair(NormalizeFormKey(m_snapshot.shoeKey), std::move(values));
+            if (m_snapshot.stockingApplicable) {
+                m_previewFootState = m_snapshot.heelElevation;
+            }
+            m_snapshot.previewActive = true;
+            previewEnabled = m_settings.realTimePreview;
+            hasChannels = true;
+        }
+    }
+    if (!hasChannels) {
+        AppendActivity("注册失败：当前 profile 没有已验证的 morph 通道");
+        return;
+    }
+    AppendActivity("已建立当前鞋的临时校准；调整 morph 后保存并关闭");
+    if (previewEnabled) {
+        RequestApply("建立逐鞋校准");
+    }
+}
+
+void Manager::SaveCurrent()
+{
+    QueueTask([this]() {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (player == nullptr) {
+            AppendActivity("保存失败：玩家对象不存在");
+            return;
+        }
+
+        auto* shoes = player->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet);
+        const auto identity = MakeArmorIdentity(shoes);
+        if (identity.normalizedKey.empty()) {
+            AppendActivity("保存失败：当前未穿鞋");
+            return;
+        }
+
+        const Snapshot snapshot = GetSnapshot();
+        std::unordered_map<std::string, float> channels;
+        std::optional<float> heelElevation;
+        {
+            std::scoped_lock lock{m_mutex};
+            if (m_preview.has_value() && m_preview->first == identity.normalizedKey) {
+                channels = m_preview->second;
+            } else {
+                for (const auto& channel : m_snapshot.channels) {
+                    if (channel.managed) {
+                        channels[channel.name] = channel.value;
+                    }
+                }
+            }
+            heelElevation = m_previewFootState.has_value()
+                                ? m_previewFootState
+                                : std::optional<float>{m_snapshot.heelElevation};
+        }
+        if (channels.empty()) {
+            AppendActivity("保存失败：当前没有可保存的 morph 通道");
+            return;
+        }
+
+        ShoeOverride record;
+        record.key = identity.key;
+        record.normalizedKey = identity.normalizedKey;
+        record.plugin = identity.plugin;
+        record.localFormId = identity.localFormId;
+        record.editorId = identity.editorId;
+        record.name = identity.name.empty() ? identity.editorId : identity.name;
+        {
+            std::scoped_lock lock{m_mutex};
+            record.mode = m_baselineShoes.contains(identity.normalizedKey)
+                              ? "manual_override"
+                              : "registered_external";
+        }
+        record.profileId = snapshot.profileId;
+        record.channels = channels;
+        if (const auto noheel = channels.find(std::string{kNoHeelMorph}); noheel != channels.end()) {
+            record.noheel = noheel->second;
+        }
+        record.heelElevation = heelElevation;
+        record.armaModels = identity.models;
+        record.enabled = true;
+        record.updatedAt = NowUtc();
+
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            std::optional<ShoeOverride> previous;
+            if (const auto iter = m_overrides.find(identity.normalizedKey); iter != m_overrides.end()) {
+                previous = iter->second;
+            }
+            m_overrides[identity.normalizedKey] = record;
+            saved = SaveOverridesLocked();
+            if (saved) {
+                m_preview.reset();
+                m_previewFootState.reset();
+                m_snapshot.previewActive = false;
+            } else if (previous.has_value()) {
+                m_overrides[identity.normalizedKey] = std::move(*previous);
+            } else {
+                m_overrides.erase(identity.normalizedKey);
+            }
+        }
+
+        if (saved) {
+            AppendActivity(std::format("已保存 {}：profile={} elevation={:.3f} morph 通道={}",
+                                       record.name,
+                                       record.profileId.empty() ? "<自动>" : record.profileId,
+                                       record.heelElevation.value_or(0.0F),
+                                       record.channels.size()));
+        } else {
+            AppendActivity("保存 overrides.json 失败");
+        }
+        RequestApply("保存后应用");
+    });
+}
+
+void Manager::RestoreBuiltin()
+{
+    const auto snapshot = GetSnapshot();
+    if (snapshot.shoeKey.empty()) {
+        AppendActivity("恢复失败：当前未穿鞋");
+        return;
+    }
+    RestoreOverride(snapshot.shoeKey);
+}
+
+void Manager::RestoreOverride(std::string_view a_key)
+{
+    const auto normalizedKey = NormalizeFormKey(a_key);
+    if (normalizedKey.empty()) {
+        AppendActivity("恢复失败：目标 FormKey 为空");
+        return;
+    }
+
+    QueueTask([this, normalizedKey, displayKey = std::string{a_key}]() {
+        bool changed = false;
+        bool saved = true;
+        bool builtIn = false;
+        std::string displayName = displayKey;
+        {
+            std::scoped_lock lock{m_mutex};
+            builtIn = m_baselineShoes.contains(normalizedKey);
+            if (const auto iter = m_overrides.find(normalizedKey); iter != m_overrides.end()) {
+                auto previous = iter->second;
+                displayName = previous.name.empty() ? displayKey : previous.name;
+                m_overrides.erase(iter);
+                changed = true;
+                saved = SaveOverridesLocked();
+                if (!saved) {
+                    m_overrides[normalizedKey] = std::move(previous);
+                }
+            }
+            if (m_preview.has_value() && m_preview->first == normalizedKey) {
+                m_preview.reset();
+                m_previewFootState.reset();
+                m_snapshot.previewActive = false;
+            }
+        }
+
+        if (!saved) {
+            AppendActivity(std::format("{} 的数据恢复失败：overrides.json 写入失败", displayName));
+        } else if (builtIn) {
+            AppendActivity(changed ? std::format("{}：已恢复内置丝袜角度", displayName)
+                                   : std::format("{}：没有玩家覆盖，仍使用内置值", displayName));
+        } else if (changed) {
+            AppendActivity(std::format("{}：已删除外部鞋注册", displayName));
+        } else {
+            AppendActivity(std::format("{}：没有可恢复的玩家数据", displayName));
+        }
+        RequestApply("恢复/删除覆盖");
+    });
+}
+
+void Manager::DeleteOverride()
+{
+    RestoreBuiltin();
+}
+
+void Manager::ForceApply()
+{
+    RequestApply("手动应用预览");
+}
+
+void Manager::SetSetting(SettingId a_setting, bool a_value)
+{
+    QueueTask([this, a_setting, a_value]() {
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            switch (a_setting) {
+                case SettingId::kRealTimePreview:
+                    m_settings.realTimePreview = a_value;
+                    break;
+                case SettingId::kUserOverrides:
+                    m_settings.userOverrides = a_value;
+                    break;
+                case SettingId::kBuiltInData:
+                    m_settings.builtInData = a_value;
+                    break;
+                case SettingId::kDebugLogging:
+                    m_settings.debugLogging = a_value;
+                    if (auto loggerPtr = spdlog::default_logger(); loggerPtr) {
+                        loggerPtr->set_level(a_value ? spdlog::level::debug : spdlog::level::info);
+                    }
+                    break;
+                case SettingId::kPreferredProfile:
+                case SettingId::kUnknownShoeStrategy:
+                    break;
+            }
+            saved = SaveSettingsLocked();
+        }
+        AppendActivity(saved ? "设置已保存" : "设置已在内存更新，但 settings.ini 写入失败");
+        RequestApply("设置变化");
+    });
+}
+
+void Manager::SetPreferredProfile(std::string_view a_profileId)
+{
+    const std::string preferred{a_profileId};
+    QueueTask([this, preferred]() {
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            m_settings.preferredProfile = preferred;
+            m_preview.reset();
+            m_previewFootState.reset();
+            saved = SaveSettingsLocked();
+        }
+        const auto selection = preferred.empty() ? std::string{"自动选择"}
+                                                 : std::format("{}", preferred);
+        AppendActivity(saved ? std::format("适配 profile：{}", selection)
+                             : std::format("适配 profile：{}；settings.ini 写入失败", selection));
+        RequestApply("切换 profile");
+    });
+}
+
+void Manager::SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy)
+{
+    QueueTask([this, a_strategy]() {
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            m_settings.unknownShoeStrategy = a_strategy;
+            saved = SaveSettingsLocked();
+        }
+        AppendActivity(saved
+                           ? std::format("未知鞋策略：{}", UnknownShoeStrategyDisplay(a_strategy))
+                           : std::format("未知鞋策略：{}；settings.ini 写入失败",
+                                         UnknownShoeStrategyDisplay(a_strategy)));
+        RequestApply("切换未知鞋策略");
+    });
+}
+
+void Manager::ReloadProfiles()
+{
+    QueueTask([this]() {
+        {
+            std::scoped_lock lock{m_mutex};
+            LoadProfiles();
+        }
+        AppendActivity(std::format("已重新载入 profile：{} 个可用，{} 个无效",
+                                   m_profiles.size(),
+                                   m_profileErrorCount));
+        RequestApply("重新载入 profile");
+    });
+}
+
+void Manager::SafeUninstall()
+{
+    QueueTask([this]() {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (player == nullptr) {
+            AppendActivity("安全卸载失败：玩家对象不存在");
+            return;
+        }
+
+        std::unordered_set<std::string> morphNames{std::string{kNoHeelMorph}};
+        bool settingsSaved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            for (const auto& [name, _] : m_lastApplied) {
+                morphNames.insert(name);
+            }
+            for (const auto& [_, entry] : m_appliedChannelLedger) {
+                morphNames.insert(entry.name);
+            }
+            for (const auto& channel : m_snapshot.channels) {
+                if (channel.managed) {
+                    morphNames.insert(channel.name);
+                }
+            }
+
+            m_settings.safeUninstallMode = true;
+            m_preview.reset();
+            m_previewFootState.reset();
+            settingsSaved = SaveSettingsLocked();
+        }
+
+        if (!settingsSaved) {
+            logger::error(
+                "Safe uninstall aborted before morph cleanup because settings.ini could not be persisted");
+            AppendActivity(
+                "安全卸载已中止：settings.ini 无法持久化暂停状态，未清理任何 morph");
+            return;
+        }
+
+        auto& skee = SKEEIntegration::GetSingleton();
+        if (skee.IsAvailable()) {
+            for (const auto& name : morphNames) {
+                skee.SetAbsolute(*player, name, 0.0F);
+            }
+            skee.QueueModelUpdate(*player);
+        }
+
+        {
+            std::scoped_lock lock{m_mutex};
+            m_lastApplied.clear();
+            m_snapshot.previewActive = false;
+            m_snapshot.currentHasNoheel = false;
+            m_snapshot.currentNoheel = 0.0F;
+            m_snapshot.channels.clear();
+            m_snapshot.stockingApplicable = false;
+            m_snapshot.profileId.clear();
+            m_snapshot.profileName.clear();
+            m_snapshot.source = "safe-uninstall";
+            m_snapshot.sourceDetail = "自动写入暂停";
+            m_snapshot.reason = "一键安全卸载已清理本插件 morph";
+            m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
+            m_snapshot.status =
+                skee.IsAvailable()
+                    ? "安全卸载完成；请另存新档、退出游戏并在 MO2 禁用本 Mod"
+                    : "自动写入已暂停，但 SKEE 不可用，无法执行 morph 清理";
+        }
+
+        AppendActivity(std::format(
+            "安全卸载模式已启用：清理通道 {} 个；SKEE={}；settings.ini={}",
+            morphNames.size(),
+            skee.IsAvailable() ? "可用" : "不可用",
+            settingsSaved ? "已保存" : "写入失败"));
+    });
+}
+
+void Manager::ResumeAutomaticAdaptation()
+{
+    QueueTask([this]() {
+        bool settingsSaved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            m_settings.safeUninstallMode = false;
+            settingsSaved = SaveSettingsLocked();
+        }
+        AppendActivity(settingsSaved
+                           ? "已恢复自动适配"
+                           : "已在内存恢复自动适配，但 settings.ini 写入失败");
+        RequestApply("恢复自动适配");
+    });
+}
+
+void Manager::OpenConfigDirectory() const
+{
+    std::error_code ec;
+    const auto absolute = fs::absolute(ConfigDirectory(), ec);
+    if (ec) {
+        logger::error("Could not resolve config directory: {}", ec.message());
+        return;
+    }
+
+    fs::create_directories(absolute, ec);
+    const auto result = reinterpret_cast<std::intptr_t>(
+        ::ShellExecuteW(nullptr, L"open", absolute.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (result <= 32) {
+        logger::error("ShellExecuteW failed to open '{}' (code {})", absolute.string(), result);
+    }
+}
+
+}  // namespace CosAdaptive

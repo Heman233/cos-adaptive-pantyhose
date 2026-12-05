@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "profileVerificationSource",
+  "profiles": [
+    {
+      "id": "fixture-external-selector",
+      "profilePath": "tests/fixtures/stage-a/external-selector-profile.json",
+      "status": "verified",
+      "reasons": [],
+      "channels": [
+        {
+          "name": "Heel",
+          "status": "verified",
+          "direction": "ascending",
+          "collision": "none",
+          "targetCount": 1,
+          "targetAssets": [
+            "externalhosiery.esp|external_stocking_1"
+          ],
+          "shoeImpacts": [],
+          "bodyImpacts": [],
+          "reasons": [],
+          "evidence": [
+            "fixture endpoint evidence"
+          ]
+        }
+      ]
+    }
+  ]
+}

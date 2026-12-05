@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "kind": "profileVerificationSource",
+  "profiles": [
+    {
+      "id": "rayzar-magnus-lotus-fixture",
+      "profilePath": "tests/fixtures/stage-a/rayzar-magnus-lotus-profile.json",
+      "status": "high_risk",
+      "reasons": [
+        "Integrated footwear shares Heel with stocking shapes."
+      ],
+      "channels": [
+        {
+          "name": "NoHeel",
+          "status": "shared",
+          "direction": "descending",
+          "collision": "unresolved",
+          "targetCount": 1,
+          "targetAssets": [
+            "[rayzar] magnus' lotus armor.esp|lotus_heelstockings_1"
+          ],
+          "shoeImpacts": [
+            {
+              "assetKey": "[rayzar] magnus' lotus armor.esp|lotus_heelstockings_1",
+              "shapes": [
+                "Feet",
+                "QueenMarika_Heels"
+              ]
+            }
+          ],
+          "bodyImpacts": [],
+          "reasons": [
+            "NoHeel affects both stocking and integrated shoe shapes."
+          ],
+          "evidence": [
+            "evidence/rayzar-endpoint-evaluation.json"
+          ]
+        },
+        {
+          "name": "Heel",
+          "status": "shared",
+          "direction": "ascending",
+          "collision": "unresolved",
+          "targetCount": 1,
+          "targetAssets": [
+            "[rayzar] magnus' lotus armor.esp|lotus_heelstockings_1"
+          ],
+          "shoeImpacts": [
+            {
+              "assetKey": "[rayzar] magnus' lotus armor.esp|lotus_heelstockings_1",
+              "shapes": [
+                "Feet",
+                "QueenMarika_Heels"
+              ]
+            }
+          ],
+          "bodyImpacts": [],
+          "reasons": [
+            "Heel affects both stocking and integrated shoe shapes."
+          ],
+          "evidence": [
+            "evidence/rayzar-endpoint-evaluation.json"
+          ]
+        }
+      ]
+    }
+  ]
+}

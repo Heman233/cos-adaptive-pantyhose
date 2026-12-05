@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "profileVerificationSource",
+  "profiles": [
+    {
+      "id": "fixture-heel",
+      "profilePath": "tests/fixtures/stage-a/heel-profile.json",
+      "status": "ambiguous",
+      "reasons": [
+        "Required channel evidence is missing."
+      ],
+      "channels": []
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/hosiery-foot-adaptation/profile-verification.schema.json",
+  "title": "Hosiery Foot Adaptation profile verification index",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "profiles"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "profileVerificationIndex"
+    },
+    "generatedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    },
+    "errors": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "required": [
+        "id",
+        "profilePath",
+        "profileSha256",
+        "status",
+        "channels"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "profilePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profileSha256": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{64}$"
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "ambiguous",
+            "unsupported",
+            "high_risk"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/channel"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "channel": {
+      "type": "object",
+      "required": [
+        "name",
+        "status",
+        "direction",
+        "collision"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "ambiguous",
+            "unsupported",
+            "shared"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "ascending",
+            "descending",
+            "mixed",
+            "unknown"
+          ]
+        },
+        "collision": {
+          "enum": [
+            "none",
+            "accepted",
+            "unresolved"
+          ]
+        },
+        "targetCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetAssets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shoeImpacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/impact"
+          }
+        },
+        "bodyImpacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/impact"
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "verified"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "targetCount": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "targetCount"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "impact": {
+      "type": "object",
+      "required": [
+        "assetKey"
+      ],
+      "properties": {
+        "assetKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

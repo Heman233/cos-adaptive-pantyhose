@@ -1,0 +1,16 @@
+/build/
+/build-*/
+/dist/
+/vcpkg_installed/
+/evidence/generated/
+/work/
+/patches/
+/.vs/
+/out/
+__pycache__/
+*.pyc
+*.user
+*.suo
+*.log
+CMakeUserPresets.json
+

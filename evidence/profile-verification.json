@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "kind": "profileVerificationIndex",
+  "generatedAtUtc": "2026-12-05T04:07:12.114782+00:00",
+  "profiles": [
+    {
+      "id": "cos-caenarvon",
+      "profilePath": "data/profiles/cos-caenarvon.json",
+      "profileSha256": "72570F71C1B8F159AC102C4BEB294EB8E27A99F12598BEBF5B7933E3ECE489CC",
+      "status": "verified",
+      "reasons": [],
+      "channels": [
+        {
+          "name": "NoHeel",
+          "status": "verified",
+          "direction": "descending",
+          "collision": "none",
+          "targetCount": 40,
+          "targetAssets": [],
+          "shoeImpacts": [
+            {
+              "assetKey": "[Caenarvon] Cosplay Pack Gala.esp|Gala_TPBoots_1",
+              "shapes": [
+                "2_boots",
+                "2_boots45"
+              ],
+              "reason": "Current profile maps this high-heel asset to NoHeel=0.0."
+            },
+            {
+              "assetKey": "[Caenarvon] Cosplay Pack.esp|bunny_boots_1",
+              "shapes": [
+                "4_boots"
+              ],
+              "reason": "Current profile maps this high-heel asset to NoHeel=0.0."
+            }
+          ],
+          "bodyImpacts": [],
+          "reasons": [],
+          "evidence": [
+            "data/baseline.json: 40 active stocking assets have eligible NoHeel shapes",
+            "evidence/asset-morph-index.json: two shoe assets contain NoHeel; reachable shoe rules write 0.0",
+            "evidence/body-morph-impact.json: current female body TRI has no NoHeel, Heel or HighHeel channel"
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

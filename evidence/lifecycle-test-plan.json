@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "lifecycleTestPlan",
+  "status": "pending_candidate_deployment",
+  "target": {
+    "game": "Skyrim Special Edition",
+    "runtime": "1.5.97",
+    "profile": "中配着色器 - SexLab P+ 测试"
+  },
+  "scenarios": [
+    "S01_stocking_then_shoe",
+    "S02_shoe_then_stocking",
+    "S03_same_tick_stocking_and_shoe",
+    "S04_same_tick_with_toenails_or_shared_morph",
+    "S05_change_shoes",
+    "S06_change_stockings",
+    "S07_remove_shoes_only",
+    "S08_remove_stockings_only",
+    "S09_load_save",
+    "S10_new_game",
+    "S11_restart_load_save",
+    "S12_delete_profile_restart_uninstall"
+  ],
+  "results": []
+}

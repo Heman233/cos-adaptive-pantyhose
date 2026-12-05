@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/cos-adaptive-pantyhose/baseline.schema.json",
+  "title": "Cos Adaptive Pantyhose baseline",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "modName",
+    "modVersion",
+    "target",
+    "defaults",
+    "counts",
+    "stockings",
+    "stockingAssets",
+    "shoes",
+    "shoeAssets",
+    "excludedStockings"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "modName": { "type": "string" },
+    "modVersion": { "type": "string" },
+    "target": {
+      "type": "object",
+      "required": ["game", "runtime", "profile"],
+      "properties": {
+        "game": { "type": "string" },
+        "runtime": { "type": "string" },
+        "profile": { "type": "string" }
+      }
+    },
+    "generatedAtUtc": { "type": "string", "format": "date-time" },
+    "defaults": {
+      "type": "object",
+      "required": ["noheel", "highHeelNoheel", "unregisteredExternalShoe"],
+      "properties": {
+        "noheel": { "type": "number" },
+        "highHeelNoheel": { "type": "number" },
+        "unregisteredExternalShoe": { "type": "string" }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "stockingRecords",
+        "activeStockingRecords",
+        "pendingStockingRecords",
+        "activeStockingAssets",
+        "pendingStockingAssets",
+        "shoeRecords",
+        "highHeelRecords",
+        "flatRecords"
+      ],
+      "properties": {
+        "stockingRecords": { "type": "integer" },
+        "activeStockingRecords": { "type": "integer" },
+        "pendingStockingRecords": { "type": "integer" },
+        "activeStockingAssets": { "type": "integer" },
+        "pendingStockingAssets": { "type": "integer" },
+        "shoeRecords": { "type": "integer" },
+        "highHeelRecords": { "type": "integer" },
+        "flatRecords": { "type": "integer" }
+      }
+    },
+    "stockings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/stocking" }
+    },
+    "stockingAssets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/stockingAsset" }
+    },
+    "shoes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/shoe" }
+    },
+    "shoeAssets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/shoeAsset" }
+    },
+    "excludedStockings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["formId", "plugin", "editorId", "reason"],
+        "properties": {
+          "formId": { "type": "string", "pattern": "^[0-9A-F]{6}$" },
+          "plugin": { "type": "string", "minLength": 1 },
+          "editorId": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stableKey": {
+      "type": "string",
+      "pattern": "^.+\\|[0-9A-F]{6}$"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "winnerOwner",
+        "winnerSource",
+        "winnerPriority",
+        "winnerPath",
+        "matches",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "winnerOwner": { "type": "string" },
+        "winnerSource": { "type": "string" },
+        "winnerPriority": { "type": ["integer", "null"] },
+        "winnerPath": { "type": "string" },
+        "matches": { "type": "array" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9A-F]{64}$" }
+      }
+    },
+    "stocking": {
+      "type": "object",
+      "required": [
+        "key",
+        "plugin",
+        "localFormId",
+        "editorId",
+        "name",
+        "armaKey",
+        "assetKey",
+        "enabled",
+        "status"
+      ],
+      "properties": {
+        "key": { "$ref": "#/$defs/stableKey" },
+        "plugin": { "type": "string", "minLength": 1 },
+        "localFormId": { "type": "string", "pattern": "^[0-9A-F]{6}$" },
+        "editorId": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "armaKey": { "type": "string", "minLength": 1 },
+        "assetKey": { "type": "string", "minLength": 1 },
+        "enabled": { "type": "boolean" },
+        "status": { "enum": ["active", "pending"] },
+        "issue": { "type": "string" }
+      }
+    },
+    "shoe": {
+      "type": "object",
+      "required": [
+        "key",
+        "plugin",
+        "localFormId",
+        "editorId",
+        "name",
+        "armaKey",
+        "assetKey",
+        "category",
+        "noheel",
+        "source"
+      ],
+      "properties": {
+        "key": { "$ref": "#/$defs/stableKey" },
+        "plugin": { "type": "string", "minLength": 1 },
+        "localFormId": { "type": "string", "pattern": "^[0-9A-F]{6}$" },
+        "editorId": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "armaKey": { "type": "string", "minLength": 1 },
+        "assetKey": { "type": "string", "minLength": 1 },
+        "category": { "enum": ["high_heel", "flat"] },
+        "noheel": { "type": "number" },
+        "source": { "type": "string" }
+      }
+    },
+    "stockingAsset": {
+      "type": "object",
+      "required": [
+        "assetKey",
+        "plugin",
+        "nif",
+        "tri",
+        "status",
+        "eligibleShapes",
+        "nifEvidence",
+        "triEvidence",
+        "inspectionNif",
+        "inspectionTri"
+      ],
+      "properties": {
+        "assetKey": { "type": "string", "minLength": 1 },
+        "plugin": { "type": "string", "minLength": 1 },
+        "nif": { "type": "string", "minLength": 1 },
+        "tri": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["active", "pending"] },
+        "eligibleShapes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "nifEvidence": { "$ref": "#/$defs/evidence" },
+        "triEvidence": { "$ref": "#/$defs/evidence" },
+        "inspectionNif": { "type": "string" },
+        "inspectionTri": { "type": "string" },
+        "issue": { "type": "string" },
+        "providerNif": { "type": "string" },
+        "providerTri": { "type": "string" }
+      }
+    },
+    "shoeAsset": {
+      "type": "object",
+      "required": ["assetKey", "plugin", "nif", "evidence"],
+      "properties": {
+        "assetKey": { "type": "string", "minLength": 1 },
+        "plugin": { "type": "string", "minLength": 1 },
+        "nif": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    }
+  }
+}
+

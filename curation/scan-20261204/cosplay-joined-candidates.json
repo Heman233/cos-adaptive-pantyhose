@@ -1,0 +1,4130 @@
+{
+  "count": 292,
+  "shoes": 109,
+  "stockings": 183,
+  "uniqueShoeNifs": 34,
+  "uniqueStockingPairs": 40,
+  "records": [
+    {
+      "formid": "000812:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSportFlops2",
+      "name": "角色扮演 人字拖 - 红色",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000FBF:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSportFlops2",
+      "nif": "meshes/Caenarvon/Cosplay/Sport_Flipflops_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00082D:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSportShoes2",
+      "name": "角色扮演 运动鞋 - 马吉拉款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000FDC:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSportShoes2",
+      "nif": "meshes/Caenarvon/Cosplay/Sport_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00082E:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSportShoes3",
+      "name": "角色扮演 运动鞋 - 黄金鹅款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000FDD:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSportShoes3",
+      "nif": "meshes/Caenarvon/Cosplay/Sport_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000877:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyBodystocking2",
+      "name": "角色扮演 腿部连裤袜 - 渔网款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000855:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyBodystocking2",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_bodystocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/bunny_bodystocking.tri"
+    },
+    {
+      "formid": "000878:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyBoots2",
+      "name": "角色扮演 过膝靴 - 镂空款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000856:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyBoots2",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_boots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00088B:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsA2",
+      "name": "角色扮演 踝靴 - 蓝宝石款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000868:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsA2",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00088C:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsA3",
+      "name": "角色扮演 踝靴 - 闪钻款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000869:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsA3",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00088D:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsB2",
+      "name": "角色扮演 浅口高跟鞋 - 红宝石款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "00086A:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsB2",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00088E:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsB3",
+      "name": "角色扮演 浅口高跟鞋 - 纯色素面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "00086B:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsB3",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00088F:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyStocking2",
+      "name": "角色扮演 吊带长筒袜 - 渔网款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "00086E:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyStocking2",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri"
+    },
+    {
+      "formid": "000890:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyStocking3",
+      "name": "角色扮演 吊带长筒袜 - 条纹款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "00086F:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyStocking3",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri"
+    },
+    {
+      "formid": "000892:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyPantyhose2",
+      "name": "角色扮演 连裤袜 - 渔网款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E5A:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyPantyhose2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "000893:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyPantyhose3",
+      "name": "角色扮演 连裤袜 - 条纹款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E5B:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyPantyhose3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "0008A2:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoesHeel",
+      "name": "角色扮演 高跟乐福鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "00089E:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoesHeel",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoesHeel_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "0008A3:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorSock",
+      "name": "角色扮演 过膝袜 - 羊毛款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "00089F:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorSock",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_sock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_sock.tri"
+    },
+    {
+      "formid": "0008C5:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhose2",
+      "name": "角色扮演 连裤袜 - 高丹尼数款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008A9:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhose2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "0008C6:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorStocking2",
+      "name": "角色扮演 过 thigh 袜 - 运动风款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008AA:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorStocking2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_stocking.tri"
+    },
+    {
+      "formid": "0008C7:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoes2",
+      "name": "角色扮演 乐福鞋 - 皮质款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "0008AB:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoes2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "0008CA:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorGarter2",
+      "name": "角色扮演 吊带长筒袜 - 真丝款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008B3:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorGarter2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_Garter_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_Garter.tri"
+    },
+    {
+      "formid": "0008CE:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoesHeel2",
+      "name": "角色扮演 高跟乐福鞋 - 皮质款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "0008B7:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoesHeel2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoesHeel_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "0008CF:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorSock2",
+      "name": "角色扮演 过膝袜 - 运动风款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008B8:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorSock2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_sock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_sock.tri"
+    },
+    {
+      "formid": "0008DE:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhose3",
+      "name": "角色扮演 连裤袜 - 丝滑款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008D9:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhose3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "0008DF:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorStocking3",
+      "name": "角色扮演 过 thigh 袜 - 丝滑款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008DA:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorStocking3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_stocking.tri"
+    },
+    {
+      "formid": "0008E0:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoes3",
+      "name": "角色扮演 乐福鞋 - 白色款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "0008DB:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoes3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "0008E1:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoesHeel3",
+      "name": "角色扮演 高跟乐福鞋 - 白色款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "0008DC:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoesHeel3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoesHeel_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "0008E2:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorSock3",
+      "name": "角色扮演 过膝袜 - 丝滑款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008DD:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorSock3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_sock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_sock.tri"
+    },
+    {
+      "formid": "0008F1:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhoseRipped",
+      "name": "角色扮演 连裤袜 - 薄纱款（破洞版）",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008EE:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhoseRipped",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "0008F2:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhose2Ripped",
+      "name": "角色扮演 连裤袜 - 高丹尼数款（破洞版）",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008EF:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhose2Ripped",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "0008F3:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhose3Ripped",
+      "name": "角色扮演 连裤袜 - 丝滑款（破洞版）",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "0008F0:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhose3Ripped",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "000965:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSportFlops",
+      "name": "角色扮演 人字拖 - 海军蓝款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "00094A:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSportFlops",
+      "nif": "meshes/Caenarvon/Cosplay/Sport_Flipflops_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "00096F:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSportShoes",
+      "name": "角色扮演 运动鞋 - 鬼冢虎款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000954:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSportShoes",
+      "nif": "meshes/Caenarvon/Cosplay/Sport_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000A1F:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPGhostedStocking1",
+      "name": "角色扮演 长筒袜 - 乳胶款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000A19:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPGhostedStocking1",
+      "nif": "meshes/Caenarvon/Cosplay/ghosted_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/ghosted_stocking.tri"
+    },
+    {
+      "formid": "000A2E:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPGhostedStocking2",
+      "name": "角色扮演 长筒袜 - 薄纱款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000A28:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPGhostedStocking2",
+      "nif": "meshes/Caenarvon/Cosplay/ghosted_stockingTR_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/ghosted_stockingTR.tri"
+    },
+    {
+      "formid": "000D9C:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorPantyhose",
+      "name": "角色扮演 连裤袜 - 薄纱款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D9B:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorPantyhose",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "000DA4:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorStocking",
+      "name": "角色扮演 过 thigh 袜 - 羊毛款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D9D:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorStocking",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_stocking.tri"
+    },
+    {
+      "formid": "000DA5:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorShoes",
+      "name": "角色扮演 乐福鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DA3:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorShoes",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_shoes_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DDE:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyBodystocking",
+      "name": "角色扮演 连体袜 - 薄纱款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DC6:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyBodystocking",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_bodystocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/bunny_bodystocking.tri"
+    },
+    {
+      "formid": "000DDF:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyBoots",
+      "name": "角色扮演 过 thigh 长靴 - 经典款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DC7:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyBoots",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_boots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DED:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsA",
+      "name": "角色扮演 踝带高跟鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DD3:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsA",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DEE:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsB",
+      "name": "角色扮演 浅口高跟鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DD4:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsB",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DEF:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyHeelsC",
+      "name": "角色扮演 绑带高跟鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DD5:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyHeelsC",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_heelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DF1:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyStocking",
+      "name": "角色扮演 吊袜带长筒袜 - 蕾丝款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DD8:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyStocking",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri"
+    },
+    {
+      "formid": "000DF4:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyPantyhose",
+      "name": "角色扮演 连裤袜 - 网纱款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DDC:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyPantyhose",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri"
+    },
+    {
+      "formid": "000E0C:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorGarter",
+      "name": "角色扮演 吊袜带长筒袜 - 薄纱款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "00089A:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorGarter",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_Garter_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_Garter.tri"
+    },
+    {
+      "formid": "000E45:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidBoots",
+      "name": "角色扮演 马丁靴 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000E29:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidBoots",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Boots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000E54:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidHeels",
+      "name": "角色扮演 玛丽珍鞋 - 亮面款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000E38:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidHeels",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Heels_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000E57:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidSocks",
+      "name": "角色扮演 短袜 - 荷叶边款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E3B:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidSocks",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Socks_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Maid_Socks.tri"
+    },
+    {
+      "formid": "000E58:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidStockings",
+      "name": "角色扮演 长筒袜 - 荷叶边款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E3C:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidStockings",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Stockings_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Maid_Stockings.tri"
+    },
+    {
+      "formid": "000E66:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPBunnyBoots3",
+      "name": "角色扮演 过膝长靴 - 幻彩款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000857:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPBunnyBoots3",
+      "nif": "meshes/Caenarvon/Cosplay/bunny_boots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000EAE:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidBoots2",
+      "name": "角色扮演 马丁靴 - 皮质款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000E92:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidBoots2",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Boots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000EB9:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidHeels2",
+      "name": "角色扮演 玛丽珍鞋 - 复古款",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000E9D:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidHeels2",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Heels_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000EBB:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidSocks2",
+      "name": "角色扮演 短袜 - 蕾丝款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E9F:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidSocks2",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Socks_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Maid_Socks.tri"
+    },
+    {
+      "formid": "000EBC:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPMaidStockings2",
+      "name": "角色扮演 长筒袜 - 蕾丝款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000EA0:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPMaidStockings2",
+      "nif": "meshes/Caenarvon/Cosplay/Maid_Stockings_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Maid_Stockings.tri"
+    },
+    {
+      "formid": "000F34:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorCrewSock",
+      "name": "角色扮演 水手中筒袜 - 羊毛款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F1F:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorCrewSock",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_crewsock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_crewsock.tri"
+    },
+    {
+      "formid": "000F35:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorCrewSock2",
+      "name": "角色扮演 水手中筒袜 - 运动款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F20:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorCrewSock2",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_crewsock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_crewsock.tri"
+    },
+    {
+      "formid": "000F36:[Caenarvon] Cosplay Pack.esp",
+      "plugin": "[Caenarvon] Cosplay Pack.esp",
+      "editorId": "aCPSailorCrewSock3",
+      "name": "角色扮演 水手中筒袜 - 丝滑款",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F21:[Caenarvon] Cosplay Pack.esp",
+      "armaEditorId": "aaCPSailorCrewSock3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_crewsock_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_crewsock.tri"
+    },
+    {
+      "formid": "000A7E:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressM",
+      "name": "雪域深情超绝毛衣",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000A61:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressM",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressM_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressM.tri"
+    },
+    {
+      "formid": "000A92:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualHeels",
+      "name": "水晶幻境高跟",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000A75:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualHeels",
+      "nif": "meshes/Caenarvon/Cosplay/casual_Heels_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000A9B:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressMLewd",
+      "name": "雪域深情超绝毛衣·狱",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000A9A:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressMLewd",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressMLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressMLewd.tri"
+    },
+    {
+      "formid": "000AEB:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressM2",
+      "name": "石墨心机超绝毛衣",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000AC3:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressM2",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressM_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressM.tri"
+    },
+    {
+      "formid": "000AF8:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressMLewd2",
+      "name": "石墨心机超绝毛衣·狱",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000AD1:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressMLewd2",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressMLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressMLewd.tri"
+    },
+    {
+      "formid": "000B10:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressM3",
+      "name": "樱桃甜心超绝毛衣",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B06:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressM3",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressM_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressM.tri"
+    },
+    {
+      "formid": "000B11:[Caenarvon] Cosplay Pack Casual.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+      "editorId": "aCPCasualDressMLewd3",
+      "name": "樱桃甜心超绝毛衣·狱",
+      "slots": [
+        32,
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B07:[Caenarvon] Cosplay Pack Casual.esp",
+      "armaEditorId": "aaCPCasualDressMLewd3",
+      "nif": "meshes/Caenarvon/Cosplay/casual_dressMLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/casual_dressMLewd.tri"
+    },
+    {
+      "formid": "000B67:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S",
+      "name": "角色扮演长筒袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B4F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000B68:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_A",
+      "name": "角色扮演过膝袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B50:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri"
+    },
+    {
+      "formid": "000B69:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_B",
+      "name": "角色扮演中筒袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B51:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri"
+    },
+    {
+      "formid": "000B6A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_C",
+      "name": "角色扮演短袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B52:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri"
+    },
+    {
+      "formid": "000B6B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_D",
+      "name": "角色扮演露趾袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B53:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000B6C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB",
+      "name": "角色扮演连体袜-透明",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000B54:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000B6D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG",
+      "name": "角色扮演吊带袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B55:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000B6E:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_Long",
+      "name": "角色扮演超长筒袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B56:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000B6F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP",
+      "name": "角色扮演连裤袜-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B57:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000B70:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SPLewd",
+      "name": "角色扮演连裤袜-透明(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B58:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SPLewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewd.tri"
+    },
+    {
+      "formid": "000B95:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB_A",
+      "name": "角色扮演连体袜-无袖款-透明",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000B73:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000B97:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB_C",
+      "name": "角色扮演连体袜-挂脖款-透明",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000B75:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000B9C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP_A",
+      "name": "角色扮演连裤袜-高腰款-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B84:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000B9D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP_B",
+      "name": "角色扮演连裤袜-低腰款-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B85:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000B9E:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP_C",
+      "name": "角色扮演连裤袜-反穿款-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B86:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000B9F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP_D",
+      "name": "角色扮演连裤袜-露趾款-透明",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000B87:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000C43:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2",
+      "name": "角色扮演长筒袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C0B:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000C44:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_A",
+      "name": "角色扮演过膝袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C0C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri"
+    },
+    {
+      "formid": "000C45:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_B",
+      "name": "角色扮演中筒袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C0D:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri"
+    },
+    {
+      "formid": "000C46:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_C",
+      "name": "角色扮演短袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C0E:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri"
+    },
+    {
+      "formid": "000C47:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_D",
+      "name": "角色扮演露趾袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C0F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000C48:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG2",
+      "name": "角色扮演吊带袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C15:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG2",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000C49:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_Long",
+      "name": "角色扮演超长筒袜-蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C16:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000C4A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB2",
+      "name": "角色扮演连体袜-乳胶",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000C10:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB2",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000C4B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB2_A",
+      "name": "角色扮演连体袜-无袖款-乳胶",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000C11:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB2_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000C4D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB2_C",
+      "name": "角色扮演连体袜-背带款-乳胶",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000C13:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB2_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000C4F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2",
+      "name": "角色扮演连裤袜-低丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C17:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000C50:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2Lewd",
+      "name": "角色扮演连裤袜-低丹尼数(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C18:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewd.tri"
+    },
+    {
+      "formid": "000C51:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2_A",
+      "name": "角色扮演连裤袜-高腰款-低丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C19:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000C52:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2_B",
+      "name": "角色扮演连裤袜-低腰款-低丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C1A:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000C53:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2_C",
+      "name": "角色扮演连裤袜-反穿款-低丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C1B:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000C54:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2_D",
+      "name": "角色扮演连裤袜-露趾款-低丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000C1C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D13:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3",
+      "name": "角色扮演长筒袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CDC:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000D14:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_A",
+      "name": "角色扮演过膝袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CDD:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri"
+    },
+    {
+      "formid": "000D15:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_B",
+      "name": "角色扮演中筒袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CDE:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri"
+    },
+    {
+      "formid": "000D16:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_C",
+      "name": "角色扮演短袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CDF:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri"
+    },
+    {
+      "formid": "000D17:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_D",
+      "name": "角色扮演露趾袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE0:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000D18:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG3",
+      "name": "角色扮演吊带袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE6:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG3",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000D19:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_Long",
+      "name": "角色扮演超长筒袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE7:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000D1A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB3",
+      "name": "角色扮演连体袜-丝滑",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE1:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB3",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000D1B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB3_A",
+      "name": "角色扮演连体袜-无袖款-丝滑",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE2:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB3_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000D1D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB3_C",
+      "name": "角色扮演连体袜-挂脖款-丝滑",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE4:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB3_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000D1F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3",
+      "name": "角色扮演连裤袜-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE8:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D20:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3Lewd",
+      "name": "角色扮演连裤袜-丝滑(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CE9:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewd.tri"
+    },
+    {
+      "formid": "000D21:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3_A",
+      "name": "角色扮演连裤袜-高腰款-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CEA:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D22:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3_B",
+      "name": "角色扮演连裤袜-低腰款-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CEB:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D23:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3_C",
+      "name": "角色扮演连裤袜-反穿款-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CEC:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D24:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3_D",
+      "name": "角色扮演连裤袜-露趾款-丝滑",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000CED:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000D75:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4",
+      "name": "角色扮演长筒袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D3E:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType3.tri"
+    },
+    {
+      "formid": "000D76:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_A",
+      "name": "角色扮演过膝袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D3F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKneeType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKneeType3.tri"
+    },
+    {
+      "formid": "000D77:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_B",
+      "name": "角色扮演中筒袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D40:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExecType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExecType3.tri"
+    },
+    {
+      "formid": "000D78:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_C",
+      "name": "角色扮演短袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D41:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrewType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrewType3.tri"
+    },
+    {
+      "formid": "000D79:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_D",
+      "name": "角色扮演露趾袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D42:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType3.tri"
+    },
+    {
+      "formid": "000D7A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG4",
+      "name": "角色扮演吊带袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D48:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG4",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SGType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SGType3.tri"
+    },
+    {
+      "formid": "000D7B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_Long",
+      "name": "角色扮演超长筒袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D49:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType3.tri"
+    },
+    {
+      "formid": "000D7C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB4",
+      "name": "角色扮演连体袜-网眼",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000D43:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB4",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType3.tri"
+    },
+    {
+      "formid": "000D7D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB4_A",
+      "name": "角色扮演连体袜-无袖款-网眼",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000D44:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB4_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType3.tri"
+    },
+    {
+      "formid": "000D7F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB4_C",
+      "name": "角色扮演连体袜-挂脖款-网眼",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000D46:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB4_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType3.tri"
+    },
+    {
+      "formid": "000D81:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4",
+      "name": "角色扮演连裤袜-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4A:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000D82:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4Lewd",
+      "name": "角色扮演连裤袜-网眼(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4B:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewdType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewdType3.tri"
+    },
+    {
+      "formid": "000D83:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4_A",
+      "name": "角色扮演连裤袜-高腰款-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000D84:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4_B",
+      "name": "角色扮演连裤袜-低腰款-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4D:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000D85:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4_C",
+      "name": "角色扮演连裤袜-反穿款-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4E:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000D86:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4_D",
+      "name": "角色扮演连裤袜-露趾款-网眼",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000D4F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000DC9:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5",
+      "name": "角色扮演长筒袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA0:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000DCA:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_A",
+      "name": "角色扮演过膝袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA1:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri"
+    },
+    {
+      "formid": "000DCB:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_B",
+      "name": "角色扮演中筒袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA2:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri"
+    },
+    {
+      "formid": "000DCC:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_C",
+      "name": "角色扮演短袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA3:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri"
+    },
+    {
+      "formid": "000DCD:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_D",
+      "name": "角色扮演露趾袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA4:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000DCE:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG5",
+      "name": "角色扮演吊带袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAA:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG5",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000DCF:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_Long",
+      "name": "角色扮演超长筒袜-白色蕾丝",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAB:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000DD0:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB5",
+      "name": "角色扮演连体袜-蕾丝",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA5:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB5",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000DD1:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB5_A",
+      "name": "角色扮演连体袜-挂脖款-蕾丝",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA6:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB5_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000DD2:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5",
+      "name": "角色扮演连裤袜-高丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAC:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000DD3:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5Lewd",
+      "name": "角色扮演连裤袜-高丹尼数(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAD:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewd_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewd.tri"
+    },
+    {
+      "formid": "000DD4:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5_A",
+      "name": "角色扮演连裤袜-高腰款-高丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAE:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000DD5:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5_B",
+      "name": "角色扮演连裤袜-低腰款-高丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAF:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000DD6:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5_C",
+      "name": "角色扮演连裤袜-反穿款-高丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DB0:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000DD7:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5_D",
+      "name": "角色扮演连裤袜-露趾款-高丹尼数",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DB1:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000DFB:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6",
+      "name": "角色扮演长筒袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE3:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000DFC:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_A",
+      "name": "角色扮演过膝袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE4:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKneeType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKneeType2.tri"
+    },
+    {
+      "formid": "000DFD:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_B",
+      "name": "角色扮演中筒袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE5:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExecType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExecType2.tri"
+    },
+    {
+      "formid": "000DFE:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_C",
+      "name": "角色扮演短袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE6:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrewType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrewType2.tri"
+    },
+    {
+      "formid": "000DFF:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_D",
+      "name": "角色扮演露趾袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE7:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000E00:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG6",
+      "name": "角色扮演吊带袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE8:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG6",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000E01:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_Long",
+      "name": "角色扮演超长筒袜-黑色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DE9:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType2.tri"
+    },
+    {
+      "formid": "000E02:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6",
+      "name": "角色扮演连裤袜-网纱",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DEA:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E03:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6Lewd",
+      "name": "角色扮演连裤袜-网纱(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DEB:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2.tri"
+    },
+    {
+      "formid": "000E04:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6_A",
+      "name": "角色扮演连裤袜-高腰款-网纱",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DEC:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E05:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6_B",
+      "name": "角色扮演连裤袜-低腰款-网纱",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DED:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E06:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6_C",
+      "name": "角色扮演连裤袜-反穿款-网纱",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DEE:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E07:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6_D",
+      "name": "角色扮演连裤袜-露趾款-网纱",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DEF:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E2A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7",
+      "name": "角色扮演长筒袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E13:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000E2B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_A",
+      "name": "角色扮演过膝袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E14:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKneeType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKneeType2.tri"
+    },
+    {
+      "formid": "000E2C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_B",
+      "name": "角色扮演中筒袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E15:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExecType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExecType2.tri"
+    },
+    {
+      "formid": "000E2D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_C",
+      "name": "角色扮演短袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E16:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrewType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrewType2.tri"
+    },
+    {
+      "formid": "000E2E:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_D",
+      "name": "角色扮演露趾袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E17:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000E2F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_Long",
+      "name": "角色扮演超长筒袜-白色棉质",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E18:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType2.tri"
+    },
+    {
+      "formid": "000E30:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7",
+      "name": "角色扮演连裤袜-瑜伽",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E19:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E31:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7Lewd",
+      "name": "角色扮演连裤袜-瑜伽(情色款)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E1A:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7Lewd",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2.tri"
+    },
+    {
+      "formid": "000E32:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7_A",
+      "name": "角色扮演连裤袜-瑜伽",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E1B:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E33:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7_B",
+      "name": "角色扮演连裤袜-瑜伽",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E1C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E34:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7_C",
+      "name": "角色扮演连裤袜-瑜伽",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E1D:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000E51:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8",
+      "name": "角色扮演长筒袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E40:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000E52:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_A",
+      "name": "角色扮演过膝袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E41:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_A",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri"
+    },
+    {
+      "formid": "000E53:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_B",
+      "name": "角色扮演中筒袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E42:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_B",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri"
+    },
+    {
+      "formid": "000E54:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_C",
+      "name": "角色扮演短袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E43:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_C",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri"
+    },
+    {
+      "formid": "000E55:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_D",
+      "name": "角色扮演露趾袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E44:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_D",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000E56:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_Long",
+      "name": "角色扮演超长筒袜-条纹",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000E45:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_Long",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F37:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP2_Torn",
+      "name": "角色扮演连裤袜-低丹尼数(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F31:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP2_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000F38:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP3_Torn",
+      "name": "角色扮演连裤袜-丝滑(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F32:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP3_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000F39:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP4_Torn",
+      "name": "角色扮演连裤袜-网眼(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F33:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP4_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri"
+    },
+    {
+      "formid": "000F3A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP5_Torn",
+      "name": "角色扮演连裤袜-高丹尼数(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F34:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP5_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000F3B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP6_Torn",
+      "name": "角色扮演连裤袜-网纱(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F35:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP6_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000F3C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP7_Torn",
+      "name": "角色扮演连裤袜-瑜伽(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F36:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP7_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri"
+    },
+    {
+      "formid": "000F3D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SP_Torn",
+      "name": "角色扮演连裤袜-透明(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F30:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SP_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri"
+    },
+    {
+      "formid": "000F62:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_Torn",
+      "name": "角色扮演长筒袜-透明(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F4C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000F63:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S_Long_Torn",
+      "name": "角色扮演超长筒袜-透明(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F4D:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F64:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_Torn",
+      "name": "角色扮演长筒袜-蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F4E:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000F65:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S2_Long_Torn",
+      "name": "角色扮演超长筒袜-蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F4F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S2_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F66:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_Torn",
+      "name": "角色扮演长筒袜-丝滑(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F50:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000F67:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S3_Long_Torn",
+      "name": "角色扮演超长筒袜-丝滑(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F51:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S3_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F68:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_Torn",
+      "name": "角色扮演长筒袜-网眼(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F52:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType3.tri"
+    },
+    {
+      "formid": "000F69:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S4_Long_Torn",
+      "name": "角色扮演超长筒袜-网眼(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F53:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S4_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType3.tri"
+    },
+    {
+      "formid": "000F6A:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_Torn",
+      "name": "角色扮演长筒袜-白色蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F54:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000F6B:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S5_Long_Torn",
+      "name": "角色扮演超长筒袜-白色蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F55:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S5_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F6C:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_Torn",
+      "name": "角色扮演长筒袜-黑色棉质(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F56:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000F6D:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S6_Long_Torn",
+      "name": "角色扮演超长筒袜-黑色棉质(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F57:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S6_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType2.tri"
+    },
+    {
+      "formid": "000F6E:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_Torn",
+      "name": "角色扮演长筒袜-白色棉质(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F58:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri"
+    },
+    {
+      "formid": "000F6F:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S7_Long_Torn",
+      "name": "角色扮演超长筒袜-白色棉质(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F59:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S7_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType2.tri"
+    },
+    {
+      "formid": "000F70:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_Torn",
+      "name": "角色扮演长筒袜-条纹(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5A:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri"
+    },
+    {
+      "formid": "000F71:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_S8_Long_Torn",
+      "name": "角色扮演超长筒袜-条纹(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5B:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_S8_Long_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri"
+    },
+    {
+      "formid": "000F72:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG_Torn",
+      "name": "角色扮演吊带袜-透明(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5C:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000F73:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG2_Torn",
+      "name": "角色扮演吊带袜-蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5D:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG2_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000F74:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG3_Torn",
+      "name": "角色扮演吊带袜-丝滑(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5E:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG3_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000F75:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG4_Torn",
+      "name": "角色扮演吊带袜-网眼(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F5F:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG4_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SGType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SGType3.tri"
+    },
+    {
+      "formid": "000F76:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG5_Torn",
+      "name": "角色扮演吊带袜-白色蕾丝(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F60:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG5_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000F77:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SG6_Torn",
+      "name": "角色扮演吊带袜-条纹(破损)",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000F61:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SG6_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri"
+    },
+    {
+      "formid": "000FC5:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB2_Torn",
+      "name": "角色扮演连体袜-乳胶(破损)",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000FC1:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB2_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri"
+    },
+    {
+      "formid": "000FC6:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB3_Torn",
+      "name": "角色扮演连体袜-丝滑(破损)",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000FC2:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB3_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000FC7:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB4_Torn",
+      "name": "角色扮演连体袜-网眼(破损)",
+      "slots": [
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000FC3:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB4_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SBType3_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SBType3.tri"
+    },
+    {
+      "formid": "000FC8:[Caenarvon] Cosplay Basics.esp",
+      "plugin": "[Caenarvon] Cosplay Basics.esp",
+      "editorId": "aCPB_SB_Torn",
+      "name": "角色扮演连体袜-透明(破损)",
+      "slots": [
+        33,
+        38,
+        48
+      ],
+      "kind": "stocking",
+      "armaKey": "000FC4:[Caenarvon] Cosplay Basics.esp",
+      "armaEditorId": "aaCPB_SB_Torn",
+      "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri"
+    },
+    {
+      "formid": "000DA5:[Caenarvon] Cosplay Pack Bunny.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+      "editorId": "aCPBunnyHeels",
+      "name": "Cosplay Bunny Ankle Heels",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000DA3:[Caenarvon] Cosplay Pack Bunny.esp",
+      "armaEditorId": "aaCPBunnyHeels",
+      "nif": "meshes/Caenarvon/Cosplay/Bunny_Heels_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000DAF:[Caenarvon] Cosplay Pack Bunny.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+      "editorId": "aCPBunnyPantyhose",
+      "name": "Cosplay Bunny Pantyhose",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DA9:[Caenarvon] Cosplay Pack Bunny.esp",
+      "armaEditorId": "aaCPBunnyPantyhose",
+      "nif": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose.tri"
+    },
+    {
+      "formid": "000DB0:[Caenarvon] Cosplay Pack Bunny.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+      "editorId": "aCPBunnyStocking",
+      "name": "Cosplay Bunny Stocking",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DAA:[Caenarvon] Cosplay Pack Bunny.esp",
+      "armaEditorId": "aaCPBunnyStocking",
+      "nif": "meshes/Caenarvon/Cosplay/Bunny_Stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Bunny_Stocking.tri"
+    },
+    {
+      "formid": "000DC1:[Caenarvon] Cosplay Pack Bunny.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+      "editorId": "aCPBunnyPantyhose2",
+      "name": "Cosplay Bunny Pantyhose Fishnet",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DBB:[Caenarvon] Cosplay Pack Bunny.esp",
+      "armaEditorId": "aaCPBunnyPantyhose2",
+      "nif": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose.tri"
+    },
+    {
+      "formid": "000DC2:[Caenarvon] Cosplay Pack Bunny.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+      "editorId": "aCPBunnyStocking2",
+      "name": "Cosplay Bunny Stocking Fishnet",
+      "slots": [
+        38
+      ],
+      "kind": "stocking",
+      "armaKey": "000DBC:[Caenarvon] Cosplay Pack Bunny.esp",
+      "armaEditorId": "aaCPBunnyStocking2",
+      "nif": "meshes/Caenarvon/Cosplay/Bunny_Stocking_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Bunny_Stocking.tri"
+    },
+    {
+      "formid": "000B69:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA",
+      "name": "变装盛典鞋履 细高跟绑带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B5F:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6A:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2",
+      "name": "变装盛典鞋履 细高跟系带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B60:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6B:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB",
+      "name": "变装盛典鞋履 高跟绑带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B61:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6C:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2",
+      "name": "变装盛典鞋履 高跟系带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B62:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6D:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B63:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6E:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2",
+      "name": "变装盛典鞋履 凉鞋系带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B64:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B6F:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B65:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B70:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2",
+      "name": "变装盛典鞋履 粗高跟系带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B66:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B71:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE",
+      "name": "变装盛典鞋履 厚底绑带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B67:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000B72:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2",
+      "name": "变装盛典鞋履 厚底系带款 - 玄墨",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000B68:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000C1D:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaTPBoots",
+      "name": "变装盛典荆棘公主长靴",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C18:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaTPBoots",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_TPBoots_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CB6:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_2",
+      "name": "变装盛典鞋履 细高跟绑带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C70:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsARE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CB7:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_3",
+      "name": "变装盛典鞋履 细高跟绑带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C71:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CB8:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_4",
+      "name": "变装盛典鞋履 细高跟绑带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C72:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CB9:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_5",
+      "name": "变装盛典鞋履 细高跟绑带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C73:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBA:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_6",
+      "name": "变装盛典鞋履 细高跟绑带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C74:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBB:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_7",
+      "name": "变装盛典鞋履 细高跟绑带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C75:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBC:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA_8",
+      "name": "变装盛典鞋履 细高跟绑带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C76:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBD:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_2",
+      "name": "变装盛典鞋履 细高跟系带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C77:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2RE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBE:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_3",
+      "name": "变装盛典鞋履 细高跟系带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C78:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CBF:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_4",
+      "name": "变装盛典鞋履 细高跟系带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C79:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC0:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_5",
+      "name": "变装盛典鞋履 细高跟系带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7A:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC1:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_6",
+      "name": "变装盛典鞋履 细高跟系带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7B:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC2:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_7",
+      "name": "变装盛典鞋履 细高跟系带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7C:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC3:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsA2_8",
+      "name": "变装盛典鞋履 细高跟系带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7D:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsA2_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC5:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_2",
+      "name": "变装盛典鞋履 高跟绑带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7E:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsBRE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC6:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_3",
+      "name": "变装盛典鞋履 高跟绑带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C7F:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC7:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_4",
+      "name": "变装盛典鞋履 高跟绑带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C80:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC8:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_5",
+      "name": "变装盛典鞋履 高跟绑带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C81:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CC9:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_6",
+      "name": "变装盛典鞋履 高跟绑带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C82:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCA:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_7",
+      "name": "变装盛典鞋履 高跟绑带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C83:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCB:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB_8",
+      "name": "变装盛典鞋履 高跟绑带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C84:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCC:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_2",
+      "name": "变装盛典鞋履 高跟系带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C85:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2RE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCD:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_3",
+      "name": "变装盛典鞋履 高跟系带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C86:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCE:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_4",
+      "name": "变装盛典鞋履 高跟系带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C87:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CCF:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_5",
+      "name": "变装盛典鞋履 高跟系带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C88:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD0:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_6",
+      "name": "变装盛典鞋履 高跟系带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C89:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD1:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_7",
+      "name": "变装盛典鞋履 高跟系带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8A:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD2:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsB2_8",
+      "name": "变装盛典鞋履 高跟系带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8B:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsB2_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD3:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_2",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8C:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsCRE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD4:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_3",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8D:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD5:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_4",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8E:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD6:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_5",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C8F:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD7:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_6",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C90:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD8:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_7",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C91:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CD9:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC_8",
+      "name": "变装盛典鞋履 凉鞋绑带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C92:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDA:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_2",
+      "name": "变装盛典鞋履 凉鞋系带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C93:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2RE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDB:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_3",
+      "name": "变装盛典鞋履 凉鞋系带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C94:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDC:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_4",
+      "name": "变装盛典鞋履 凉鞋系带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C95:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDD:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_5",
+      "name": "变装盛典鞋履 凉鞋系带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C96:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDE:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_6",
+      "name": "变装盛典鞋履 凉鞋系带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C97:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CDF:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_7",
+      "name": "变装盛典鞋履 凉鞋系带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C98:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE0:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsC2_8",
+      "name": "变装盛典鞋履 凉鞋系带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C99:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsC2_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE1:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_2",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9A:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsDRE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE2:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_3",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9B:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE3:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_4",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9C:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE4:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_5",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9D:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE5:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_6",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9E:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE6:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_7",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000C9F:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE7:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD_8",
+      "name": "变装盛典鞋履 粗高跟绑带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA0:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE8:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_2",
+      "name": "变装盛典鞋履 粗高跟系带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA1:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2RE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CE9:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_3",
+      "name": "变装盛典鞋履 粗高跟系带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA2:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CEA:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_4",
+      "name": "变装盛典鞋履 粗高跟系带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA3:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CEB:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_5",
+      "name": "变装盛典鞋履 粗高跟系带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA4:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CEC:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_6",
+      "name": "变装盛典鞋履 粗高跟系带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA5:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CED:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_7",
+      "name": "变装盛典鞋履 粗高跟系带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA6:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CEE:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsD2_8",
+      "name": "变装盛典鞋履 粗高跟系带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA7:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsD2_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CEF:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_2",
+      "name": "变装盛典鞋履 厚底绑带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA8:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsERE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF0:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_3",
+      "name": "变装盛典鞋履 厚底绑带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CA9:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF1:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_4",
+      "name": "变装盛典鞋履 厚底绑带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAA:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF2:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_5",
+      "name": "变装盛典鞋履 厚底绑带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAB:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF3:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_6",
+      "name": "变装盛典鞋履 厚底绑带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAC:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF4:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_7",
+      "name": "变装盛典鞋履 厚底绑带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAD:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF5:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE_8",
+      "name": "变装盛典鞋履 厚底绑带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAE:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF6:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_2",
+      "name": "变装盛典鞋履 厚底系带款 - 灰姑娘",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CAF:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_2",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2RE_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF7:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_3",
+      "name": "变装盛典鞋履 厚底系带款 - 银光",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB0:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_3",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF8:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_4",
+      "name": "变装盛典鞋履 厚底系带款 - 迪奥",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB1:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_4",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CF9:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_5",
+      "name": "变装盛典鞋履 厚底系带款 - 草莓",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB2:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_5",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CFA:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_6",
+      "name": "变装盛典鞋履 厚底系带款 - 波西米亚",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB3:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_6",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CFB:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_7",
+      "name": "变装盛典鞋履 厚底系带款 - 蓝宝石",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB4:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_7",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000CFC:[Caenarvon] Cosplay Pack Gala.esp",
+      "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+      "editorId": "aCPGalaHeelsE2_8",
+      "name": "变装盛典鞋履 厚底系带款 - 梦境核",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000CB5:[Caenarvon] Cosplay Pack Gala.esp",
+      "armaEditorId": "aaCPGalaHeelsE2_8",
+      "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+      "tri": null
+    },
+    {
+      "formid": "000806:The Thief Master Cosplay.ESP",
+      "plugin": "The Thief Master Cosplay.ESP",
+      "editorId": "The Thief Master Cosplay BootsA",
+      "name": "盗贼大师 -  鞋子",
+      "slots": [
+        37
+      ],
+      "kind": "shoe",
+      "armaKey": "000805:The Thief Master Cosplay.ESP",
+      "armaEditorId": "The Thief Master Cosplay BootsAA",
+      "nif": "meshes/The Thief Master Cosplay/TTMC_boots_1.nif",
+      "tri": null
+    }
+  ]
+}

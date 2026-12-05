@@ -1,0 +1,3 @@
+#pragma once
+
+#define COS_ADAPTIVE_PANTYHOSE_VERSION "@PROJECT_VERSION@"

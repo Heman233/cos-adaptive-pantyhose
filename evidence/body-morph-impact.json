@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "kind": "bodyMorphImpactEvidence",
+  "profile": "中配着色器 - SexLab P+ 测试",
+  "winnerOwner": "柔软身体GT_Softbody_v3.37_CHS",
+  "nif": {
+    "path": "meshes\\actors\\character\\character assets\\femalebody_1.nif",
+    "shapes": [
+      "Softbody",
+      "2Vagina",
+      "2Anus",
+      "body_brs",
+      "body_butt",
+      "body_rigid",
+      "body_VaginaOut",
+      "VirtualGround",
+      "Box001",
+      "Box002"
+    ]
+  },
+  "tri": {
+    "path": "meshes\\actors\\character\\character assets\\femalebody.tri",
+    "sha256": "D16EE121C8D4CAC7038F7200D981528F2DCB89D588C6E493635C6593DF958817"
+  },
+  "searchedChannels": [
+    "NoHeel",
+    "Heel",
+    "Heels",
+    "HighHeel",
+    "HiHeelz_CBBE",
+    "HiHeelz_CBBE_to_UBE"
+  ],
+  "matches": [],
+  "conclusion": {
+    "status": "no_shared_channel_in_current_body_winner",
+    "runtimeAutoEnable": "allowed only when the profile verification index also allows the profile",
+    "boundary": "Static winner evidence only; runtime body morphs and shared shape keys still require in-game testing."
+  }
+}

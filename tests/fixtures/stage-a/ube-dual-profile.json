@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-ube-dual",
+  "name": "UBE dual-channel fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 10,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "FixtureHosiery.esp|000804"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves",
+      "kModLegLeft"
+    ]
+  },
+  "channels": [
+    {
+      "name": "HiHeelz_CBBE",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 0.5,
+          "value": 0.5
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "name": "HiHeelz_CBBE_to_UBE",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 0.5,
+          "value": 0.5
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

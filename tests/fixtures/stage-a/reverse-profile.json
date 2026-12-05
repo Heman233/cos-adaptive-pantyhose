@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-reverse",
+  "name": "Reverse endpoint fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 10,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "FixtureHosiery.esp|000803"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves"
+    ]
+  },
+  "channels": [
+    {
+      "name": "Heel",
+      "min": -1.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 1.0
+        },
+        {
+          "heelElevation": 0.5,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": -1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

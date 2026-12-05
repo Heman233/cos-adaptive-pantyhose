@@ -1,0 +1,1056 @@
+[
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_boots_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": false,
+    "feetShape": null,
+    "shellShapes": [
+      "4_boots"
+    ],
+    "feetBounds": null,
+    "editorIds": [
+      "aCPBunnyBoots2",
+      "aCPBunnyBoots",
+      "aCPBunnyBoots3"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Bunny_Heels_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Bunny（兔女郎）",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "4_heels",
+      "4_heelsbuckle"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPBunnyHeels"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_heelsA_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "6_heels1",
+      "6_heels1_metal"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPBunnyHeelsA2",
+      "aCPBunnyHeelsA3",
+      "aCPBunnyHeelsA"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_heelsB_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "6_heels2"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPBunnyHeelsB2",
+      "aCPBunnyHeelsB3",
+      "aCPBunnyHeelsB"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_heelsC_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "8_heels",
+      "8_heels_metal",
+      "8_heelsRibbon"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPBunnyHeelsC"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+    "nif": "meshes/Caenarvon/Cosplay/casual_Heels_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "11_heels",
+      "11_heelsBuckle",
+      "decal"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPCasualHeels"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_1",
+      "heelA_1_45",
+      "heelA_1_sole",
+      "heelA_belt1",
+      "heelA_belt1_45",
+      "heelA_belt1_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsA",
+      "aCPGalaHeelsA_3",
+      "aCPGalaHeelsA_4",
+      "aCPGalaHeelsA_5",
+      "aCPGalaHeelsA_6",
+      "aCPGalaHeelsA_7",
+      "aCPGalaHeelsA_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_1",
+      "heelA_1_45",
+      "heelA_1_sole",
+      "heelA_belt3",
+      "heelA_belt3_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsA2",
+      "aCPGalaHeelsA2_3",
+      "aCPGalaHeelsA2_4",
+      "aCPGalaHeelsA2_5",
+      "aCPGalaHeelsA2_6",
+      "aCPGalaHeelsA2_7",
+      "aCPGalaHeelsA2_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsA2RE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_1",
+      "heelA_1_45",
+      "heelA_1_re",
+      "heelA_1_IN",
+      "heelA_1_sole",
+      "heelA_belt3",
+      "heelA_belt3_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsA2_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsARE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_1",
+      "heelA_1_45",
+      "heelA_1_re",
+      "heelA_1_IN",
+      "heelA_1_sole",
+      "heelA_belt1",
+      "heelA_belt1_45",
+      "heelA_belt1_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsA_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_2",
+      "heelA_2_45",
+      "heelA_2_sole",
+      "heelA_belt2",
+      "heelA_belt2_45",
+      "heelA_belt2_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsB",
+      "aCPGalaHeelsB_3",
+      "aCPGalaHeelsB_4",
+      "aCPGalaHeelsB_5",
+      "aCPGalaHeelsB_6",
+      "aCPGalaHeelsB_7",
+      "aCPGalaHeelsB_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_2",
+      "heelA_2_45",
+      "heelA_2_sole",
+      "heelA_belt4",
+      "heelA_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsB2",
+      "aCPGalaHeelsB2_3",
+      "aCPGalaHeelsB2_4",
+      "aCPGalaHeelsB2_5",
+      "aCPGalaHeelsB2_6",
+      "aCPGalaHeelsB2_7",
+      "aCPGalaHeelsB2_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsB2RE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_2",
+      "heelA_2_45",
+      "heelA_2_re",
+      "heelA_2_IN",
+      "heelA_2_sole",
+      "heelA_belt4",
+      "heelA_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsB2_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsBRE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelA_2",
+      "heelA_2_45",
+      "heelA_2_re",
+      "heelA_2_IN",
+      "heelA_2_sole",
+      "heelA_belt2",
+      "heelA_belt2_45",
+      "heelA_belt2_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsB_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_1",
+      "heelB_1_45",
+      "heelB_1_sole",
+      "heelB_belt2",
+      "heelB_belt2_45",
+      "heelB_belt2_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsC",
+      "aCPGalaHeelsC_3",
+      "aCPGalaHeelsC_4",
+      "aCPGalaHeelsC_5",
+      "aCPGalaHeelsC_6",
+      "aCPGalaHeelsC_7",
+      "aCPGalaHeelsC_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_1",
+      "heelB_1_45",
+      "heelB_1_sole",
+      "heelB_belt4",
+      "heelB_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsC2",
+      "aCPGalaHeelsC2_3",
+      "aCPGalaHeelsC2_4",
+      "aCPGalaHeelsC2_5",
+      "aCPGalaHeelsC2_6",
+      "aCPGalaHeelsC2_7",
+      "aCPGalaHeelsC2_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsC2RE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_1",
+      "heelB_1_45",
+      "heelB_1_re",
+      "heelB_1_IN",
+      "heelB_1_sole",
+      "heelB_belt4",
+      "heelB_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsC2_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsCRE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_1",
+      "heelB_1_45",
+      "heelB_1_re",
+      "heelB_1_IN",
+      "heelB_1_sole",
+      "heelB_belt2",
+      "heelB_belt2_45",
+      "heelB_belt2_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsC_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_2",
+      "heelB_2_45",
+      "heelB_2_sole",
+      "heelB_belt3",
+      "heelB_belt3_45",
+      "heelB_belt3_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsD",
+      "aCPGalaHeelsD_3",
+      "aCPGalaHeelsD_4",
+      "aCPGalaHeelsD_5",
+      "aCPGalaHeelsD_6",
+      "aCPGalaHeelsD_7",
+      "aCPGalaHeelsD_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_2",
+      "heelB_2_45",
+      "heelB_2_sole",
+      "heelB_belt4",
+      "heelB_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsD2",
+      "aCPGalaHeelsD2_3",
+      "aCPGalaHeelsD2_4",
+      "aCPGalaHeelsD2_5",
+      "aCPGalaHeelsD2_6",
+      "aCPGalaHeelsD2_7",
+      "aCPGalaHeelsD2_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsD2RE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_2",
+      "heelB_2_45",
+      "heelB_2_re",
+      "heelB_2_IN",
+      "heelB_2_sole",
+      "heelB_belt4",
+      "heelB_belt4_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsD2_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsDRE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_2",
+      "heelB_2_45",
+      "heelB_2_re",
+      "heelB_2_IN",
+      "heelB_2_sole",
+      "heelB_belt3",
+      "heelB_belt3_45",
+      "heelB_belt3_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsD_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_3",
+      "heelB_3_45",
+      "heelB_3_sole",
+      "heelB_belt1",
+      "heelB_belt1_45"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsE",
+      "aCPGalaHeelsE_3",
+      "aCPGalaHeelsE_4",
+      "aCPGalaHeelsE_5",
+      "aCPGalaHeelsE_6",
+      "aCPGalaHeelsE_7",
+      "aCPGalaHeelsE_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_3",
+      "heelB_3_45",
+      "heelB_3_sole"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsE2",
+      "aCPGalaHeelsE2_3",
+      "aCPGalaHeelsE2_4",
+      "aCPGalaHeelsE2_5",
+      "aCPGalaHeelsE2_6",
+      "aCPGalaHeelsE2_7",
+      "aCPGalaHeelsE2_8"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsE2RE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_3",
+      "heelB_3_45",
+      "heelB_3_re",
+      "heelB_3_IN",
+      "heelB_3_sole"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsE2_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_HeelsERE_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "heelB_3",
+      "heelB_3_45",
+      "heelB_3_re",
+      "heelB_3_IN",
+      "heelB_3_sole",
+      "heelB_belt3",
+      "heelB_belt3_45",
+      "heelB_belt3_buckles",
+      "heelB_belt5",
+      "heelB_belt5_45",
+      "heelB_belt5_buckles"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPGalaHeelsE_2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Gala.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Gala_TPBoots_1.nif",
+    "ok": true,
+    "winner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+    "usable": false,
+    "feetShape": null,
+    "shellShapes": [
+      "2_boots",
+      "2_boots45"
+    ],
+    "feetBounds": null,
+    "editorIds": [
+      "aCPGalaTPBoots"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Maid_Boots_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "5_doc",
+      "5_doc_sole",
+      "5_doc_lace",
+      "5_doc_metal",
+      "5_doc_tag"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPMaidBoots",
+      "aCPMaidBoots2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Maid_Heels_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "5_maryjane",
+      "5_maryjane_metal"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -10.1266,
+        -4.8904
+      ],
+      "max": [
+        18.7972,
+        5.5887,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPMaidHeels",
+      "aCPMaidHeels2"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_shoes_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "2_loafers"
+    ],
+    "feetBounds": {
+      "min": [
+        -16.7801,
+        -9.2168,
+        2.1083
+      ],
+      "max": [
+        16.7801,
+        1.8612,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPSailorShoes2",
+      "aCPSailorShoes3",
+      "aCPSailorShoes"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_shoesHeel_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "2_loafersHeel"
+    ],
+    "feetBounds": {
+      "min": [
+        -16.9711,
+        -9.3973,
+        -0.5904
+      ],
+      "max": [
+        16.9711,
+        -0.1975,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPSailorShoesHeel",
+      "aCPSailorShoesHeel2",
+      "aCPSailorShoesHeel3"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sport_Flipflops_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "5_flop"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -9.3857,
+        0.0835
+      ],
+      "max": [
+        18.7972,
+        7.5847,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPSportFlops2",
+      "aCPSportFlops"
+    ]
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sport_shoes_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": true,
+    "feetShape": "Feet",
+    "shellShapes": [
+      "1_trainers"
+    ],
+    "feetBounds": {
+      "min": [
+        -18.7972,
+        -9.3857,
+        0.0835
+      ],
+      "max": [
+        18.7972,
+        7.5847,
+        12.0671
+      ]
+    },
+    "editorIds": [
+      "aCPSportShoes2",
+      "aCPSportShoes3",
+      "aCPSportShoes"
+    ]
+  },
+  {
+    "plugin": "The Thief Master Cosplay.ESP",
+    "nif": "meshes/The Thief Master Cosplay/TTMC_boots_1.nif",
+    "ok": true,
+    "winner": "Overwrite",
+    "usable": false,
+    "feetShape": null,
+    "shellShapes": [
+      "Boot_belt",
+      "Boot_silver",
+      "Boots",
+      "Boot_beltbuckles",
+      "Heels",
+      "Under_stocking",
+      "Heel_botton",
+      "Lace_thigh",
+      "thighs"
+    ],
+    "feetBounds": null,
+    "editorIds": [
+      "The Thief Master Cosplay BootsA"
+    ]
+  }
+]

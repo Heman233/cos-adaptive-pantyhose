@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "kind": "rayzarStockingEndpointEvaluation",
+  "generatedAtUtc": "2026-12-05T04:00:00Z",
+  "profile": "中配着色器 - SexLab P+ 测试",
+  "plugin": "[Rayzar] Magnus' Lotus Armor.esp",
+  "mod": "【服装】Rayzar 马格努斯莲花盔甲（飒）3BA",
+  "assets": [
+    {
+      "armor": "00080F:[Rayzar] Magnus' Lotus Armor.esp",
+      "armorAddon": "00080E:[Rayzar] Magnus' Lotus Armor.esp",
+      "editorId": "ML_Stockings",
+      "slots": [
+        "kFeet"
+      ],
+      "winner": {
+        "nif": "meshes\\RZ\\MagnusLotus\\lotus_stockings_1.nif",
+        "nifSha256": "25D22434FEFD73B533EBAED4B4C812E6C949378C84FA2753B4E6B3F0DB5A5AFC",
+        "tri": "meshes\\RZ\\MagnusLotus\\lotus_stockings.tri",
+        "triSha256": "9179494CC7F8B68CC277B862A21A33E6BDC4ED5F32282557468A060FCFE66D35",
+        "osdSha256": "94947D55F83F7BEE8CD321881C3CBF506CB3CB3E6806C9D13446C919534969AE"
+      },
+      "shapes": [
+        "Thighs",
+        "Stockings",
+        "Feet",
+        "1_stocking"
+      ],
+      "channels": [
+        {
+          "name": "Heel",
+          "targetShapes": [
+            "Stockings",
+            "Feet",
+            "1_stocking"
+          ],
+          "deltaAxisMean": [
+            0.0000284,
+            -1.6408044,
+            -2.8093484
+          ]
+        },
+        {
+          "name": "NoHeel",
+          "targetShapes": [
+            "Stockings",
+            "Feet",
+            "1_stocking"
+          ],
+          "deltaAxisMean": [
+            0.0000088,
+            0.9058707,
+            1.5641909
+          ]
+        }
+      ],
+      "runtimeStatus": "unsupported",
+      "reasons": [
+        "The garment occupies kFeet rather than kCalves.",
+        "It has no independent shoe record or shoe-elevation input; the same ARMO would be observed as the shoe.",
+        "No automatic profile may infer a shoe endpoint from this one-piece slot layout."
+      ],
+      "sharedCollision": false
+    },
+    {
+      "armor": "000811:[Rayzar] Magnus' Lotus Armor.esp",
+      "armorAddon": "000810:[Rayzar] Magnus' Lotus Armor.esp",
+      "editorId": "ML_HeelStockings",
+      "slots": [
+        "kFeet"
+      ],
+      "winner": {
+        "nif": "meshes\\RZ\\MagnusLotus\\lotus_heelstockings_1.nif",
+        "nifSha256": "DE199AB4B364572881BB3E43318F1AC8A087CA735590BC122A0D5FDAE0F3E398",
+        "tri": "meshes\\RZ\\MagnusLotus\\lotus_heelstockings.tri",
+        "triSha256": "C8DAAD499E68DEF5FF77034E1174EA6781F1457E54586E58BE4F62CA544308B6",
+        "osdSha256": "609AC239B9E2536F9763E0734D539A9E50413D3B5DB719967D0DEF5F01C1B7D8"
+      },
+      "shapes": [
+        "1_stocking",
+        "Thighs",
+        "Stockings",
+        "Feet",
+        "3_heel",
+        "3_heelGold",
+        "3_HeelWing",
+        "QueenMarika_Heels"
+      ],
+      "channels": [
+        {
+          "name": "Heel",
+          "targetShapes": [
+            "1_stocking",
+            "Stockings",
+            "Feet",
+            "QueenMarika_Heels"
+          ],
+          "deltaAxisMean": [
+            0.0000065,
+            -2.0745878,
+            -3.9463322
+          ]
+        },
+        {
+          "name": "NoHeel",
+          "targetShapes": [
+            "1_stocking",
+            "Stockings",
+            "Feet",
+            "QueenMarika_Heels"
+          ],
+          "deltaAxisMean": [
+            0.0000652,
+            1.1808073,
+            2.2745337
+          ]
+        },
+        {
+          "name": "Heels",
+          "targetShapes": [
+            "Feet",
+            "3_heel",
+            "3_heelGold"
+          ],
+          "deltaAxisMean": [
+            -0.000039,
+            -3.3391749,
+            -4.8875397
+          ]
+        }
+      ],
+      "runtimeStatus": "high_risk",
+      "reasons": [
+        "Heel and NoHeel affect stocking, foot and integrated heel shapes.",
+        "Heels affects the embedded Feet and shoe shapes.",
+        "Actor-level morph writes would change the integrated footwear and socks together.",
+        "The slot layout provides no independent shoe elevation input."
+      ],
+      "sharedCollision": true
+    }
+  ],
+  "conclusion": {
+    "productionProfileCreated": false,
+    "runtimeAutoEnable": false,
+    "assetsModified": false,
+    "summary": "Keep Rayzar as diagnostic evidence and a high-risk fixture until a dedicated integrated-footwear model is designed and verified in game."
+  },
+  "evidenceFiles": [
+    "evidence/rayzar-stockings-osd.json",
+    "evidence/rayzar-heelstockings-osd.json",
+    "evidence/rayzar-stockings-nif.json",
+    "evidence/rayzar-heelstockings-nif.json"
+  ]
+}

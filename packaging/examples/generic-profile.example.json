@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../Documentation/HFA/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "example-multi-channel",
+  "name": "示例：双通道袜履适配",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 20,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "ExampleHosiery.esp|000800"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves"
+    ]
+  },
+  "channels": [
+    {
+      "name": "FootFit",
+      "min": -1.0,
+      "max": 2.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 1.0
+        },
+        {
+          "heelElevation": 0.5,
+          "value": 0.4
+        },
+        {
+          "heelElevation": 1.0,
+          "value": -0.2
+        }
+      ]
+    },
+    {
+      "name": "ToeLift",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [
+    {
+      "key": "ExampleShoes.esp|000801",
+      "category": "high_heel",
+      "heelElevation": 1.0,
+      "confidence": 1.0,
+      "source": "formkey"
+    }
+  ],
+  "keywordRules": [
+    {
+      "contains": "heel",
+      "category": "keyword_high_heel",
+      "heelElevation": 0.75,
+      "confidence": 0.4
+    }
+  ]
+}

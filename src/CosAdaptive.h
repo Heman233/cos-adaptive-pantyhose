@@ -1,0 +1,319 @@
+#pragma once
+
+#include "CosAdaptiveVersion.h"
+
+#include <array>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace RE {
+class Actor;
+class TESObjectARMO;
+}
+
+namespace CosAdaptive {
+
+inline constexpr std::string_view kPluginVersion = COS_ADAPTIVE_PANTYHOSE_VERSION;
+inline constexpr std::string_view kPluginVersionMarker =
+    "CosAdaptivePantyhose version marker: " COS_ADAPTIVE_PANTYHOSE_VERSION;
+inline constexpr std::string_view kNoHeelMorph = "NoHeel"sv;
+inline constexpr std::string_view kProfileVerificationFile = "profile-verification.json"sv;
+
+enum class UnknownShoeStrategy {
+    kUnresolvedNoWrite,
+    kManualRequired,
+    kTreatAsFlat,
+    kTreatAsHigh,
+    kPreserveLast,
+};
+
+struct Settings {
+    bool realTimePreview = true;
+    bool userOverrides = true;
+    bool builtInData = true;
+    bool debugLogging = true;
+    bool safeUninstallMode = false;
+    std::string preferredProfile;
+    UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kUnresolvedNoWrite;
+};
+
+enum class SettingId {
+    kRealTimePreview,
+    kUserOverrides,
+    kBuiltInData,
+    kDebugLogging,
+    kPreferredProfile,
+    kUnknownShoeStrategy,
+};
+
+struct MorphPoint {
+    float heelElevation = 0.0F;
+    float value = 0.0F;
+};
+
+struct MorphChannel {
+    std::string name;
+    float min = -3.0F;
+    float max = 2.0F;
+    std::vector<MorphPoint> points;
+};
+
+struct ProfileShoeRule {
+    std::string key;
+    std::string normalizedKey;
+    std::string category;
+    float heelElevation = 0.0F;
+    float confidence = 1.0F;
+    std::string source;
+    std::vector<std::string> assetModels;
+};
+
+struct ProfileKeywordRule {
+    std::string contains;
+    std::string category;
+    float heelElevation = 0.0F;
+    float confidence = 0.5F;
+};
+
+struct StockingProfile {
+    std::string id;
+    std::string name;
+    bool enabled = true;
+    bool builtIn = false;
+    int priority = 0;
+    bool matchAll = false;
+    std::vector<std::string> stockingKeys;
+    std::vector<std::string> stockingEditorIds;
+    std::vector<std::string> stockingAssetKeys;
+    std::vector<std::string> slots;
+    std::vector<MorphChannel> channels;
+    std::vector<ProfileShoeRule> shoeRules;
+    std::vector<ProfileKeywordRule> keywordRules;
+    std::string sourcePath;
+    std::string profileSha256;
+    std::string verificationStatus = "unverified";
+    std::vector<std::string> verificationReasons;
+};
+
+struct ProfileVerificationEntry {
+    std::string status;
+    std::string profileSha256;
+    std::vector<std::string> reasons;
+};
+
+struct MorphValue {
+    std::string name;
+    float min = -3.0F;
+    float max = 2.0F;
+    float value = 0.0F;
+    bool managed = false;
+};
+
+struct AppliedChannelLedgerEntry {
+    std::string name;
+    std::string firstUsedAt;
+    std::string lastUsedAt;
+};
+
+struct ProfileRow {
+    std::string id;
+    std::string name;
+    int priority = 0;
+    bool enabled = true;
+    bool selected = false;
+    bool matchesCurrent = false;
+    bool verified = false;
+    std::size_t channelCount = 0;
+    std::string verificationStatus = "unverified";
+};
+
+struct ShoeRecord {
+    std::string key;
+    std::string normalizedKey;
+    std::string plugin;
+    std::string localFormId;
+    std::string editorId;
+    std::string name;
+    std::string category;
+    std::string baselineModel;
+    float noheel = 0.0F;
+    float heelElevation = 0.0F;
+    float confidence = 1.0F;
+    std::string source;
+};
+
+struct ShoeOverride {
+    std::string key;
+    std::string normalizedKey;
+    std::string plugin;
+    std::string localFormId;
+    std::string editorId;
+    std::string name;
+    std::string mode;
+    std::string profileId;
+    std::string updatedAt;
+    std::vector<std::string> armaModels;
+    std::unordered_map<std::string, float> channels;
+    std::optional<float> heelElevation;
+    float noheel = 0.0F;
+    bool enabled = true;
+};
+
+struct ShoeRow {
+    std::string key;
+    std::string name;
+    std::string source;
+    std::string category;
+    std::string updatedAt;
+    float noheel = 0.0F;
+    float heelElevation = 0.0F;
+    float confidence = 0.0F;
+    bool enabled = true;
+    bool current = false;
+    bool hasNoheel = false;
+    bool hasOverride = false;
+    bool builtIn = false;
+    bool pathChanged = false;
+};
+
+struct Snapshot {
+    bool dataLoaded = false;
+    bool dataValid = false;
+    bool skeeAvailable = false;
+    bool legacyConflict = false;
+    std::string conflictProvider;
+    bool stockingApplicable = false;
+    bool previewActive = false;
+    bool profileVerified = false;
+    bool currentHasNoheel = false;
+    bool currentPathChanged = false;
+    float currentNoheel = 0.0F;
+    float previewValue = 0.0F;
+    float heelElevation = 0.0F;
+    float confidence = 0.0F;
+    std::string stockingKey;
+    std::string stockingName;
+    std::string stockingEditorId;
+    std::vector<std::string> stockingAssetKeys;
+    std::string profileId;
+    std::string profileName;
+    std::string profileVerificationStatus = "unverified";
+    std::vector<std::string> profileVerificationReasons;
+    std::string shoeKey;
+    std::string shoeName;
+    std::string shoePlugin;
+    std::string shoeEditorId;
+    std::string shoeCategory;
+    std::vector<std::string> shoeModels;
+    std::string source;
+    std::string sourceDetail;
+    std::string reason;
+    std::string fallbackStrategy;
+    std::string status;
+    std::string lastAction;
+    std::size_t appliedChannelLedgerCount = 0;
+    std::vector<std::string> sharedMorphWarnings;
+    std::vector<MorphValue> channels;
+    std::vector<ShoeRow> rows;
+    std::vector<ProfileRow> profiles;
+    std::vector<std::string> activity;
+};
+
+class Manager {
+public:
+    static auto GetSingleton() -> Manager&;
+
+    void Load();
+    void RequestApply(std::string_view a_reason);
+    void OnPostLoadGame(bool a_success);
+    void OnNewGame();
+    void OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equipped);
+
+    [[nodiscard]] auto GetSnapshot() const -> Snapshot;
+    [[nodiscard]] auto GetSettings() const -> Settings;
+    [[nodiscard]] auto IsDataReady() const -> bool;
+
+    void PreviewChannel(std::string_view a_channel, float a_value);
+    void CancelPreview();
+    void RegisterCurrent();
+    void SaveCurrent();
+    void RestoreBuiltin();
+    void RestoreOverride(std::string_view a_key);
+    void DeleteOverride();
+    void ForceApply();
+    void SetSetting(SettingId a_setting, bool a_value);
+    void SetPreferredProfile(std::string_view a_profileId);
+    void SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy);
+    void ReloadProfiles();
+    void SafeUninstall();
+    void ResumeAutomaticAdaptation();
+    void OpenConfigDirectory() const;
+
+    [[nodiscard]] auto ConfigDirectory() const -> fs::path;
+
+private:
+    Manager() = default;
+
+    void EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason);
+    [[nodiscard]] auto BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow>;
+    [[nodiscard]] auto BuildProfileRows(std::string_view a_selected,
+                                        std::string_view a_stockingKey,
+                                        std::string_view a_stockingEditorId,
+                                        const std::vector<std::string>& a_stockingAssetKeys) const
+        -> std::vector<ProfileRow>;
+    [[nodiscard]] auto ResolvePathChanged(const ShoeRecord& a_baseline,
+                                          const ShoeOverride* a_override,
+                                          const std::vector<std::string>& a_currentModels) const -> bool;
+
+    void LoadSettings();
+    void LoadBaseline();
+    void LoadLegacyCosProfile();
+    void LoadProfiles();
+    [[nodiscard]] auto LoadProfileFile(const fs::path& a_path, StockingProfile& a_out) const -> bool;
+    void LoadOverrides();
+    void LoadAppliedChannelLedger();
+    void LoadAssetMorphIndex();
+    void LoadProfileVerification();
+    void ApplyProfileVerification(StockingProfile& a_profile) const;
+    [[nodiscard]] auto SaveOverridesLocked() -> bool;
+    [[nodiscard]] auto SaveAppliedChannelLedgerLocked() -> bool;
+    [[nodiscard]] auto SaveSettingsLocked() -> bool;
+    void RecoverCorruptOverridesLocked(std::string_view a_reason);
+    [[nodiscard]] auto RecordAppliedChannelsLocked(
+        const std::unordered_set<std::string>& a_names) -> bool;
+
+    void QueueTask(std::function<void()> a_task);
+    void AppendActivity(std::string a_message);
+    void ApplyChannels(RE::Actor& a_player, const std::vector<MorphValue>& a_channels, bool a_mustUpdate);
+
+    mutable std::mutex m_mutex;
+    Snapshot m_snapshot;
+    Settings m_settings;
+    std::vector<std::string> m_activity;
+    std::unordered_map<std::string, std::string> m_activeStockings;
+    std::unordered_map<std::string, ShoeRecord> m_baselineShoes;
+    std::unordered_map<std::string, ShoeOverride> m_overrides;
+    std::unordered_map<std::string, StockingProfile> m_profiles;
+    std::unordered_map<std::string, ProfileVerificationEntry> m_profileVerifications;
+
+    std::optional<std::pair<std::string, std::unordered_map<std::string, float>>> m_preview;
+    std::optional<float> m_previewFootState;
+    std::unordered_map<std::string, float> m_lastApplied;
+    std::unordered_map<std::string, AppliedChannelLedgerEntry> m_appliedChannelLedger;
+    std::unordered_map<std::string, std::size_t> m_shoeMorphAssetCounts;
+    std::atomic_bool m_applyPending{false};
+    std::atomic_bool m_loaded{false};
+    std::atomic_uint64_t m_equipSequence{0};
+    bool m_dataValid = false;
+    bool m_legacyConflict = false;
+    std::string m_conflictProvider;
+    bool m_appliedChannelLedgerDirty = false;
+    bool m_appliedChannelLedgerRestoredFromBackup = false;
+    float m_defaultNoheel = 1.0F;
+    std::size_t m_profileErrorCount = 0;
+};
+
+}  // namespace CosAdaptive

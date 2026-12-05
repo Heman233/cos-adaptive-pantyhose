@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-heel",
+  "name": "Heel ascending fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 10,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "FixtureHosiery.esp|000801"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves"
+    ]
+  },
+  "channels": [
+    {
+      "name": "Heel",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

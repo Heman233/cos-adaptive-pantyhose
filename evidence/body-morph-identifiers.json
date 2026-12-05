@@ -1,0 +1,79 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "kind": "nifMorphEvidence",
+  "nif": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\柔软身体GT_Softbody_v3.37_CHS\\meshes\\actors\\character\\character assets\\femalebody_1.nif",
+  "shapes": [
+    {
+      "name": "Softbody",
+      "vertexCount": 16204,
+      "boneCount": 93,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "2Vagina",
+      "vertexCount": 3192,
+      "boneCount": 21,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "2Anus",
+      "vertexCount": 403,
+      "boneCount": 5,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "body_brs",
+      "vertexCount": 1227,
+      "boneCount": 56,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "body_butt",
+      "vertexCount": 740,
+      "boneCount": 12,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "body_rigid",
+      "vertexCount": 1312,
+      "boneCount": 30,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "body_VaginaOut",
+      "vertexCount": 100,
+      "boneCount": 5,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "VirtualGround",
+      "vertexCount": 4,
+      "boneCount": 1,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "Box001",
+      "vertexCount": 62,
+      "boneCount": 1,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "Box002",
+      "vertexCount": 24,
+      "boneCount": 1,
+      "morphType": "unavailable",
+      "morphNames": []
+    }
+  ],
+  "boundary": "This tool lists mesh shape and morph identifiers. It does not establish slider direction, flat/heel endpoints, or actor-level shared impact."
+}

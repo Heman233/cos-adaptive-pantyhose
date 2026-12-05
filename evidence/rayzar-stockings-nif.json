@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "kind": "nifMorphEvidence",
+  "nif": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Rayzar 马格努斯莲花盔甲（飒）3BA\\meshes\\RZ\\MagnusLotus\\lotus_stockings_1.nif",
+  "shapes": [
+    {
+      "name": "Thighs",
+      "vertexCount": 4665,
+      "boneCount": 14,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "Stockings",
+      "vertexCount": 8208,
+      "boneCount": 17,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "Feet",
+      "vertexCount": 8876,
+      "boneCount": 6,
+      "morphType": "unavailable",
+      "morphNames": []
+    },
+    {
+      "name": "1_stocking",
+      "vertexCount": 3950,
+      "boneCount": 15,
+      "morphType": "unavailable",
+      "morphNames": []
+    }
+  ],
+  "boundary": "This tool lists mesh shape and morph identifiers. It does not establish slider direction, flat/heel endpoints, or actor-level shared impact."
+}

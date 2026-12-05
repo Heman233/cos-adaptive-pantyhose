@@ -1,0 +1,3680 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "kind": "osdMorphEvidence",
+  "osd": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Rayzar 马格努斯莲花盔甲（飒）3BA\\CalienteTools\\BodySlide\\ShapeData\\[Rayzar] Magnus' Lotus 3BA - Stockings\\[Rayzar] Magnus' Lotus 3BA - Stockings.osd",
+  "version": 1,
+  "entryCount": 174,
+  "shapeNames": [
+    "Thighs",
+    "Stockings",
+    "Feet",
+    "1_stocking"
+  ],
+  "shapes": {
+    "Thighs": {
+      "VanillaSSEHi": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -0.0002669,
+          0.6471025,
+          -0.2542046
+        ],
+        "axisMin": [
+          -1.4931637,
+          -0.6807016,
+          -0.9381434
+        ],
+        "axisMax": [
+          1.4868556,
+          2.1331391,
+          0.1062154
+        ],
+        "maxMagnitude": 2.2074584
+      },
+      "Press": {
+        "deltaCount": 4631,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -6.54e-05,
+          -0.0065165,
+          -0.0687108
+        ],
+        "axisMin": [
+          -0.8708441,
+          -1.0689855,
+          -0.4514551
+        ],
+        "axisMax": [
+          0.858829,
+          0.4731159,
+          0.4856491
+        ],
+        "maxMagnitude": 1.2447719
+      },
+      "ThighFBThicc_v2": {
+        "deltaCount": 4064,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -2.63e-05,
+          0.0562699,
+          -0.0131149
+        ],
+        "axisMin": [
+          -0.5001784,
+          -1.1196162,
+          -0.2513584
+        ],
+        "axisMax": [
+          0.5002282,
+          1.1971852,
+          0.133041
+        ],
+        "maxMagnitude": 1.2082836
+      },
+      "MuscleLegs": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0001673,
+          0.0167781,
+          0.0107469
+        ],
+        "axisMin": [
+          -0.7465678,
+          -0.397669,
+          -0.098262
+        ],
+        "axisMax": [
+          0.7466274,
+          0.535271,
+          0.1482159
+        ],
+        "maxMagnitude": 0.7653177
+      },
+      "VanillaSSELo": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -0.0003432,
+          0.6159717,
+          -0.1044085
+        ],
+        "axisMin": [
+          -1.5474172,
+          -0.4343684,
+          -0.8181289
+        ],
+        "axisMax": [
+          1.5473795,
+          1.5390959,
+          0.2708768
+        ],
+        "maxMagnitude": 1.595463
+      },
+      "BigBelly": {
+        "deltaCount": 780,
+        "vertexIndexMin": 4,
+        "vertexIndexMax": 4654,
+        "axisMean": [
+          1.9e-06,
+          0.0042918,
+          -0.000331
+        ],
+        "axisMin": [
+          -0.0064554,
+          -0.0032702,
+          -0.0022614
+        ],
+        "axisMax": [
+          0.0064566,
+          0.0362061,
+          0.0004187
+        ],
+        "maxMagnitude": 0.0362065
+      },
+      "ChubbyLegs": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0160016,
+          -0.1958149,
+          -0.0196023
+        ],
+        "axisMin": [
+          -1.7116024,
+          -2.2912455,
+          -0.7299051
+        ],
+        "axisMax": [
+          1.8342369,
+          1.1395092,
+          0.322309
+        ],
+        "maxMagnitude": 2.313913
+      },
+      "LegSpread_v2": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -2.06e-05,
+          -0.0061034,
+          -0.005959
+        ],
+        "axisMin": [
+          -0.7151527,
+          -0.2173767,
+          -0.1744227
+        ],
+        "axisMax": [
+          0.715175,
+          0.0655822,
+          0.0694782
+        ],
+        "maxMagnitude": 0.715175
+      },
+      "CrotchGap": {
+        "deltaCount": 1159,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4660,
+        "axisMean": [
+          0.0009395,
+          0.0258702,
+          -0.0100211
+        ],
+        "axisMin": [
+          -0.6603417,
+          -0.14532,
+          -0.0941692
+        ],
+        "axisMax": [
+          0.6979486,
+          0.1627097,
+          0.0665736
+        ],
+        "maxMagnitude": 0.7010805
+      },
+      "AppleCheeks": {
+        "deltaCount": 2228,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          3.91e-05,
+          -0.0618038,
+          -0.0316353
+        ],
+        "axisMin": [
+          -0.6872284,
+          -0.7571833,
+          -0.4057016
+        ],
+        "axisMax": [
+          0.6871513,
+          0.0001981,
+          0.0639817
+        ],
+        "maxMagnitude": 0.9853261
+      },
+      "ButtPressed_v2": {
+        "deltaCount": 1462,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          1.03e-05,
+          0.2444735,
+          0.0017691
+        ],
+        "axisMin": [
+          -0.1828636,
+          0.0,
+          -0.0395602
+        ],
+        "axisMax": [
+          0.1833474,
+          0.8610801,
+          0.0501834
+        ],
+        "maxMagnitude": 0.8622324
+      },
+      "MuscleAbs": {
+        "deltaCount": 118,
+        "vertexIndexMin": 4,
+        "vertexIndexMax": 4632,
+        "axisMean": [
+          1e-06,
+          -0.0124709,
+          0.0062971
+        ],
+        "axisMin": [
+          -0.0056238,
+          -0.0297593,
+          0.001276
+        ],
+        "axisMax": [
+          0.0056233,
+          -0.0017167,
+          0.0161214
+        ],
+        "maxMagnitude": 0.0341214
+      },
+      "7B Lower": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          2.2e-05,
+          1.0571586,
+          -0.0009861
+        ],
+        "axisMin": [
+          -1.1343079,
+          -0.0204939,
+          -0.4118425
+        ],
+        "axisMax": [
+          1.1342857,
+          1.9630402,
+          0.2984596
+        ],
+        "maxMagnitude": 2.0619596
+      },
+      "NoThighPress": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "maxMagnitude": 1.0
+      },
+      "7BLeg_v2": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -0.0013107,
+          0.951365,
+          -0.0762472
+        ],
+        "axisMin": [
+          -0.8955674,
+          -0.0151823,
+          -0.589604
+        ],
+        "axisMax": [
+          0.9034193,
+          1.9625887,
+          0.1967818
+        ],
+        "maxMagnitude": 2.0380314
+      },
+      "AnalLoose_v2": {
+        "deltaCount": 231,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4658,
+        "axisMean": [
+          -2.7e-06,
+          -6.04e-05,
+          2.69e-05
+        ],
+        "axisMin": [
+          -0.0048004,
+          -0.0006227,
+          -0.0003859
+        ],
+        "axisMax": [
+          0.0047538,
+          0.0002863,
+          0.0004827
+        ],
+        "maxMagnitude": 0.0048381
+      },
+      "BigButt": {
+        "deltaCount": 4568,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          7.96e-05,
+          -0.0953654,
+          -0.0346993
+        ],
+        "axisMin": [
+          -1.2821629,
+          -0.9424243,
+          -0.6250215
+        ],
+        "axisMax": [
+          1.2782087,
+          0.3018318,
+          0.2612594
+        ],
+        "maxMagnitude": 1.3959538
+      },
+      "TummyTuck": {
+        "deltaCount": 1085,
+        "vertexIndexMin": 4,
+        "vertexIndexMax": 4662,
+        "axisMean": [
+          -2.1e-06,
+          -0.0143578,
+          0.0007116
+        ],
+        "axisMin": [
+          -0.0216004,
+          -0.1941617,
+          -0.0044994
+        ],
+        "axisMax": [
+          0.021653,
+          -0.0001598,
+          0.0138928
+        ],
+        "maxMagnitude": 0.1953359
+      },
+      "BigTorso": {
+        "deltaCount": 728,
+        "vertexIndexMin": 1,
+        "vertexIndexMax": 4638,
+        "axisMean": [
+          -5.2e-06,
+          7.8e-05,
+          -0.0003592
+        ],
+        "axisMin": [
+          -0.0715447,
+          -0.0002672,
+          -0.0050473
+        ],
+        "axisMax": [
+          0.0715219,
+          0.0022109,
+          0.0
+        ],
+        "maxMagnitude": 0.0717537
+      },
+      "Butt": {
+        "deltaCount": 3817,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -1.93e-05,
+          -0.1938129,
+          0.0659489
+        ],
+        "axisMin": [
+          -0.8635062,
+          -0.9643862,
+          0.0
+        ],
+        "axisMax": [
+          0.8630199,
+          0.033875,
+          0.3160006
+        ],
+        "maxMagnitude": 1.1325175
+      },
+      "ButtClassic": {
+        "deltaCount": 4634,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -0.0002065,
+          -0.0444261,
+          -0.0728978
+        ],
+        "axisMin": [
+          -1.1065559,
+          -0.6268562,
+          -0.8129818
+        ],
+        "axisMax": [
+          1.1065325,
+          0.4538357,
+          0.1377676
+        ],
+        "maxMagnitude": 1.426679
+      },
+      "ButtCrack": {
+        "deltaCount": 58,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4612,
+        "axisMean": [
+          -3.64e-05,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          -0.0596747,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.059715,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.059715
+      },
+      "ButtNarrow_v2": {
+        "deltaCount": 566,
+        "vertexIndexMin": 1,
+        "vertexIndexMax": 4638,
+        "axisMean": [
+          6.72e-05,
+          0.0666197,
+          -0.0095099
+        ],
+        "axisMin": [
+          -0.4893975,
+          -0.0255483,
+          -0.0884039
+        ],
+        "axisMax": [
+          0.4920336,
+          0.2276984,
+          0.1614788
+        ],
+        "maxMagnitude": 0.5338411
+      },
+      "ButtSaggy_v2": {
+        "deltaCount": 1414,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -0.0001609,
+          0.0524376,
+          -0.3069681
+        ],
+        "axisMin": [
+          -0.1947396,
+          0.0006144,
+          -1.0626291
+        ],
+        "axisMax": [
+          0.2028647,
+          0.2149555,
+          -0.0035845
+        ],
+        "maxMagnitude": 1.0823195
+      },
+      "Waist": {
+        "deltaCount": 47,
+        "vertexIndexMin": 517,
+        "vertexIndexMax": 4561,
+        "axisMean": [
+          2.52e-05,
+          0.0027997,
+          0.002008
+        ],
+        "axisMin": [
+          -0.0028607,
+          0.0005575,
+          -0.0002202
+        ],
+        "axisMax": [
+          0.0028609,
+          0.0046248,
+          0.0063039
+        ],
+        "maxMagnitude": 0.0074806
+      },
+      "ButtShape2": {
+        "deltaCount": 3580,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          9.6e-06,
+          -0.0433589,
+          -0.085529
+        ],
+        "axisMin": [
+          -0.8334489,
+          -0.5106295,
+          -0.7208906
+        ],
+        "axisMax": [
+          0.8334442,
+          0.2490597,
+          0.1832051
+        ],
+        "maxMagnitude": 0.8585362
+      },
+      "ButtSmall": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0001879,
+          0.120148,
+          0.041642
+        ],
+        "axisMin": [
+          -1.1259271,
+          -0.1359692,
+          -0.0551941
+        ],
+        "axisMax": [
+          1.1260827,
+          0.4681142,
+          0.2689125
+        ],
+        "maxMagnitude": 1.1901866
+      },
+      "ButtUnderFold": {
+        "deltaCount": 835,
+        "vertexIndexMin": 1,
+        "vertexIndexMax": 4658,
+        "axisMean": [
+          -7.92e-05,
+          0.0304631,
+          0.0154468
+        ],
+        "axisMin": [
+          -0.0730322,
+          0.0002305,
+          -0.0063796
+        ],
+        "axisMax": [
+          0.0723229,
+          0.1292356,
+          0.1207849
+        ],
+        "maxMagnitude": 0.1808535
+      },
+      "CBPC": {
+        "deltaCount": 8,
+        "vertexIndexMin": 1391,
+        "vertexIndexMax": 3859,
+        "axisMean": [
+          1.92e-05,
+          5.76e-05,
+          0.0001257
+        ],
+        "axisMin": [
+          -0.0001471,
+          0.0,
+          -0.00012
+        ],
+        "axisMax": [
+          0.0001765,
+          0.0002799,
+          0.0002059
+        ],
+        "maxMagnitude": 0.0003175
+      },
+      "LegsThin": {
+        "deltaCount": 4465,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -3.24e-05,
+          0.0129512,
+          -0.0945228
+        ],
+        "axisMin": [
+          -0.8477731,
+          -0.2199474,
+          -0.218299
+        ],
+        "axisMax": [
+          0.848428,
+          0.4206269,
+          0.0491327
+        ],
+        "maxMagnitude": 0.8613555
+      },
+      "ChestDepth": {
+        "deltaCount": 6,
+        "vertexIndexMin": 954,
+        "vertexIndexMax": 4155,
+        "axisMean": [
+          0.0,
+          0.0003069,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0002958,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0003198,
+          0.0
+        ],
+        "maxMagnitude": 0.0003198
+      },
+      "ChubbyButt": {
+        "deltaCount": 4663,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          5e-05,
+          -0.0494786,
+          -0.0330263
+        ],
+        "axisMin": [
+          -1.3428319,
+          -0.7750897,
+          -0.5578318
+        ],
+        "axisMax": [
+          1.336614,
+          0.3713663,
+          0.3059124
+        ],
+        "maxMagnitude": 1.3817903
+      },
+      "ChubbyWaist": {
+        "deltaCount": 1584,
+        "vertexIndexMin": 1,
+        "vertexIndexMax": 4662,
+        "axisMean": [
+          4e-06,
+          0.0151117,
+          0.0051843
+        ],
+        "axisMin": [
+          -0.2453725,
+          -0.0056537,
+          -0.0006069
+        ],
+        "axisMax": [
+          0.2453662,
+          0.1712699,
+          0.0727184
+        ],
+        "maxMagnitude": 0.2744653
+      },
+      "CrotchBack": {
+        "deltaCount": 3804,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -6.9e-06,
+          -0.2962861,
+          -5.37e-05
+        ],
+        "axisMin": [
+          -0.1123593,
+          -1.7944751,
+          -0.0171382
+        ],
+        "axisMax": [
+          0.1126158,
+          -0.0001265,
+          0.0412542
+        ],
+        "maxMagnitude": 1.7960807
+      },
+      "Groin": {
+        "deltaCount": 1350,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4662,
+        "axisMean": [
+          1.6e-06,
+          -0.009439,
+          -0.0510464
+        ],
+        "axisMin": [
+          -0.0643581,
+          -0.1819744,
+          -0.3041444
+        ],
+        "axisMax": [
+          0.0644238,
+          0.0702971,
+          0.0
+        ],
+        "maxMagnitude": 0.3391114
+      },
+      "HipBone": {
+        "deltaCount": 2269,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4662,
+        "axisMean": [
+          0.0004663,
+          0.0230836,
+          0.0084215
+        ],
+        "axisMin": [
+          -0.3404127,
+          -0.0635658,
+          -0.0069792
+        ],
+        "axisMax": [
+          0.3411157,
+          0.3153047,
+          0.1199565
+        ],
+        "maxMagnitude": 0.348108
+      },
+      "KneeHeight": {
+        "deltaCount": 1617,
+        "vertexIndexMin": 13,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.3141254
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0025507
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.7638701
+        ],
+        "maxMagnitude": 0.7638701
+      },
+      "HipCarved": {
+        "deltaCount": 738,
+        "vertexIndexMin": 4,
+        "vertexIndexMax": 4660,
+        "axisMean": [
+          -3.6e-05,
+          -0.0545647,
+          0.0103883
+        ],
+        "axisMin": [
+          -0.126033,
+          -0.2037292,
+          -0.0020499
+        ],
+        "axisMax": [
+          0.126029,
+          0.0,
+          0.0620388
+        ],
+        "maxMagnitude": 0.2396834
+      },
+      "HipForward": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0,
+          1.9335691,
+          -0.3927119
+        ],
+        "axisMin": [
+          0.0,
+          0.7639654,
+          -0.5112295
+        ],
+        "axisMax": [
+          0.0,
+          2.6694465,
+          -0.1917801
+        ],
+        "maxMagnitude": 2.7141037
+      },
+      "HipNarrow_v2": {
+        "deltaCount": 1217,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4653,
+        "axisMean": [
+          8.13e-05,
+          -0.0299817,
+          -0.0597743
+        ],
+        "axisMin": [
+          -1.0114175,
+          -0.2922308,
+          -0.2863114
+        ],
+        "axisMax": [
+          1.0114357,
+          0.0636126,
+          0.0267603
+        ],
+        "maxMagnitude": 1.0651317
+      },
+      "HipUpperWidth": {
+        "deltaCount": 143,
+        "vertexIndexMin": 214,
+        "vertexIndexMax": 4630,
+        "axisMean": [
+          5.69e-05,
+          7.12e-05,
+          0.0008102
+        ],
+        "axisMin": [
+          -0.0302101,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0301984,
+          0.0006333,
+          0.0034083
+        ],
+        "maxMagnitude": 0.0302758
+      },
+      "Hips": {
+        "deltaCount": 4340,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -7.5e-06,
+          0.0279589,
+          -0.0737161
+        ],
+        "axisMin": [
+          -1.5887557,
+          -0.5372553,
+          -0.3897211
+        ],
+        "axisMax": [
+          1.5887432,
+          0.7161916,
+          0.0
+        ],
+        "maxMagnitude": 1.5969886
+      },
+      "Innieoutie": {
+        "deltaCount": 4,
+        "vertexIndexMin": 113,
+        "vertexIndexMax": 4533,
+        "axisMean": [
+          -0.0002551,
+          -0.0038552,
+          0.0015401
+        ],
+        "axisMin": [
+          -0.0015892,
+          -0.0119364,
+          -0.0018525
+        ],
+        "axisMax": [
+          0.0019866,
+          0.0011664,
+          0.0065823
+        ],
+        "maxMagnitude": 0.0121133
+      },
+      "VaginaHole": {
+        "deltaCount": 292,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4658,
+        "axisMean": [
+          2e-07,
+          -0.0003039,
+          1.33e-05
+        ],
+        "axisMin": [
+          -0.0211869,
+          -0.0047342,
+          0.0
+        ],
+        "axisMax": [
+          0.0209537,
+          0.0004694,
+          0.0003912
+        ],
+        "maxMagnitude": 0.0213013
+      },
+      "KneeTogether_v2": {
+        "deltaCount": 1256,
+        "vertexIndexMin": 25,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -3.02e-05,
+          -0.0005043,
+          -6.28e-05
+        ],
+        "axisMin": [
+          -0.3825394,
+          -0.0301475,
+          -0.005639
+        ],
+        "axisMax": [
+          0.3825799,
+          0.0269235,
+          0.0034318
+        ],
+        "maxMagnitude": 0.3825799
+      },
+      "LabiaBulgogi_v2": {
+        "deltaCount": 266,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4658,
+        "axisMean": [
+          7.19e-05,
+          -0.000279,
+          0.0009045
+        ],
+        "axisMin": [
+          -0.007984,
+          -0.0011523,
+          0.0
+        ],
+        "axisMax": [
+          0.0084656,
+          0.0,
+          0.003418
+        ],
+        "maxMagnitude": 0.0091079
+      },
+      "LabiaCrumpled_v2": {
+        "deltaCount": 43,
+        "vertexIndexMin": 113,
+        "vertexIndexMax": 4658,
+        "axisMean": [
+          0.0002062,
+          3e-06,
+          0.0
+        ],
+        "axisMin": [
+          -0.0002787,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.000448,
+          0.0001285,
+          0.0
+        ],
+        "maxMagnitude": 0.000448
+      },
+      "LabiaMorePuffyness_v2": {
+        "deltaCount": 2,
+        "vertexIndexMin": 350,
+        "vertexIndexMax": 4562,
+        "axisMean": [
+          0.0009632,
+          0.0003662,
+          0.0
+        ],
+        "axisMin": [
+          0.0007027,
+          0.0001925,
+          0.0
+        ],
+        "axisMax": [
+          0.0012237,
+          0.0005399,
+          0.0
+        ],
+        "maxMagnitude": 0.0013375
+      },
+      "LabiaNeat_v2": {
+        "deltaCount": 483,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4660,
+        "axisMean": [
+          -0.0026318,
+          7.42e-05,
+          6.08e-05
+        ],
+        "axisMin": [
+          -0.0557276,
+          -0.0002048,
+          -0.001085
+        ],
+        "axisMax": [
+          0.0354568,
+          0.0008499,
+          0.0015789
+        ],
+        "maxMagnitude": 0.0557565
+      },
+      "Labiapuffyness": {
+        "deltaCount": 10,
+        "vertexIndexMin": 113,
+        "vertexIndexMax": 4657,
+        "axisMean": [
+          -0.0027948,
+          0.0009093,
+          -6.22e-05
+        ],
+        "axisMin": [
+          -0.0036729,
+          0.0004683,
+          -0.0001819
+        ],
+        "axisMax": [
+          -0.001044,
+          0.0029653,
+          0.0
+        ],
+        "maxMagnitude": 0.0044816
+      },
+      "Labiaspread": {
+        "deltaCount": 376,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4660,
+        "axisMean": [
+          2.7e-06,
+          0.0001454,
+          1.82e-05
+        ],
+        "axisMin": [
+          -0.0137529,
+          -0.0003052,
+          0.0
+        ],
+        "axisMax": [
+          0.013718,
+          0.000955,
+          0.0002752
+        ],
+        "maxMagnitude": 0.0137837
+      },
+      "LegShapeClassic": {
+        "deltaCount": 2233,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -3.7e-05,
+          -0.1246009,
+          0.0212332
+        ],
+        "axisMin": [
+          -0.2999928,
+          -0.6717405,
+          -0.0001252
+        ],
+        "axisMax": [
+          0.2997428,
+          0.0007504,
+          0.1409124
+        ],
+        "maxMagnitude": 0.7273762
+      },
+      "MuscleButt": {
+        "deltaCount": 707,
+        "vertexIndexMin": 1,
+        "vertexIndexMax": 4648,
+        "axisMean": [
+          8.8e-06,
+          -0.0280457,
+          -0.0067597
+        ],
+        "axisMin": [
+          -0.1269948,
+          -0.1436539,
+          -0.0568758
+        ],
+        "axisMax": [
+          0.1270181,
+          0.0,
+          0.0209467
+        ],
+        "maxMagnitude": 0.1833042
+      },
+      "MuscleMoreLegs_v2": {
+        "deltaCount": 4564,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -3.9e-05,
+          -0.0619665,
+          -0.01079
+        ],
+        "axisMin": [
+          -0.5399863,
+          -0.6983071,
+          -0.0913873
+        ],
+        "axisMax": [
+          0.5402535,
+          0.2271184,
+          0.133492
+        ],
+        "maxMagnitude": 0.7249012
+      },
+      "ThighOutsideThicc_v2": {
+        "deltaCount": 3249,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -2.23e-05,
+          -0.3708214,
+          -0.135997
+        ],
+        "axisMin": [
+          -1.6006486,
+          -1.6754873,
+          -0.4838192
+        ],
+        "axisMax": [
+          1.6027436,
+          0.3394905,
+          0.2573487
+        ],
+        "maxMagnitude": 1.750869
+      },
+      "OldBaseShape": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          -9.97e-05,
+          -0.1037534,
+          -0.0622345
+        ],
+        "axisMin": [
+          -1.1069802,
+          -0.6715748,
+          -0.8136301
+        ],
+        "axisMax": [
+          1.1064495,
+          0.4571765,
+          0.1407765
+        ],
+        "maxMagnitude": 1.4277832
+      },
+      "PregnancyBelly": {
+        "deltaCount": 1553,
+        "vertexIndexMin": 4,
+        "vertexIndexMax": 4662,
+        "axisMean": [
+          -0.0001327,
+          0.0895315,
+          -0.0781559
+        ],
+        "axisMin": [
+          -0.1351106,
+          -0.0155556,
+          -0.8235834
+        ],
+        "axisMax": [
+          0.1422227,
+          1.1205777,
+          0.0
+        ],
+        "maxMagnitude": 1.3932074
+      },
+      "RoundAss": {
+        "deltaCount": 970,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4661,
+        "axisMean": [
+          -2.87e-05,
+          -0.0313801,
+          -0.0134354
+        ],
+        "axisMin": [
+          -0.0523651,
+          -0.1281407,
+          -0.095734
+        ],
+        "axisMax": [
+          0.0524641,
+          0.0,
+          0.1130379
+        ],
+        "maxMagnitude": 0.1787457
+      },
+      "SlimThighs": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          1.21e-05,
+          0.0014379,
+          0.0091511
+        ],
+        "axisMin": [
+          -1.5638667,
+          -0.6400375,
+          -0.1200792
+        ],
+        "axisMax": [
+          1.5643493,
+          0.7022468,
+          0.1932105
+        ],
+        "maxMagnitude": 1.564372
+      },
+      "ThighInsideThicc_v2": {
+        "deltaCount": 2418,
+        "vertexIndexMin": 3,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0001005,
+          -0.0686346,
+          -0.0888908
+        ],
+        "axisMin": [
+          -1.2616147,
+          -0.5562056,
+          -0.5199057
+        ],
+        "axisMax": [
+          1.2625515,
+          0.4395441,
+          0.1338958
+        ],
+        "maxMagnitude": 1.3704217
+      },
+      "Thighs": {
+        "deltaCount": 4665,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4664,
+        "axisMean": [
+          0.0002642,
+          -0.0457409,
+          0.0575707
+        ],
+        "axisMin": [
+          -1.741484,
+          -1.27157,
+          -0.3232767
+        ],
+        "axisMax": [
+          1.7420803,
+          1.0790912,
+          0.4274016
+        ],
+        "maxMagnitude": 1.7764841
+      },
+      "UNPHip_v2": {
+        "deltaCount": 3183,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 4663,
+        "axisMean": [
+          0.0006392,
+          0.0461157,
+          -0.0086076
+        ],
+        "axisMin": [
+          -0.727056,
+          -0.0383032,
+          -0.1839107
+        ],
+        "axisMax": [
+          0.7273199,
+          0.3282196,
+          0.3431359
+        ],
+        "maxMagnitude": 0.734359
+      },
+      "WaistHeight": {
+        "deltaCount": 152,
+        "vertexIndexMin": 171,
+        "vertexIndexMax": 4630,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.05376
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0002201
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.1912476
+        ],
+        "maxMagnitude": 0.1912476
+      },
+      "WideWaistLine": {
+        "deltaCount": 634,
+        "vertexIndexMin": 19,
+        "vertexIndexMax": 4636,
+        "axisMean": [
+          4.2e-06,
+          0.0018284,
+          0.002126
+        ],
+        "axisMin": [
+          -0.0422513,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.042221,
+          0.012117,
+          0.0155091
+        ],
+        "maxMagnitude": 0.0466104
+      }
+    },
+    "Stockings": {
+      "CrotchGap": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "Butt": {
+        "deltaCount": 2436,
+        "vertexIndexMin": 164,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          6e-06,
+          -0.1368038,
+          0.0269745
+        ],
+        "axisMin": [
+          -0.1164637,
+          -0.4555209,
+          0.0
+        ],
+        "axisMax": [
+          0.1164856,
+          0.0009382,
+          0.0735187
+        ],
+        "maxMagnitude": 0.4641381
+      },
+      "CrotchBack": {
+        "deltaCount": 2068,
+        "vertexIndexMin": 170,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          0.0,
+          -0.0305979,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          -0.1764213,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          -0.000334,
+          0.0
+        ],
+        "maxMagnitude": 0.1764213
+      },
+      "KneeShape": {
+        "deltaCount": 2777,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 7555,
+        "axisMean": [
+          4.27e-05,
+          0.0588751,
+          -0.025235
+        ],
+        "axisMin": [
+          -0.3546715,
+          -0.3064725,
+          -0.2580555
+        ],
+        "axisMax": [
+          0.3544666,
+          0.7137486,
+          0.1398802
+        ],
+        "maxMagnitude": 0.7596507
+      },
+      "CalfFBThicc_v2": {
+        "deltaCount": 1922,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 7483,
+        "axisMean": [
+          -1.88e-05,
+          -0.044265,
+          -0.0015556
+        ],
+        "axisMin": [
+          -0.3733312,
+          -0.5442176,
+          -0.0827667
+        ],
+        "axisMax": [
+          0.373277,
+          0.3124674,
+          0.1621905
+        ],
+        "maxMagnitude": 0.6341226
+      },
+      "PregnancyBelly": {
+        "deltaCount": 2,
+        "vertexIndexMin": 6551,
+        "vertexIndexMax": 7052,
+        "axisMean": [
+          0.0,
+          0.0001623,
+          -0.0001623
+        ],
+        "axisMin": [
+          0.0,
+          0.000162,
+          -0.0001626
+        ],
+        "axisMax": [
+          0.0,
+          0.0001626,
+          -0.000162
+        ],
+        "maxMagnitude": 0.00023
+      },
+      "WideWaistLine": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "UNPHip_v2": {
+        "deltaCount": 1008,
+        "vertexIndexMin": 1110,
+        "vertexIndexMax": 8201,
+        "axisMean": [
+          0.0006312,
+          0.0262117,
+          -0.0055741
+        ],
+        "axisMin": [
+          -0.02323,
+          0.000245,
+          -0.028083
+        ],
+        "axisMax": [
+          0.0241395,
+          0.0701741,
+          0.0
+        ],
+        "maxMagnitude": 0.074998
+      },
+      "AnkleSize": {
+        "deltaCount": 1635,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8195,
+        "axisMean": [
+          -6.4e-05,
+          -0.0224405,
+          0.0106855
+        ],
+        "axisMin": [
+          -0.1918713,
+          -0.2719808,
+          -0.0100962
+        ],
+        "axisMax": [
+          0.1918442,
+          0.1332809,
+          0.0511026
+        ],
+        "maxMagnitude": 0.2921065
+      },
+      "Heel": {
+        "deltaCount": 2020,
+        "vertexIndexMin": 471,
+        "vertexIndexMax": 8207,
+        "axisMean": [
+          2.84e-05,
+          -1.6408044,
+          -2.8093484
+        ],
+        "axisMin": [
+          -0.1881983,
+          -4.037518,
+          -6.9178042
+        ],
+        "axisMax": [
+          0.1881993,
+          0.1187989,
+          -0.0622313
+        ],
+        "maxMagnitude": 7.2561795
+      },
+      "ButtUnderFold": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "FeetFeminine": {
+        "deltaCount": 1584,
+        "vertexIndexMin": 461,
+        "vertexIndexMax": 8207,
+        "axisMean": [
+          4.74e-05,
+          0.0460147,
+          -0.0290401
+        ],
+        "axisMin": [
+          -0.4195801,
+          -0.0306999,
+          -0.2021075
+        ],
+        "axisMax": [
+          0.4209336,
+          0.2104098,
+          0.0480571
+        ],
+        "maxMagnitude": 0.4945337
+      },
+      "BigTorso": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "ButtClassic": {
+        "deltaCount": 2472,
+        "vertexIndexMin": 170,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0006973,
+          -0.0191195,
+          -0.0002738
+        ],
+        "axisMin": [
+          -0.1889521,
+          -0.1525194,
+          -0.0606515
+        ],
+        "axisMax": [
+          0.1860397,
+          0.0004128,
+          0.0672292
+        ],
+        "maxMagnitude": 0.2450062
+      },
+      "Groin": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "7B Lower": {
+        "deltaCount": 6104,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          5.55e-05,
+          0.8513263,
+          -0.110836
+        ],
+        "axisMin": [
+          -0.8814665,
+          -0.170234,
+          -0.7000788
+        ],
+        "axisMax": [
+          0.881448,
+          1.9237744,
+          0.0801791
+        ],
+        "maxMagnitude": 2.0537767
+      },
+      "7BLeg_v2": {
+        "deltaCount": 6150,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0042382,
+          0.8258171,
+          -0.1907841
+        ],
+        "axisMin": [
+          -0.8233218,
+          -0.1408177,
+          -0.7026958
+        ],
+        "axisMax": [
+          0.8393866,
+          1.9076536,
+          0.0860236
+        ],
+        "maxMagnitude": 1.9433035
+      },
+      "AppleCheeks": {
+        "deltaCount": 128,
+        "vertexIndexMin": 1236,
+        "vertexIndexMax": 8095,
+        "axisMean": [
+          -3.3e-06,
+          -0.0006905,
+          -5.51e-05
+        ],
+        "axisMin": [
+          -0.0001071,
+          -0.000821,
+          -0.000147
+        ],
+        "axisMax": [
+          0.0,
+          -0.0004895,
+          0.0
+        ],
+        "maxMagnitude": 0.0008335
+      },
+      "BigButt": {
+        "deltaCount": 2093,
+        "vertexIndexMin": 1023,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -5.2e-06,
+          -0.0070589,
+          -0.0024055
+        ],
+        "axisMin": [
+          -0.0439144,
+          -0.0593469,
+          -0.0161135
+        ],
+        "axisMax": [
+          0.0439237,
+          0.0054692,
+          0.0
+        ],
+        "maxMagnitude": 0.0729209
+      },
+      "ButtNarrow_v2": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "ButtPressed_v2": {
+        "deltaCount": 36,
+        "vertexIndexMin": 1238,
+        "vertexIndexMax": 8091,
+        "axisMean": [
+          -1e-06,
+          0.0060836,
+          0.0004518
+        ],
+        "axisMin": [
+          -0.0056929,
+          0.0052643,
+          0.0001035
+        ],
+        "axisMax": [
+          0.005699,
+          0.006785,
+          0.0006775
+        ],
+        "maxMagnitude": 0.0088613
+      },
+      "CalfSize": {
+        "deltaCount": 1918,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 7483,
+        "axisMean": [
+          -1.08e-05,
+          -0.0670096,
+          0.0063561
+        ],
+        "axisMin": [
+          -0.3590149,
+          -0.4869196,
+          -0.0532139
+        ],
+        "axisMax": [
+          0.3588036,
+          0.0014977,
+          0.0865889
+        ],
+        "maxMagnitude": 0.5367416
+      },
+      "ButtSaggy_v2": {
+        "deltaCount": 254,
+        "vertexIndexMin": 1168,
+        "vertexIndexMax": 8132,
+        "axisMean": [
+          -1e-07,
+          0.0029357,
+          -0.0169435
+        ],
+        "axisMin": [
+          -0.0014554,
+          0.0011276,
+          -0.0267088
+        ],
+        "axisMax": [
+          0.0014557,
+          0.0046462,
+          -0.0066744
+        ],
+        "maxMagnitude": 0.0271489
+      },
+      "ButtShape2": {
+        "deltaCount": 431,
+        "vertexIndexMin": 1175,
+        "vertexIndexMax": 8132,
+        "axisMean": [
+          1.73e-05,
+          -0.0008723,
+          -0.0026384
+        ],
+        "axisMin": [
+          -0.0039703,
+          -0.0036728,
+          -0.0085906
+        ],
+        "axisMax": [
+          0.003976,
+          0.0001358,
+          0.0001925
+        ],
+        "maxMagnitude": 0.010149
+      },
+      "ButtSmall": {
+        "deltaCount": 3982,
+        "vertexIndexMin": 54,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          1.6e-05,
+          0.0375349,
+          0.0228071
+        ],
+        "axisMin": [
+          -0.7505838,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.7505932,
+          0.2331945,
+          0.0863566
+        ],
+        "maxMagnitude": 0.7514598
+      },
+      "CalfSmooth": {
+        "deltaCount": 1844,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 7483,
+        "axisMean": [
+          -2e-06,
+          0.0308894,
+          -0.024791
+        ],
+        "axisMin": [
+          -0.494532,
+          -0.1831782,
+          -0.3906034
+        ],
+        "axisMax": [
+          0.4949334,
+          0.4132956,
+          0.2209205
+        ],
+        "maxMagnitude": 0.5114246
+      },
+      "ChubbyButt": {
+        "deltaCount": 2894,
+        "vertexIndexMin": 164,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -2.6e-06,
+          -0.007917,
+          -0.0023109
+        ],
+        "axisMin": [
+          -0.1059363,
+          -0.0903848,
+          -0.0241468
+        ],
+        "axisMax": [
+          0.1059895,
+          0.0130071,
+          0.0
+        ],
+        "maxMagnitude": 0.1349917
+      },
+      "ChubbyLegs": {
+        "deltaCount": 6398,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          0.0150976,
+          -0.2342009,
+          -0.1227456
+        ],
+        "axisMin": [
+          -1.6960478,
+          -2.3320179,
+          -0.4075939
+        ],
+        "axisMax": [
+          1.8208627,
+          1.0565379,
+          0.2440364
+        ],
+        "maxMagnitude": 2.3702446
+      },
+      "ChubbyWaist": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "HipBone": {
+        "deltaCount": 68,
+        "vertexIndexMin": 1226,
+        "vertexIndexMax": 8085,
+        "axisMean": [
+          3.32e-05,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          -0.0001222,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0001975,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0001975
+      },
+      "HipCarved": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "HipForward": {
+        "deltaCount": 4049,
+        "vertexIndexMin": 77,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          0.0,
+          0.7056328,
+          -0.1622079
+        ],
+        "axisMin": [
+          0.0,
+          -0.0042003,
+          -0.3142261
+        ],
+        "axisMax": [
+          0.0,
+          1.364411,
+          0.0
+        ],
+        "maxMagnitude": 1.3948972
+      },
+      "HipNarrow_v2": {
+        "deltaCount": 94,
+        "vertexIndexMin": 1212,
+        "vertexIndexMax": 8083,
+        "axisMean": [
+          4.8e-06,
+          0.001206,
+          -0.0012486
+        ],
+        "axisMin": [
+          -0.0104339,
+          0.0004044,
+          -0.001675
+        ],
+        "axisMax": [
+          0.0104461,
+          0.0018044,
+          -0.0006244
+        ],
+        "maxMagnitude": 0.0105082
+      },
+      "Hips": {
+        "deltaCount": 1493,
+        "vertexIndexMin": 1114,
+        "vertexIndexMax": 8201,
+        "axisMean": [
+          2.8e-06,
+          -0.0001104,
+          -0.0050554
+        ],
+        "axisMin": [
+          -0.0236633,
+          -0.0029759,
+          -0.0201846
+        ],
+        "axisMax": [
+          0.0236847,
+          0.0035874,
+          -0.0002772
+        ],
+        "maxMagnitude": 0.0311134
+      },
+      "KneeHeight": {
+        "deltaCount": 6494,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -2.3e-06,
+          -0.0007358,
+          1.1609759
+        ],
+        "axisMin": [
+          -0.0502753,
+          -0.0495388,
+          -0.0090342
+        ],
+        "axisMax": [
+          0.0502049,
+          0.0364737,
+          2.3743699
+        ],
+        "maxMagnitude": 2.3743699
+      },
+      "ThighFBThicc_v2": {
+        "deltaCount": 3324,
+        "vertexIndexMin": 88,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -7.88e-05,
+          -0.0884217,
+          -0.0682906
+        ],
+        "axisMin": [
+          -0.4931049,
+          -1.2458501,
+          -0.2798844
+        ],
+        "axisMax": [
+          0.493181,
+          1.0810394,
+          0.0003896
+        ],
+        "maxMagnitude": 1.2995678
+      },
+      "KneeTogether_v2": {
+        "deltaCount": 5466,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -3.6e-06,
+          0.0015533,
+          -0.0010456
+        ],
+        "axisMin": [
+          -1.0589036,
+          -0.0089522,
+          -0.0203376
+        ],
+        "axisMax": [
+          1.058905,
+          0.0297786,
+          0.0062696
+        ],
+        "maxMagnitude": 1.0592377
+      },
+      "LegShapeClassic": {
+        "deltaCount": 5844,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0001316,
+          -0.0387572,
+          0.0158184
+        ],
+        "axisMin": [
+          -0.5685431,
+          -0.8702096,
+          -0.7101666
+        ],
+        "axisMax": [
+          0.5684043,
+          1.0497156,
+          0.3439959
+        ],
+        "maxMagnitude": 1.2039911
+      },
+      "LegSpread_v2": {
+        "deltaCount": 4898,
+        "vertexIndexMin": 53,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -2.05e-05,
+          9.63e-05,
+          0.0002041
+        ],
+        "axisMin": [
+          -0.7151103,
+          -0.022034,
+          -0.0088715
+        ],
+        "axisMax": [
+          0.7151102,
+          0.0293303,
+          0.027002
+        ],
+        "maxMagnitude": 0.7151103
+      },
+      "LegsThin": {
+        "deltaCount": 6546,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -1.82e-05,
+          0.1312212,
+          -0.0368969
+        ],
+        "axisMin": [
+          -0.8439945,
+          -0.1713404,
+          -0.1864189
+        ],
+        "axisMax": [
+          0.8441598,
+          0.8917957,
+          0.0999742
+        ],
+        "maxMagnitude": 0.9463117
+      },
+      "MuscleButt": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "MuscleLegs": {
+        "deltaCount": 5336,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          5.35e-05,
+          0.0350234,
+          -0.0341607
+        ],
+        "axisMin": [
+          -0.7932963,
+          -0.504759,
+          -0.190894
+        ],
+        "axisMax": [
+          0.7933214,
+          0.6766411,
+          0.0609203
+        ],
+        "maxMagnitude": 0.8133678
+      },
+      "MuscleMoreLegs_v2": {
+        "deltaCount": 5910,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          2.5e-05,
+          -0.0818465,
+          -0.0565333
+        ],
+        "axisMin": [
+          -1.2333031,
+          -0.5589125,
+          -0.609575
+        ],
+        "axisMax": [
+          1.2330414,
+          0.2966929,
+          0.2021771
+        ],
+        "maxMagnitude": 1.251089
+      },
+      "NoHeel": {
+        "deltaCount": 2200,
+        "vertexIndexMin": 383,
+        "vertexIndexMax": 8207,
+        "axisMean": [
+          8.8e-06,
+          0.9058707,
+          1.5641909
+        ],
+        "axisMin": [
+          -0.2171167,
+          -0.2184853,
+          0.0001205
+        ],
+        "axisMax": [
+          0.2168971,
+          2.4394836,
+          4.1297336
+        ],
+        "maxMagnitude": 4.3306528
+      },
+      "OldBaseShape": {
+        "deltaCount": 5882,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0004383,
+          -0.0430075,
+          0.016354
+        ],
+        "axisMin": [
+          -0.550925,
+          -0.8607067,
+          -0.6967455
+        ],
+        "axisMax": [
+          0.5508369,
+          1.0019232,
+          0.3436031
+        ],
+        "maxMagnitude": 1.1473571
+      },
+      "RoundAss": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "SlimThighs": {
+        "deltaCount": 4240,
+        "vertexIndexMin": 53,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          4.5e-05,
+          0.0264487,
+          0.0351644
+        ],
+        "axisMin": [
+          -1.5208632,
+          -0.6161879,
+          -0.0113525
+        ],
+        "axisMax": [
+          1.5209409,
+          0.667105,
+          0.0808087
+        ],
+        "maxMagnitude": 1.5230684
+      },
+      "ThighInsideThicc_v2": {
+        "deltaCount": 2372,
+        "vertexIndexMin": 164,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          0.0002135,
+          -0.1016156,
+          -0.187473
+        ],
+        "axisMin": [
+          -1.3418851,
+          -0.5529662,
+          -0.5707473
+        ],
+        "axisMax": [
+          1.3428437,
+          0.4302332,
+          0.0
+        ],
+        "maxMagnitude": 1.4593304
+      },
+      "TummyTuck": {
+        "deltaCount": 0,
+        "vertexIndexMin": null,
+        "vertexIndexMax": null,
+        "axisMean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.0
+      },
+      "ThighOutsideThicc_v2": {
+        "deltaCount": 3082,
+        "vertexIndexMin": 85,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.000128,
+          -0.2094495,
+          -0.1585594
+        ],
+        "axisMin": [
+          -1.5839403,
+          -1.2322507,
+          -0.4782056
+        ],
+        "axisMax": [
+          1.5844384,
+          0.306915,
+          0.0021109
+        ],
+        "maxMagnitude": 1.7171141
+      },
+      "Thighs": {
+        "deltaCount": 4415,
+        "vertexIndexMin": 53,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -5.67e-05,
+          -0.0069641,
+          0.0695079
+        ],
+        "axisMin": [
+          -1.7000256,
+          -0.8058522,
+          -0.2118894
+        ],
+        "axisMax": [
+          1.6997875,
+          1.0349901,
+          0.4077339
+        ],
+        "maxMagnitude": 1.7327335
+      },
+      "VanillaSSEHi": {
+        "deltaCount": 6156,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0008467,
+          0.298746,
+          -0.152502
+        ],
+        "axisMin": [
+          -0.5682911,
+          -0.4111904,
+          -0.5346245
+        ],
+        "axisMax": [
+          0.5627769,
+          0.9703217,
+          0.2641458
+        ],
+        "maxMagnitude": 0.9944314
+      },
+      "VanillaSSELo": {
+        "deltaCount": 5882,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8204,
+        "axisMean": [
+          -0.0013182,
+          0.5581665,
+          -0.0077676
+        ],
+        "axisMin": [
+          -1.3277916,
+          -0.3531812,
+          -0.4260824
+        ],
+        "axisMax": [
+          1.3276149,
+          1.5129707,
+          0.3702904
+        ],
+        "maxMagnitude": 1.5374228
+      }
+    },
+    "Feet": {
+      "ChubbyLegs": {
+        "deltaCount": 352,
+        "vertexIndexMin": 296,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          2.7e-06,
+          0.0061878,
+          0.0249922
+        ],
+        "axisMin": [
+          -0.1934923,
+          -0.0405105,
+          0.0001089
+        ],
+        "axisMax": [
+          0.1937566,
+          0.0952222,
+          0.1044656
+        ],
+        "maxMagnitude": 0.2308021
+      },
+      "NoHeel": {
+        "deltaCount": 8828,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8875,
+        "axisMean": [
+          2.91e-05,
+          1.7908102,
+          4.3860168
+        ],
+        "axisMin": [
+          -0.2179503,
+          -0.236392,
+          -0.6603914
+        ],
+        "axisMax": [
+          0.217858,
+          2.6230745,
+          5.1561732
+        ],
+        "maxMagnitude": 5.5352218
+      },
+      "MuscleMoreLegs_v2": {
+        "deltaCount": 20,
+        "vertexIndexMin": 300,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          8.1e-06,
+          -0.0003249,
+          0.0018575
+        ],
+        "axisMin": [
+          -0.0181104,
+          -0.0056234,
+          0.0001164
+        ],
+        "axisMax": [
+          0.0181778,
+          0.0053628,
+          0.0063556
+        ],
+        "maxMagnitude": 0.0191706
+      },
+      "FeetFeminine": {
+        "deltaCount": 8222,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8875,
+        "axisMean": [
+          -5.52e-05,
+          0.0116179,
+          -0.0421227
+        ],
+        "axisMin": [
+          -0.4616819,
+          -0.0866396,
+          -0.2420983
+        ],
+        "axisMax": [
+          0.4612715,
+          0.2079467,
+          0.0482234
+        ],
+        "maxMagnitude": 0.5480262
+      },
+      "LegsThin": {
+        "deltaCount": 469,
+        "vertexIndexMin": 286,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          -1.7e-06,
+          0.0065793,
+          -0.0004108
+        ],
+        "axisMin": [
+          -0.0440554,
+          -0.0026752,
+          -0.0076828
+        ],
+        "axisMax": [
+          0.0440501,
+          0.0299719,
+          0.0003585
+        ],
+        "maxMagnitude": 0.0530314
+      },
+      "VanillaSSEHi": {
+        "deltaCount": 166,
+        "vertexIndexMin": 300,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          -1e-05,
+          0.0085409,
+          0.0004584
+        ],
+        "axisMin": [
+          -0.0324066,
+          -0.0002183,
+          -0.0054685
+        ],
+        "axisMax": [
+          0.0325695,
+          0.0490998,
+          0.0224042
+        ],
+        "maxMagnitude": 0.0589668
+      },
+      "7B Lower": {
+        "deltaCount": 118,
+        "vertexIndexMin": 298,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          2.49e-05,
+          0.0035218,
+          -0.0005524
+        ],
+        "axisMin": [
+          -0.0357456,
+          -0.0208802,
+          -0.0050529
+        ],
+        "axisMax": [
+          0.0358758,
+          0.0271804,
+          0.003654
+        ],
+        "maxMagnitude": 0.0449277
+      },
+      "7BLeg_v2": {
+        "deltaCount": 158,
+        "vertexIndexMin": 297,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          1.89e-05,
+          0.002471,
+          -0.0005818
+        ],
+        "axisMin": [
+          -0.0490456,
+          -0.0137377,
+          -0.0052192
+        ],
+        "axisMax": [
+          0.0491795,
+          0.0216255,
+          0.0024178
+        ],
+        "maxMagnitude": 0.0538763
+      },
+      "CalfFBThicc_v2": {
+        "deltaCount": 12,
+        "vertexIndexMin": 300,
+        "vertexIndexMax": 6195,
+        "axisMean": [
+          -0.0,
+          -0.0008114,
+          -1.88e-05
+        ],
+        "axisMin": [
+          -0.0014317,
+          -0.0014331,
+          -0.0001125
+        ],
+        "axisMax": [
+          0.0014317,
+          -0.0001026,
+          0.0
+        ],
+        "maxMagnitude": 0.0020289
+      },
+      "AnkleSize": {
+        "deltaCount": 447,
+        "vertexIndexMin": 286,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          -0.0001049,
+          -0.0009788,
+          0.0001918
+        ],
+        "axisMin": [
+          -0.1514659,
+          -0.1843118,
+          -0.0100521
+        ],
+        "axisMax": [
+          0.1457933,
+          0.1279441,
+          0.0288613
+        ],
+        "maxMagnitude": 0.1896003
+      },
+      "Heel": {
+        "deltaCount": 8682,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 8875,
+        "axisMean": [
+          4.4e-06,
+          -3.0388714,
+          -7.4171004
+        ],
+        "axisMin": [
+          -0.1886932,
+          -4.3864985,
+          -8.5402317
+        ],
+        "axisMax": [
+          0.1886937,
+          0.1191401,
+          0.9975356
+        ],
+        "maxMagnitude": 9.1667865
+      },
+      "KneeHeight": {
+        "deltaCount": 412,
+        "vertexIndexMin": 286,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          -1.4e-06,
+          0.001715,
+          0.0039311
+        ],
+        "axisMin": [
+          -0.0508961,
+          -0.0268213,
+          -0.0081269
+        ],
+        "axisMax": [
+          0.050814,
+          0.0341883,
+          0.0894235
+        ],
+        "maxMagnitude": 0.0959471
+      },
+      "KneeShape": {
+        "deltaCount": 56,
+        "vertexIndexMin": 300,
+        "vertexIndexMax": 6329,
+        "axisMean": [
+          1e-05,
+          0.0017075,
+          -1.33e-05
+        ],
+        "axisMin": [
+          -0.0069262,
+          -0.0001065,
+          -0.0008124
+        ],
+        "axisMax": [
+          0.0069283,
+          0.0055576,
+          0.0012587
+        ],
+        "maxMagnitude": 0.0089091
+      }
+    },
+    "1_stocking": {
+      "7B Lower": {
+        "deltaCount": 6248,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0002851,
+          0.6517184,
+          -0.1083074
+        ],
+        "axisMin": [
+          -0.9164008,
+          -0.1799871,
+          -0.7562066
+        ],
+        "axisMax": [
+          0.916413,
+          1.9585817,
+          0.0984101
+        ],
+        "maxMagnitude": 2.0957828
+      },
+      "AnkleSize": {
+        "deltaCount": 2582,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 9778,
+        "axisMean": [
+          -6.25e-05,
+          -0.0218375,
+          0.0096602
+        ],
+        "axisMin": [
+          -0.208984,
+          -0.2874768,
+          -0.0119014
+        ],
+        "axisMax": [
+          0.2090295,
+          0.1429809,
+          0.0534559
+        ],
+        "maxMagnitude": 0.3093575
+      },
+      "SlimThighs": {
+        "deltaCount": 3292,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          3.44e-05,
+          0.0056661,
+          0.027862
+        ],
+        "axisMin": [
+          -1.5448892,
+          -0.6260138,
+          -0.0121292
+        ],
+        "axisMax": [
+          1.5449771,
+          0.6774796,
+          0.0823783
+        ],
+        "maxMagnitude": 1.5470016
+      },
+      "ChubbyButt": {
+        "deltaCount": 1534,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          -2.4e-06,
+          -0.0069924,
+          -0.0018681
+        ],
+        "axisMin": [
+          -0.128231,
+          -0.1285266,
+          -0.0322628
+        ],
+        "axisMax": [
+          0.1282902,
+          0.0156927,
+          0.0001226
+        ],
+        "maxMagnitude": 0.1654525
+      },
+      "ChubbyLegs": {
+        "deltaCount": 6824,
+        "vertexIndexMin": 2,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          0.0081768,
+          -0.1346238,
+          -0.0765989
+        ],
+        "axisMin": [
+          -1.7144289,
+          -2.3509059,
+          -0.4130172
+        ],
+        "axisMax": [
+          1.8414212,
+          1.0942067,
+          0.279096
+        ],
+        "maxMagnitude": 2.3954973
+      },
+      "7BLeg_v2": {
+        "deltaCount": 6332,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0012089,
+          0.637515,
+          -0.1435099
+        ],
+        "axisMin": [
+          -0.8570994,
+          -0.1726359,
+          -0.7604426
+        ],
+        "axisMax": [
+          0.8659835,
+          1.9465253,
+          0.1028376
+        ],
+        "maxMagnitude": 1.9945164
+      },
+      "NoHeel": {
+        "deltaCount": 3558,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 9769,
+        "axisMean": [
+          4e-05,
+          1.0354967,
+          1.99912
+        ],
+        "axisMin": [
+          -0.3341553,
+          -0.3341892,
+          -0.6780977
+        ],
+        "axisMax": [
+          0.333992,
+          2.693403,
+          5.1905708
+        ],
+        "maxMagnitude": 5.5573353
+      },
+      "ButtClassic": {
+        "deltaCount": 1178,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          -0.0004845,
+          -0.0187226,
+          -0.0032528
+        ],
+        "axisMin": [
+          -0.4178398,
+          -0.3011848,
+          -0.1082941
+        ],
+        "axisMax": [
+          0.4176026,
+          0.0013773,
+          0.1188074
+        ],
+        "maxMagnitude": 0.5046184
+      },
+      "AppleCheeks": {
+        "deltaCount": 66,
+        "vertexIndexMin": 4486,
+        "vertexIndexMax": 9756,
+        "axisMean": [
+          -2e-07,
+          -0.0008522,
+          -0.0003895
+        ],
+        "axisMin": [
+          -0.000356,
+          -0.001262,
+          -0.0011054
+        ],
+        "axisMax": [
+          0.0003563,
+          -0.0002534,
+          0.0
+        ],
+        "maxMagnitude": 0.0014396
+      },
+      "Butt": {
+        "deltaCount": 1314,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          3.1e-06,
+          -0.1185533,
+          0.0234142
+        ],
+        "axisMin": [
+          -0.1309362,
+          -0.480569,
+          0.0
+        ],
+        "axisMax": [
+          0.1309519,
+          0.001399,
+          0.0760998
+        ],
+        "maxMagnitude": 0.4889065
+      },
+      "BigButt": {
+        "deltaCount": 1082,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          -2.7e-06,
+          -0.0066454,
+          -0.002221
+        ],
+        "axisMin": [
+          -0.054393,
+          -0.0916654,
+          -0.0231237
+        ],
+        "axisMax": [
+          0.0544025,
+          0.0061999,
+          0.0
+        ],
+        "maxMagnitude": 0.1004629
+      },
+      "ButtPressed_v2": {
+        "deltaCount": 16,
+        "vertexIndexMin": 4519,
+        "vertexIndexMax": 9559,
+        "axisMean": [
+          6.6e-06,
+          0.005874,
+          -0.0001126
+        ],
+        "axisMin": [
+          -0.0062863,
+          0.0037622,
+          -0.0010891
+        ],
+        "axisMax": [
+          0.0062872,
+          0.0081208,
+          0.0009172
+        ],
+        "maxMagnitude": 0.0101908
+      },
+      "ButtSaggy_v2": {
+        "deltaCount": 144,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9756,
+        "axisMean": [
+          4e-07,
+          0.0045762,
+          -0.0251004
+        ],
+        "axisMin": [
+          -0.0026645,
+          0.0008204,
+          -0.0499481
+        ],
+        "axisMax": [
+          0.0026647,
+          0.0093649,
+          -0.0049181
+        ],
+        "maxMagnitude": 0.0508396
+      },
+      "ButtShape2": {
+        "deltaCount": 216,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9756,
+        "axisMean": [
+          -2.4e-06,
+          -0.002104,
+          -0.0051699
+        ],
+        "axisMin": [
+          -0.0097262,
+          -0.0094953,
+          -0.0208272
+        ],
+        "axisMax": [
+          0.0096803,
+          0.0001505,
+          0.000206
+        ],
+        "maxMagnitude": 0.0248703
+      },
+      "ThighInsideThicc_v2": {
+        "deltaCount": 1296,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          0.0001416,
+          -0.0756495,
+          -0.1417866
+        ],
+        "axisMin": [
+          -1.4012288,
+          -0.5932654,
+          -0.586279
+        ],
+        "axisMax": [
+          1.402266,
+          0.4580894,
+          0.0
+        ],
+        "maxMagnitude": 1.5222133
+      },
+      "ButtSmall": {
+        "deltaCount": 2844,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          9.9e-06,
+          0.0306184,
+          0.0196531
+        ],
+        "axisMin": [
+          -0.7884815,
+          -0.0015412,
+          0.0
+        ],
+        "axisMax": [
+          0.7885128,
+          0.3159599,
+          0.1044592
+        ],
+        "maxMagnitude": 0.7890512
+      },
+      "CalfFBThicc_v2": {
+        "deltaCount": 3020,
+        "vertexIndexMin": 3146,
+        "vertexIndexMax": 9791,
+        "axisMean": [
+          -2.26e-05,
+          -0.0530303,
+          -0.0017129
+        ],
+        "axisMin": [
+          -0.419292,
+          -0.6005871,
+          -0.0901664
+        ],
+        "axisMax": [
+          0.4191482,
+          0.3402175,
+          0.1725097
+        ],
+        "maxMagnitude": 0.7069996
+      },
+      "CalfSize": {
+        "deltaCount": 3132,
+        "vertexIndexMin": 3143,
+        "vertexIndexMax": 9791,
+        "axisMean": [
+          -1.03e-05,
+          -0.0755355,
+          0.0084137
+        ],
+        "axisMin": [
+          -0.3686069,
+          -0.5031618,
+          -0.0565375
+        ],
+        "axisMax": [
+          0.3684338,
+          0.0029889,
+          0.0928422
+        ],
+        "maxMagnitude": 0.5557511
+      },
+      "KneeHeight": {
+        "deltaCount": 6972,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -3.1e-06,
+          -0.0011147,
+          1.3672225
+        ],
+        "axisMin": [
+          -0.0566435,
+          -0.0548017,
+          -0.0099742
+        ],
+        "axisMax": [
+          0.0566435,
+          0.0395465,
+          2.37851
+        ],
+        "maxMagnitude": 2.37851
+      },
+      "CalfSmooth": {
+        "deltaCount": 3080,
+        "vertexIndexMin": 3143,
+        "vertexIndexMax": 9791,
+        "axisMean": [
+          2e-06,
+          0.0361544,
+          -0.0352831
+        ],
+        "axisMin": [
+          -0.5355523,
+          -0.1972538,
+          -0.4372422
+        ],
+        "axisMax": [
+          0.5360652,
+          0.4264347,
+          0.2373208
+        ],
+        "maxMagnitude": 0.5495335
+      },
+      "CrotchBack": {
+        "deltaCount": 996,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          1e-07,
+          -0.0471967,
+          7e-07
+        ],
+        "axisMin": [
+          -0.0002583,
+          -0.4149175,
+          0.0
+        ],
+        "axisMax": [
+          0.0002669,
+          -0.0001344,
+          0.0001225
+        ],
+        "maxMagnitude": 0.4149175
+      },
+      "ThighOutsideThicc_v2": {
+        "deltaCount": 1816,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          -0.0001137,
+          -0.1809134,
+          -0.1412794
+        ],
+        "axisMin": [
+          -1.6492325,
+          -1.3382434,
+          -0.4909029
+        ],
+        "axisMax": [
+          1.650514,
+          0.3387367,
+          0.0030286
+        ],
+        "maxMagnitude": 1.7737866
+      },
+      "CrotchGap": {
+        "deltaCount": 12,
+        "vertexIndexMin": 4536,
+        "vertexIndexMax": 9562,
+        "axisMean": [
+          6.12e-05,
+          0.0006661,
+          -1.29e-05
+        ],
+        "axisMin": [
+          -0.0035305,
+          -0.0012586,
+          -0.0021202
+        ],
+        "axisMax": [
+          0.0037805,
+          0.0023214,
+          0.0032859
+        ],
+        "maxMagnitude": 0.0054315
+      },
+      "FeetFeminine": {
+        "deltaCount": 2476,
+        "vertexIndexMin": 7,
+        "vertexIndexMax": 9747,
+        "axisMean": [
+          -2e-07,
+          0.0318719,
+          -0.033697
+        ],
+        "axisMin": [
+          -0.4702785,
+          -0.0955841,
+          -0.2529245
+        ],
+        "axisMax": [
+          0.4693461,
+          0.2171298,
+          0.0490202
+        ],
+        "maxMagnitude": 0.5552979
+      },
+      "Heel": {
+        "deltaCount": 3338,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 9747,
+        "axisMean": [
+          1.35e-05,
+          -1.8514345,
+          -3.5114977
+        ],
+        "axisMin": [
+          -0.2186509,
+          -4.4605017,
+          -8.5420141
+        ],
+        "axisMax": [
+          0.2186509,
+          0.2306764,
+          1.0291685
+        ],
+        "maxMagnitude": 9.1907544
+      },
+      "HideCoveredStocks": {
+        "deltaCount": 5844,
+        "vertexIndexMin": 2,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "axisMin": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "axisMax": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "maxMagnitude": 1.0
+      },
+      "HipBone": {
+        "deltaCount": 10,
+        "vertexIndexMin": 4535,
+        "vertexIndexMax": 9561,
+        "axisMean": [
+          4.9e-05,
+          0.0,
+          0.0
+        ],
+        "axisMin": [
+          -0.0001222,
+          0.0,
+          0.0
+        ],
+        "axisMax": [
+          0.000245,
+          0.0,
+          0.0
+        ],
+        "maxMagnitude": 0.000245
+      },
+      "HipForward": {
+        "deltaCount": 2934,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          0.0,
+          0.5044379,
+          -0.1181624
+        ],
+        "axisMin": [
+          0.0,
+          -0.0052694,
+          -0.3337127
+        ],
+        "axisMax": [
+          0.0,
+          1.4784225,
+          0.0
+        ],
+        "maxMagnitude": 1.5154846
+      },
+      "HipNarrow_v2": {
+        "deltaCount": 16,
+        "vertexIndexMin": 4523,
+        "vertexIndexMax": 9561,
+        "axisMean": [
+          5.4e-06,
+          0.0011138,
+          -0.0012055
+        ],
+        "axisMin": [
+          -0.0105277,
+          0.0,
+          -0.0024061
+        ],
+        "axisMax": [
+          0.0105404,
+          0.0025371,
+          0.0
+        ],
+        "maxMagnitude": 0.0105764
+      },
+      "MuscleMoreLegs_v2": {
+        "deltaCount": 5984,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -1.27e-05,
+          -0.0617159,
+          -0.0615765
+        ],
+        "axisMin": [
+          -1.3030046,
+          -0.6009231,
+          -0.6587099
+        ],
+        "axisMax": [
+          1.3026102,
+          0.3275938,
+          0.2216263
+        ],
+        "maxMagnitude": 1.3170512
+      },
+      "LegsThin": {
+        "deltaCount": 7112,
+        "vertexIndexMin": 0,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -8.1e-06,
+          0.1344893,
+          -0.0235547
+        ],
+        "axisMin": [
+          -0.8726173,
+          -0.1926461,
+          -0.1966603
+        ],
+        "axisMax": [
+          0.8731236,
+          0.9105619,
+          0.1053362
+        ],
+        "maxMagnitude": 0.9754588
+      },
+      "Hips": {
+        "deltaCount": 818,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          3.5e-06,
+          1.36e-05,
+          -0.0040185
+        ],
+        "axisMin": [
+          -0.0299252,
+          -0.0037936,
+          -0.0247843
+        ],
+        "axisMax": [
+          0.0299407,
+          0.0042281,
+          -0.00019
+        ],
+        "maxMagnitude": 0.0388638
+      },
+      "KneeShape": {
+        "deltaCount": 4210,
+        "vertexIndexMin": 3128,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          8.79e-05,
+          0.0678658,
+          -0.0269762
+        ],
+        "axisMin": [
+          -0.3954803,
+          -0.3204163,
+          -0.2813154
+        ],
+        "axisMax": [
+          0.3951523,
+          0.7751517,
+          0.2604848
+        ],
+        "maxMagnitude": 0.825989
+      },
+      "KneeTogether_v2": {
+        "deltaCount": 5268,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          2.13e-05,
+          0.0026824,
+          -0.0017491
+        ],
+        "axisMin": [
+          -1.0705183,
+          -0.0118862,
+          -0.0214839
+        ],
+        "axisMax": [
+          1.0705185,
+          0.0313842,
+          0.0066185
+        ],
+        "maxMagnitude": 1.0708879
+      },
+      "LegShapeClassic": {
+        "deltaCount": 5936,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0001657,
+          0.1328589,
+          -0.0302206
+        ],
+        "axisMin": [
+          -0.5852019,
+          -0.8817894,
+          -0.7277846
+        ],
+        "axisMax": [
+          0.5849153,
+          1.0713193,
+          0.3519907
+        ],
+        "maxMagnitude": 1.2167708
+      },
+      "LegSpread_v2": {
+        "deltaCount": 4454,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -1.77e-05,
+          0.0002259,
+          0.000292
+        ],
+        "axisMin": [
+          -0.7151123,
+          -0.0254898,
+          -0.0101872
+        ],
+        "axisMax": [
+          0.7151118,
+          0.0349797,
+          0.0309503
+        ],
+        "maxMagnitude": 0.7151123
+      },
+      "MuscleLegs": {
+        "deltaCount": 5152,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          4.24e-05,
+          0.074277,
+          -0.0306892
+        ],
+        "axisMin": [
+          -0.8073103,
+          -0.5214263,
+          -0.1964709
+        ],
+        "axisMax": [
+          0.807362,
+          0.6878288,
+          0.1107357
+        ],
+        "maxMagnitude": 0.8263274
+      },
+      "OldBaseShape": {
+        "deltaCount": 5984,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0002804,
+          0.1308869,
+          -0.0286077
+        ],
+        "axisMin": [
+          -0.5677912,
+          -0.8773866,
+          -0.7129787
+        ],
+        "axisMax": [
+          0.5676465,
+          1.0202707,
+          0.3516347
+        ],
+        "maxMagnitude": 1.1612673
+      },
+      "VanillaSSELo": {
+        "deltaCount": 5984,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0013634,
+          0.4377987,
+          -0.0266853
+        ],
+        "axisMin": [
+          -1.3816942,
+          -0.3719929,
+          -0.44347
+        ],
+        "axisMax": [
+          1.3816894,
+          1.527346,
+          0.400075
+        ],
+        "maxMagnitude": 1.5507115
+      },
+      "PregnancyBelly": {
+        "deltaCount": 18,
+        "vertexIndexMin": 4514,
+        "vertexIndexMax": 8113,
+        "axisMean": [
+          0.0,
+          0.00064,
+          -0.0007308
+        ],
+        "axisMin": [
+          0.0,
+          0.0001229,
+          -0.0017757
+        ],
+        "axisMax": [
+          0.0,
+          0.0014718,
+          -0.0001229
+        ],
+        "maxMagnitude": 0.0023064
+      },
+      "ThighFBThicc_v2": {
+        "deltaCount": 1956,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          -3.83e-05,
+          -0.0680707,
+          -0.0590772
+        ],
+        "axisMin": [
+          -0.5289313,
+          -1.275267,
+          -0.2988855
+        ],
+        "axisMax": [
+          0.5290059,
+          1.216822,
+          0.0008198
+        ],
+        "maxMagnitude": 1.3338836
+      },
+      "Thighs": {
+        "deltaCount": 3570,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -1.79e-05,
+          0.030482,
+          0.0538677
+        ],
+        "axisMin": [
+          -1.751524,
+          -0.9806843,
+          -0.2179423
+        ],
+        "axisMax": [
+          1.7514076,
+          1.0862715,
+          0.4118563
+        ],
+        "maxMagnitude": 1.7858335
+      },
+      "UNPHip_v2": {
+        "deltaCount": 490,
+        "vertexIndexMin": 3340,
+        "vertexIndexMax": 9784,
+        "axisMean": [
+          0.0008816,
+          0.023203,
+          -0.004284
+        ],
+        "axisMin": [
+          -0.0344701,
+          -0.002451,
+          -0.03192
+        ],
+        "axisMax": [
+          0.0349234,
+          0.08565,
+          0.0006898
+        ],
+        "maxMagnitude": 0.0928979
+      },
+      "VanillaSSEHi": {
+        "deltaCount": 6320,
+        "vertexIndexMin": 3111,
+        "vertexIndexMax": 9793,
+        "axisMean": [
+          -0.0007411,
+          0.2074043,
+          -0.1193989
+        ],
+        "axisMin": [
+          -0.9018151,
+          -0.4737301,
+          -0.5385509
+        ],
+        "axisMax": [
+          0.9002306,
+          1.1185929,
+          0.2975158
+        ],
+        "maxMagnitude": 1.1419802
+      }
+    }
+  },
+  "unmatchedEntries": [],
+  "boundary": "This tool reports OSD delta statistics only. It does not prove flat/heel orientation, slider direction, shared actor-level impact, or runtime behavior."
+}

@@ -1,0 +1,1850 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-04T06:41:42.045107+00:00",
+  "sourceProfile": "中配着色器 - SexLab P+ 测试",
+  "sourceTools": {
+    "workbench": "D:\\iniRePather-Skyrim\\_agent\\tools\\skyrim-workbench\\skyrim_workbench.py",
+    "fitCli": "D:\\iniRePather-Skyrim\\_agent\\tools\\AdeptivePantyhose-OARFix\\footwear_fit\\cli.py",
+    "python": "D:\\python\\python.exe"
+  },
+  "sourceByPath": {
+    "meshes/caenarvon/cosplay/bunny_bodystocking.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_bodystocking.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_bodystocking.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_bodystocking_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_bodystocking_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_bodystocking_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_bodystocking_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_boots_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_boots_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_boots_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_boots_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_heels_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+      "winnerSource": "mod",
+      "winnerPriority": 1035,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Heels_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Bunny（兔女郎）",
+          "source": "mod",
+          "priority": 1035,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Heels_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_heelsa_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsA_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsA_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_heelsA_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_heelsb_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsB_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsB_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_heelsB_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_heelsc_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsC_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_heelsC_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\bunny_heelsC_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_pantyhose.tri": {
+      "winnerOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+      "winnerSource": "mod",
+      "winnerPriority": 1035,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Pantyhose.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Bunny（兔女郎）",
+          "source": "mod",
+          "priority": 1035,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Pantyhose.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_pantyhose_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+      "winnerSource": "mod",
+      "winnerPriority": 1035,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Pantyhose_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Bunny（兔女郎）",
+          "source": "mod",
+          "priority": 1035,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Pantyhose_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_stocking.tri": {
+      "winnerOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+      "winnerSource": "mod",
+      "winnerPriority": 1035,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Bunny（兔女郎）",
+          "source": "mod",
+          "priority": 1035,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking.tri"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/bunny_stocking_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Bunny（兔女郎）",
+          "source": "mod",
+          "priority": 1035,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/casual_dressm.tri": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressM.tri",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressM.tri"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Casual(Winter) 2025.9.6",
+          "source": "mod",
+          "priority": 1033,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Casual(Winter) 2025.9.6\\meshes\\Caenarvon\\Cosplay\\casual_dressM.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/casual_dressm_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressM_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressM_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Casual(Winter) 2025.9.6",
+          "source": "mod",
+          "priority": 1033,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Casual(Winter) 2025.9.6\\meshes\\Caenarvon\\Cosplay\\casual_dressM_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/casual_dressmlewd.tri": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd.tri",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd.tri"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Casual(Winter) 2025.9.6",
+          "source": "mod",
+          "priority": 1033,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Casual(Winter) 2025.9.6\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/casual_dressmlewd_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Casual(Winter) 2025.9.6",
+          "source": "mod",
+          "priority": 1033,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Casual(Winter) 2025.9.6\\meshes\\Caenarvon\\Cosplay\\casual_dressMLewd_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/casual_heels_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_Heels_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\casual_Heels_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack Casual(Winter) 2025.9.6",
+          "source": "mod",
+          "priority": 1033,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Casual(Winter) 2025.9.6\\meshes\\Caenarvon\\Cosplay\\casual_Heels_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_s.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_S.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_S.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_s_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_S_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_S_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sb.tri": {
+      "winnerOwner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+      "winnerSource": "mod",
+      "winnerPriority": 1037,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装补丁】Cosplay Basics Bodystocking Softbody转换\\meshes\\Caenarvon\\Cosplay\\CPB_SB.tri",
+      "matches": [
+        {
+          "owner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+          "source": "mod",
+          "priority": 1037,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装补丁】Cosplay Basics Bodystocking Softbody转换\\meshes\\Caenarvon\\Cosplay\\CPB_SB.tri"
+        },
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SB.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sb_1.nif": {
+      "winnerOwner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+      "winnerSource": "mod",
+      "winnerPriority": 1037,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装补丁】Cosplay Basics Bodystocking Softbody转换\\meshes\\Caenarvon\\Cosplay\\CPB_SB_1.nif",
+      "matches": [
+        {
+          "owner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+          "source": "mod",
+          "priority": 1037,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装补丁】Cosplay Basics Bodystocking Softbody转换\\meshes\\Caenarvon\\Cosplay\\CPB_SB_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SB_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sbtype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sbtype2_1.nif": {
+      "winnerOwner": "新视差材质补充",
+      "winnerSource": "mod",
+      "winnerPriority": 1609,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\新视差材质补充\\meshes\\Caenarvon\\Cosplay\\CPB_SBType2_1.nif",
+      "matches": [
+        {
+          "owner": "新视差材质补充",
+          "source": "mod",
+          "priority": 1609,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\新视差材质补充\\meshes\\Caenarvon\\Cosplay\\CPB_SBType2_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sbtype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sbtype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SBType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screw.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrew.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrew.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screw_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrew_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrew_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screwtype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screwtype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screwtype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_screwtype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SCrewType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexec.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExec.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExec.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexec_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExec_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExec_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexectype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexectype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexectype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sexectype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SExecType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sg.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SG.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SG.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sg_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SG_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SG_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sgtype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SGType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SGType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sgtype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SGType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SGType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sknee.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKnee.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKnee.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sknee_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKnee_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKnee_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_skneetype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_skneetype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_skneetype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_skneetype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SKneeType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slong.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLong.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLong.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slong_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLong_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLong_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slongtype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slongtype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slongtype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_slongtype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SLongType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sp.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SP.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SP.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sp_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SP_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SP_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewd.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewd.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewd.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewd_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewd_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewd_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewdtype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewdtype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewdtype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_splewdtype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPLewdType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sptype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sptype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sptype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_sptype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SPType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_stype2.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType2.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType2.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_stype2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_stype3.tri": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType3.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType3.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/cpb_stype3_1.nif": {
+      "winnerOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1036,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType3_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Basics - (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1036,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Basics - (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\CPB_SType3_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsa2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsa2re_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA2RE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA2RE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsa_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsA_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsare_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsARE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsARE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsb2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsb2re_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB2RE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB2RE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsb_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsB_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsbre_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsBRE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsBRE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsc2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsc2re_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC2RE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC2RE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsc_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsC_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelscre_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsCRE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsCRE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsd2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsd2re_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD2RE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD2RE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsd_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsD_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsdre_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsDRE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsDRE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelse2_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE2_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE2_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelse2re_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE2RE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE2RE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelse_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_heelsere_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsERE_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_HeelsERE_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/gala_tpboots_1.nif": {
+      "winnerOwner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1034,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_TPBoots_1.nif",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1034,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_TPBoots_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/ghosted_stocking.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stocking.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stocking.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/ghosted_stocking_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\ghosted_stocking_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\ghosted_stocking_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stocking_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/ghosted_stockingtr.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stockingTR.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stockingTR.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/ghosted_stockingtr_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\ghosted_stockingTR_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\ghosted_stockingTR_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\ghosted_stockingTR_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_boots_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Boots_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Boots_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Boots_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_heels_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Heels_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Heels_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Heels_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_socks.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Socks.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Socks.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_socks_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Socks_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Socks_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Socks_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_stockings.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Stockings.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Stockings.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/maid_stockings_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Stockings_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Stockings_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Maid_Stockings_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_crewsock.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_crewsock.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_crewsock.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_crewsock_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_crewsock_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_crewsock_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_crewsock_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_pantyhose.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_pantyhose.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_pantyhose.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_pantyhose_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_pantyhose_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_pantyhose_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_pantyhose_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_shoes_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoes_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoes_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_shoes_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_shoesheel_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoesHeel_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoesHeel_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_shoesHeel_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_sock.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_sock.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_sock.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_sock_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_sock_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_sock_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_sock_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_stocking.tri": {
+      "winnerOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+      "winnerSource": "mod",
+      "winnerPriority": 1031,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_stocking.tri",
+      "matches": [
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_stocking.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sailor_stocking_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_stocking_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_stocking_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sailor_stocking_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sport_flipflops_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sport_Flipflops_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sport_Flipflops_1.nif"
+        },
+        {
+          "owner": "新视差材质补充",
+          "source": "mod",
+          "priority": 1609,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\新视差材质补充\\meshes\\Caenarvon\\Cosplay\\Sport_Flipflops_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sport_Flipflops_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/cosplay/sport_shoes_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sport_shoes_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sport_shoes_1.nif"
+        },
+        {
+          "owner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+          "source": "mod",
+          "priority": 1031,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Sport_shoes_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/kafka/kafka_pantyhose.tri": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Kafka\\Kafka_Pantyhose.tri",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Kafka\\Kafka_Pantyhose.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/kafka/kafka_pantyhose_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Kafka\\Kafka_Pantyhose_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Kafka\\Kafka_Pantyhose_1.nif"
+        }
+      ]
+    },
+    "meshes/caenarvon/phoenix/phoenix_stocking.tri": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Phoenix\\Phoenix_stocking.tri",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Phoenix\\Phoenix_stocking.tri"
+        }
+      ]
+    },
+    "meshes/caenarvon/phoenix/phoenix_stocking_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Phoenix\\Phoenix_stocking_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Phoenix\\Phoenix_stocking_1.nif"
+        }
+      ]
+    },
+    "meshes/the thief master cosplay/ttmc_boots_1.nif": {
+      "winnerOwner": "Overwrite",
+      "winnerSource": "overwrite",
+      "winnerPriority": 1000000000,
+      "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\The Thief Master Cosplay\\TTMC_boots_1.nif",
+      "matches": [
+        {
+          "owner": "Overwrite",
+          "source": "overwrite",
+          "priority": 1000000000,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\The Thief Master Cosplay\\TTMC_boots_1.nif"
+        },
+        {
+          "owner": "新视差材质补充",
+          "source": "mod",
+          "priority": 1609,
+          "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\新视差材质补充\\meshes\\The Thief Master Cosplay\\TTMC_boots_1.nif"
+        }
+      ]
+    }
+  },
+  "pendingProviderAssets": {
+    "[Caenarvon] Cosplay Pack Bunny.esp|Bunny_Stocking_1:provider-nif": {
+      "path": "D:/iniRePather-Skyrim/Mod Organizer 2/mods/【服装】Cosplay Pack Bunny（兔女郎）/meshes/Caenarvon/Cosplay/Bunny_Stocking_1.nif",
+      "bytes": 979838,
+      "sha256": "D22AF6E0F702FB9101FDCE1C707D5E726B944D577E3502B182FE8A1D4ACCC20A"
+    },
+    "[Caenarvon] Cosplay Pack Bunny.esp|Bunny_Stocking_1:provider-tri": {
+      "path": "D:/iniRePather-Skyrim/Mod Organizer 2/mods/【服装】Cosplay Pack Bunny（兔女郎）/meshes/Caenarvon/Cosplay/Bunny_Stocking.tri",
+      "bytes": 1166058,
+      "sha256": "9883B532F89577874CD3ACF21698BD9728ED1FFABF5E31834BD80C49D85AB1A6"
+    },
+    "[Caenarvon] Cosplay Pack.esp|bunny_stocking_1:provider-nif": {
+      "path": "D:/iniRePather-Skyrim/Mod Organizer 2/mods/【服装】Cosplay Pack - hdt SMP (CBBE 3BA)/meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
+      "bytes": 955147,
+      "sha256": "F2F319DD2026F1B6F9B40FD4E91F1C5B29CEF055756818FD039F2D61E8EF887C"
+    },
+    "[Caenarvon] Cosplay Pack.esp|bunny_stocking_1:provider-tri": {
+      "path": "D:/iniRePather-Skyrim/Mod Organizer 2/mods/【服装】Cosplay Pack - hdt SMP (CBBE 3BA)/meshes/Caenarvon/Cosplay/bunny_stocking.tri",
+      "bytes": 1573148,
+      "sha256": "1280CA2FACEE343930E63FD370B7272495F196FF6B8A97D474AECFAC6813AC8F"
+    }
+  }
+}

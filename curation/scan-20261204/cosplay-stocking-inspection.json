@@ -1,0 +1,541 @@
+[
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_bodystocking_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/bunny_bodystocking.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "5_bodystocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Bunny.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Bunny_Pantyhose.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+    "triOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "2_pantyhose"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack Bunny（兔女郎）",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "3_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+    "nif": "meshes/Caenarvon/Cosplay/casual_dressM_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/casual_dressM.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "Overwrite",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "13_stocking",
+      "Feet"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack Casual.esp",
+    "nif": "meshes/Caenarvon/Cosplay/casual_dressMLewd_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/casual_dressMLewd.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "Overwrite",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "13_stocking",
+      "Feet"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_S_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_S.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SB_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SB.tri",
+    "ok": true,
+    "nifOwner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+    "triOwner": "【服装补丁】Cosplay Basics Bodystocking Softbody转换",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SB_bodystocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SBType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SBType2.tri",
+    "ok": true,
+    "nifOwner": "新视差材质补充",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "SB_bodystocking_44",
+      "SB_bodystocking_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SBType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SBType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SB_bodystocking_44",
+      "SB_bodystocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SCrew_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SCrew.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SCrewType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SCrewType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SCrewType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SCrewType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SExec_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SExec.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SExecType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SExecType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SExecType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SExecType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SG_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SG.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SG_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SGType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SGType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SG_stocking_44",
+      "SG_stocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SKnee_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SKnee.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SKneeType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SKneeType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SKneeType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SKneeType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SLong_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SLong.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_long"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_long_44",
+      "S_stocking_long_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SLongType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SLongType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_long_44",
+      "S_stocking_long_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SP_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SP.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewd_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewd.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose_lewd"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewdType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose_lewd_44",
+      "SP_pantyhose_lewd_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SPLewdType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SPLewdType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose_lewd_44",
+      "SP_pantyhose_lewd_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SPType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SPType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose_44",
+      "SP_pantyhose_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SPType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SPType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "SP_pantyhose_44",
+      "SP_pantyhose_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SType2_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SType2.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_45"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Basics.esp",
+    "nif": "meshes/Caenarvon/Cosplay/CPB_SType3_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/CPB_SType3.tri",
+    "ok": true,
+    "nifOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "triOwner": "【服装】Cosplay Basics - (CBBE 3BA)",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "S_stocking_44",
+      "S_stocking_3"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/ghosted_stocking_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/ghosted_stocking.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "1_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/ghosted_stockingTR_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/ghosted_stockingTR.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "1_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Maid_Socks_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Maid_Socks.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "4_sock"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Maid_Stockings_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Maid_Stockings.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "4_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_crewsock_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Sailor_crewsock.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "2_sock"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_Garter_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Sailor_Garter.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "Overwrite",
+    "splitProviders": false,
+    "eligibleShapes": [
+      "acc_stocking"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_pantyhose_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Sailor_pantyhose.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "2_pantyhose"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_sock_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Sailor_sock.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "2_sock"
+    ],
+    "error": ""
+  },
+  {
+    "plugin": "[Caenarvon] Cosplay Pack.esp",
+    "nif": "meshes/Caenarvon/Cosplay/Sailor_stocking_1.nif",
+    "tri": "meshes/Caenarvon/Cosplay/Sailor_stocking.tri",
+    "ok": true,
+    "nifOwner": "Overwrite",
+    "triOwner": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
+    "splitProviders": true,
+    "eligibleShapes": [
+      "2_stocking"
+    ],
+    "error": ""
+  }
+]

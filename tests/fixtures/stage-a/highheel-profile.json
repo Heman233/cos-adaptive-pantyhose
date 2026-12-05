@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-highheel",
+  "name": "HighHeel ascending fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 10,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "FixtureHosiery.esp|000802"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves"
+    ]
+  },
+  "channels": [
+    {
+      "name": "HighHeel",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-noheel",
+  "name": "NoHeel descending fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 10,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "FixtureHosiery.esp|000800"
+    ],
+    "stockingEditorIds": [],
+    "stockingAssetKeys": [],
+    "slots": [
+      "kCalves"
+    ]
+  },
+  "channels": [
+    {
+      "name": "NoHeel",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 1.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 0.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/hosiery-foot-adaptation/profile.schema.json",
+  "title": "Hosiery Foot Adaptation stocking profile",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "name",
+    "enabled",
+    "priority",
+    "selector",
+    "channels"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 2 },
+    "kind": { "const": "stockingProfile" },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "enabled": { "type": "boolean" },
+    "builtIn": { "type": "boolean" },
+    "priority": { "type": "integer" },
+    "selector": {
+      "type": "object",
+      "properties": {
+        "matchAll": { "type": "boolean" },
+        "stockingKeys": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/formKey" },
+          "uniqueItems": true
+        },
+        "stockingEditorIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "stockingAssetKeys": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "slots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slot" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/channel" }
+    },
+    "shoeRules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/shoeRule" }
+    },
+    "keywordRules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/keywordRule" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "formKey": {
+      "type": "string",
+      "pattern": "^.+\\|[0-9A-F]{6}$"
+    },
+    "slot": {
+      "enum": [
+        "kHead",
+        "kHair",
+        "kBody",
+        "kHands",
+        "kForearms",
+        "kAmulet",
+        "kRing",
+        "kFeet",
+        "kCalves",
+        "kShield",
+        "kTail",
+        "kLongHair",
+        "kCirclet",
+        "kEars",
+        "kModMouth",
+        "kModNeck",
+        "kModChest",
+        "kModChestPrimary",
+        "kModChestSecondary",
+        "kModBack",
+        "kModMisc",
+        "kModMisc1",
+        "kModMisc2",
+        "kModPelvis",
+        "kModPelvisPrimary",
+        "kModPelvisSecondary",
+        "kModLegRight",
+        "kModLegLeft",
+        "kModShoulder",
+        "kModArmLeft",
+        "kModArmRight"
+      ]
+    },
+    "channel": {
+      "type": "object",
+      "required": ["name", "min", "max", "points"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["heelElevation", "value"],
+            "properties": {
+              "heelElevation": { "type": "number" },
+              "value": { "type": "number" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "shoeRule": {
+      "type": "object",
+      "properties": {
+        "key": { "$ref": "#/$defs/formKey" },
+        "category": { "type": "string" },
+        "heelElevation": { "type": "number" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source": {
+          "enum": ["formkey", "asset", "geometry", "keyword", "manual", "fallback"]
+        },
+        "assetModels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "anyOf": [{ "required": ["key"] }, { "required": ["assetModels"] }],
+      "additionalProperties": false
+    },
+    "keywordRule": {
+      "type": "object",
+      "required": ["contains", "heelElevation"],
+      "properties": {
+        "contains": { "type": "string", "minLength": 1 },
+        "category": { "type": "string" },
+        "heelElevation": { "type": "number" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

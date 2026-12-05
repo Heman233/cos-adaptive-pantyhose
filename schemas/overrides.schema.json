@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/cos-adaptive-pantyhose/overrides.schema.json",
+  "title": "Hosiery Foot Adaptation user overrides",
+  "type": "object",
+  "required": ["schemaVersion", "shoes"],
+  "properties": {
+    "schemaVersion": { "enum": [1, 2] },
+    "shoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "plugin",
+          "localFormId",
+          "editorId",
+          "name",
+          "mode",
+          "noheel",
+          "updatedAt"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^.+\\|[0-9A-F]{6}$"
+          },
+          "plugin": { "type": "string", "minLength": 1 },
+          "localFormId": {
+            "type": "string",
+            "pattern": "^[0-9A-F]{6}$"
+          },
+          "editorId": { "type": "string" },
+          "name": { "type": "string" },
+          "mode": {
+            "enum": ["manual_override", "registered_external"]
+          },
+          "profileId": { "type": "string" },
+          "noheel": { "type": "number" },
+          "channels": {
+            "type": "object",
+            "additionalProperties": { "type": "number" }
+          },
+          "heelElevation": { "type": "number" },
+          "armaModels": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "enabled": { "type": "boolean" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
+

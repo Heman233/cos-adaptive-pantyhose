@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "stageAStaticGate",
+  "stage": "A",
+  "candidateVersion": "2.4.0",
+  "status": "passed",
+  "capturedAtUtc": "2026-12-05T04:10:00Z",
+  "tests": {
+    "total": 51,
+    "passed": 51,
+    "failed": 0
+  },
+  "artifacts": {
+    "dllSha256": "B39EC452D8ACEC506B9F0DE0C5B17938D670F97A6C81E458CB2E76D89B7B7B88",
+    "pdbSha256": "84C0EF4EC82219BD740A865DFFB59D22148D9A47BAE6F297289064FE7B4EB7CD",
+    "zipSha256Source": "dist/Cos专属自适应丝袜-v2.4.0.zip.sha256"
+  },
+  "profile": {
+    "id": "cos-caenarvon",
+    "sha256": "72570F71C1B8F159AC102C4BEB294EB8E27A99F12598BEBF5B7933E3ECE489CC",
+    "verificationIndexSha256": "115F300EF03B6B4BF7AE8B0AD0551032251CE00015E6FC65FA65961124306006",
+    "status": "verified"
+  },
+  "collision": {
+    "builtInHighRisk": 0,
+    "builtInMediumRisk": 1,
+    "rayzarStockingsStatus": "unsupported",
+    "rayzarHeelStockingsStatus": "high_risk"
+  },
+  "deployment": {
+    "candidateDeployed": false,
+    "activeWinner": "Cos专属自适应丝袜-v2.3.0",
+    "runtimeTests": "pending"
+  }
+}

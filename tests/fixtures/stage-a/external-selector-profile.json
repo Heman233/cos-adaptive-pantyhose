@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "fixture-external-selector",
+  "name": "External selector fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 50,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "ExternalHosiery.esp|000900"
+    ],
+    "stockingEditorIds": [
+      "ExternalStockingEditor"
+    ],
+    "stockingAssetKeys": [
+      "externalhosiery.esp|external_stocking_1"
+    ],
+    "slots": [
+      "kCalves",
+      "kModMisc1"
+    ]
+  },
+  "channels": [
+    {
+      "name": "Heel",
+      "min": -1.0,
+      "max": 2.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.5
+        }
+      ]
+    }
+  ],
+  "shoeRules": [
+    {
+      "key": "ExternalShoes.esp|000901",
+      "category": "high_heel",
+      "heelElevation": 1.0,
+      "confidence": 1.0,
+      "source": "formkey"
+    },
+    {
+      "assetModels": [
+        "externalshoes.esp|external_flat_1"
+      ],
+      "category": "flat",
+      "heelElevation": 0.0,
+      "confidence": 0.9,
+      "source": "asset"
+    }
+  ],
+  "keywordRules": []
+}

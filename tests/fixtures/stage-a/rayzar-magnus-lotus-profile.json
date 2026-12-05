@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../schemas/profile.schema.json",
+  "schemaVersion": 2,
+  "kind": "stockingProfile",
+  "id": "rayzar-magnus-lotus-fixture",
+  "name": "Rayzar Magnus Lotus - high-risk fixture",
+  "enabled": false,
+  "builtIn": false,
+  "priority": 5,
+  "selector": {
+    "matchAll": false,
+    "stockingKeys": [
+      "[Rayzar] Magnus' Lotus Armor.esp|00080F",
+      "[Rayzar] Magnus' Lotus Armor.esp|000811"
+    ],
+    "stockingEditorIds": [
+      "ML_Stockings",
+      "ML_HeelStockings"
+    ],
+    "stockingAssetKeys": [
+      "[rayzar] magnus' lotus armor.esp|lotus_stockings_1",
+      "[rayzar] magnus' lotus armor.esp|lotus_heelstockings_1"
+    ],
+    "slots": [
+      "kFeet"
+    ]
+  },
+  "channels": [
+    {
+      "name": "NoHeel",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 1.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "name": "Heel",
+      "min": 0.0,
+      "max": 1.0,
+      "points": [
+        {
+          "heelElevation": 0.0,
+          "value": 0.0
+        },
+        {
+          "heelElevation": 1.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "shoeRules": [],
+  "keywordRules": []
+}

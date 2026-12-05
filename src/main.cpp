@@ -1,0 +1,136 @@
+#include "pch.h"
+
+#include "CosAdaptive.h"
+#include "Menu.h"
+#include "SKEEIntegration.h"
+
+namespace {
+
+constexpr auto kPluginName = "CosAdaptivePantyhose"sv;
+
+void InitializeLog()
+{
+    auto path = logger::log_directory();
+    if (!path) {
+        SKSE::stl::report_and_fail("Failed to find the SKSE log directory"sv);
+    }
+
+    *path /= std::format("{}.log", kPluginName);
+    auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true);
+    auto log = std::make_shared<spdlog::logger>("global log"s, std::move(sink));
+    log->set_level(spdlog::level::debug);
+    log->flush_on(spdlog::level::info);
+    spdlog::set_default_logger(std::move(log));
+    spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] %v"s);
+}
+
+class EquipSink final : public RE::BSTEventSink<RE::TESEquipEvent> {
+public:
+    static auto GetSingleton() -> EquipSink&
+    {
+        static EquipSink s_singleton;
+        return s_singleton;
+    }
+
+    auto ProcessEvent(const RE::TESEquipEvent* a_event,
+                      RE::BSTEventSource<RE::TESEquipEvent>*) -> RE::BSEventNotifyControl override
+    {
+        if (a_event == nullptr) {
+            return RE::BSEventNotifyControl::kContinue;
+        }
+
+        auto* actor = a_event->actor != nullptr ? a_event->actor->As<RE::Actor>() : nullptr;
+        if (actor == nullptr || !actor->IsPlayerRef()) {
+            return RE::BSEventNotifyControl::kContinue;
+        }
+
+        auto* armor = a_event->baseObject != 0
+                          ? RE::TESForm::LookupByID<RE::TESObjectARMO>(a_event->baseObject)
+                          : nullptr;
+        CosAdaptive::Manager::GetSingleton().OnEquip(actor, armor, a_event->equipped);
+        return RE::BSEventNotifyControl::kContinue;
+    }
+};
+
+void RegisterGameplayEvents()
+{
+    auto* holder = RE::ScriptEventSourceHolder::GetSingleton();
+    if (holder == nullptr) {
+        logger::error("ScriptEventSourceHolder is unavailable; equip events were not registered");
+        return;
+    }
+
+    holder->AddEventSink<RE::TESEquipEvent>(&EquipSink::GetSingleton());
+    logger::info("TESEquipEvent sink registered");
+}
+
+void OnMessage(SKSE::MessagingInterface::Message* a_message)
+{
+    if (a_message == nullptr) {
+        logger::warn("Received a null SKSE message");
+        return;
+    }
+
+    auto& manager = CosAdaptive::Manager::GetSingleton();
+    switch (a_message->type) {
+        case SKSE::MessagingInterface::kDataLoaded:
+            logger::info("DataLoaded: initializing SKEE, data, events and menu");
+            CosAdaptive::SKEEIntegration::GetSingleton().Initialize();
+            manager.Load();
+            RegisterGameplayEvents();
+            CosAdaptive::Menu::Register();
+            break;
+
+        case SKSE::MessagingInterface::kPostLoadGame: {
+            const bool success = a_message->data != nullptr;
+            logger::info("PostLoadGame: success={}", success);
+            manager.OnPostLoadGame(success);
+            break;
+        }
+
+        case SKSE::MessagingInterface::kNewGame:
+            logger::info("NewGame: scheduling profile evaluation");
+            manager.OnNewGame();
+            break;
+
+        default:
+            break;
+    }
+}
+
+}  // namespace
+
+SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
+{
+    InitializeLog();
+
+    if (a_skse == nullptr) {
+        logger::critical("LoadInterface is null");
+        return false;
+    }
+    if (a_skse->IsEditor()) {
+        logger::critical("Creation Kit is not supported");
+        return false;
+    }
+    if (a_skse->RuntimeVersion() != SKSE::RUNTIME_SSE_1_5_97) {
+        logger::critical("Runtime {} is unsupported; this build targets Skyrim SE 1.5.97",
+                         a_skse->RuntimeVersion());
+        return false;
+    }
+
+    SKSE::Init(a_skse, false);
+    logger::info("{} v{} loading", kPluginName, CosAdaptive::kPluginVersion);
+    logger::info("{}", CosAdaptive::kPluginVersionMarker);
+    logger::info("Game version: {}", a_skse->RuntimeVersion());
+    logger::info("SKSE version: {}", a_skse->SKSEVersion());
+
+    auto* messaging = SKSE::GetMessagingInterface();
+    if (messaging == nullptr || !messaging->RegisterListener("SKSE", OnMessage)) {
+        logger::critical("Failed to register the SKSE messaging listener");
+        return false;
+    }
+
+    logger::info("Load complete; waiting for DataLoaded");
+    return true;
+}
+
