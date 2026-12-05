@@ -3,13 +3,16 @@
 > 交接日期：2026-12-05  
 > 活动项目版本：`2.3.0`（独立部署）  
 > 保留回滚版本：`2.2.0`（停用，目录未修改）  
-> 阶段 A 候选：`2.4.0`（未部署；源码静态门禁进行中）  
+> 阶段 A 候选：`2.4.0`（已构建，静态门禁通过，未部署）  
+> 源码仓库：`https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose`  
+> 阶段 A 代码提交：`26093ccf1793aea73ebb4583fe12fb508909434b`；  
+> 后续交付计划作为其上的独立文档提交保存。  
 > 工程目录：`D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose`  
 > 目标运行时：Skyrim Special Edition `1.5.97`  
-> 当前状态：`2.3.0` 活动；阶段 A 已实现 CHANNEL/SLOT/PROFILE/COLLISION/TEST-A，
+> 当前状态：`2.3.0` 活动；阶段 A 静态门禁 `51/51 PASS`，
 > LIFE-01 与阶段 A 实机矩阵仍 pending
 > 附加状态：`CBBEFeetNoHeel v0.1.0` 实机光脚异常变形，已停用并回滚
-> 下一阶段：实测扩展鞋袜默认数据、菜单诊断和安全卸载；FeetNoHeel 端点来源另行评估
+> 下一阶段：申请阶段 A 候选部署授权，完成 12+8 实机矩阵后再进入 B-AE
 
 ## 0. 2026-12-05 评论复盘实施状态
 
@@ -26,8 +29,15 @@
 - `CONF-01` 已完成：已知提供者名单覆盖旧 SE/AE/Log 与 Automatic 166958。
 - `LIFE-01` 代码诊断与 12 场景矩阵已完成；实机结果仍为 pending。
 - 阶段 A `2.4.0` 增加 profile SHA256 验证索引、Bodystocking `kModMisc1` 槽位、
-  外部 profile fixture、Rayzar 端点/共享碰撞证据；候选包尚未部署。
+  外部 profile fixture、Rayzar 端点/共享碰撞证据；完整静态测试 `51/51 PASS`，
+  候选包尚未部署。
 - 游戏加载、跨读档和视觉矩阵等待用户实机。
+
+## 0.1 后续计划入口
+
+- 阶段 B/C 交付计划：`docs\POST-STAGE-A-DELIVERY-PLAN.md`
+- 下一 Agent 执行指令：`docs\NEXT-AGENT-HANDOFF-PROMPT.md`
+- 阶段 A 最终静态证据：`docs\STAGE-A-REPORT.md`
 
 ## 1. 接手摘要
 
@@ -63,15 +73,19 @@ The Thief Master Cosplay。
 ## 2. 先读哪些文件
 
 1. 本文件：当前状态、部署边界、验收证据和下一步。
-2. `docs\USER-MANUAL.md`：玩家安装、菜单、校准、profile、安全卸载和故障排查手册。
-3. `docs\STAGE-B-REPORT.md`：阶段 B-D 实现及实机验证摘要。
-4. `_agent\deliverables\Cos专属自适应丝袜\第一版计划书.md`：产品范围。
-5. `curation\records.json`：冻结的 FormKey、ARMA、模型和分类。
-6. `data\baseline.json`：DLL 实际读取的只读基线。
-7. `evidence\asset-evidence.json`：NIF/TRI winner、priority、SHA256 和 NoHeel 证据。
-8. `_agent\15-ADEPTIVE-PANTYHOSE-COSPLAY-NOHEEL.md`：本包既有 NoHeel 兼容背景。
-9. `docs\V2-UPDATE-PLAN.md`：v2 通用袜履适配核心的正式立项与里程碑。
-10. `docs\UNINSTALL-SAFETY.md`：卸载后 SKEE morph 残留、存档影响和安全测试步骤。
+2. `docs\STAGE-A-REPORT.md`：阶段 A 最新静态、构建、碰撞和回滚证据。
+3. `docs\POST-STAGE-A-DELIVERY-PLAN.md`：阶段 B/C 的交付、性能、部署和竞品门禁。
+4. `docs\NEXT-AGENT-HANDOFF-PROMPT.md`：下一 Agent 可直接执行的完整指令。
+5. `docs\LIFECYCLE-TEST-MATRIX.md`：LIFE-01 与阶段 A 实机矩阵。
+6. `docs\USER-MANUAL.md`：玩家安装、菜单、校准、profile、安全卸载和故障排查手册。
+7. `_agent\deliverables\Cos专属自适应丝袜\第一版计划书.md`：产品范围。
+8. `curation\records.json`：冻结的 FormKey、ARMA、模型和分类。
+9. `data\baseline.json`：DLL 实际读取的只读基线。
+10. `evidence\asset-evidence.json`：NIF/TRI winner、priority、SHA256 和 NoHeel 证据。
+11. `_agent\15-ADEPTIVE-PANTYHOSE-COSPLAY-NOHEEL.md`：本包既有 NoHeel 兼容背景。
+12. `docs\UNINSTALL-SAFETY.md`：卸载后 SKEE morph 残留、存档影响和安全测试步骤。
+
+`docs\STAGE-B-REPORT.md` 是历史工程报告，不是本次阶段 B-AE/B-NPC 的交付计划。
 
 早期过程：
 

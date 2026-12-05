@@ -93,11 +93,24 @@ CRLF 入口验证和一轮 Skyrim SE 1.5.97 实机读档验证：
 
 ## 更新计划
 
-通用袜履适配核心已进入 v2.4.0 阶段 A。NPC 支持延后，AE 未实机验证。详见
-[`docs/V2-UPDATE-PLAN.md`](docs/V2-UPDATE-PLAN.md)。
+通用袜履适配核心已进入 v2.4.0 阶段 A。后续执行顺序为：
+
+```text
+阶段 A 实机闭环
+→ B-AE 精确版本支持
+→ B-NPC Actor 隔离与性能
+→ C-AUTO 离线几何发现
+→ C-COMPAT 独立兼容数据库
+→ C-UX 一键扫描
+```
+
+详见 [`docs/POST-STAGE-A-DELIVERY-PLAN.md`](docs/POST-STAGE-A-DELIVERY-PLAN.md)。
+下一 Agent 指令见
+[`docs/NEXT-AGENT-HANDOFF-PROMPT.md`](docs/NEXT-AGENT-HANDOFF-PROMPT.md)。
 
 阶段报告：
 
+- [`docs/STAGE-A-REPORT.md`](docs/STAGE-A-REPORT.md)
 - [`docs/COMMENT-REVIEW-OPTIMIZATION-PLAN.md`](docs/COMMENT-REVIEW-OPTIMIZATION-PLAN.md)
 - [`docs/FIRST-ROUND-REPORT.md`](docs/FIRST-ROUND-REPORT.md)
 - [`docs/STAGE-B-REPORT.md`](docs/STAGE-B-REPORT.md)
