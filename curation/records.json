@@ -1588,10 +1588,8 @@
       "armaFormId": "000DAA",
       "nif": "meshes/Caenarvon/Cosplay/Bunny_Stocking_1.nif",
       "tri": "meshes/Caenarvon/Cosplay/Bunny_Stocking.tri",
-      "status": "pending",
-      "issue": "case_insensitive_tri_collision",
-      "providerMod": "【服装】Cosplay Pack Bunny（兔女郎）",
-      "note": "Provider TRI contains NoHeel, but the VFS winner is main-pack bunny_stocking.tri."
+      "status": "active",
+      "note": "Validated 2026-12-05 against the current case-insensitive VFS winner pair; 3_stocking has foot weights and NoHeel."
     },
     {
       "formId": "000DC1",
@@ -1611,10 +1609,8 @@
       "armaFormId": "000DBC",
       "nif": "meshes/Caenarvon/Cosplay/Bunny_Stocking_1.nif",
       "tri": "meshes/Caenarvon/Cosplay/Bunny_Stocking.tri",
-      "status": "pending",
-      "issue": "case_insensitive_tri_collision",
-      "providerMod": "【服装】Cosplay Pack Bunny（兔女郎）",
-      "note": "Provider TRI contains NoHeel, but the VFS winner is main-pack bunny_stocking.tri."
+      "status": "active",
+      "note": "Validated 2026-12-05 against the current case-insensitive VFS winner pair; 3_stocking has foot weights and NoHeel."
     },
     {
       "formId": "000A7E",
@@ -1698,10 +1694,8 @@
       "armaFormId": "00086E",
       "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
       "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri",
-      "status": "pending",
-      "issue": "case_insensitive_nif_tri_collision",
-      "providerMod": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
-      "note": "The provider pair has NoHeel, but the current VFS NIF/TRI winner pair is cross-matched."
+      "status": "active",
+      "note": "Validated 2026-12-05 against the current case-insensitive VFS winner pair; 3_stocking has foot weights and NoHeel."
     },
     {
       "formId": "000890",
@@ -1710,10 +1704,8 @@
       "armaFormId": "00086F",
       "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
       "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri",
-      "status": "pending",
-      "issue": "case_insensitive_nif_tri_collision",
-      "providerMod": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
-      "note": "The provider pair has NoHeel, but the current VFS NIF/TRI winner pair is cross-matched."
+      "status": "active",
+      "note": "Validated 2026-12-05 against the current case-insensitive VFS winner pair; 3_stocking has foot weights and NoHeel."
     },
     {
       "formId": "000892",
@@ -1877,10 +1869,8 @@
       "armaFormId": "000DD8",
       "nif": "meshes/Caenarvon/Cosplay/bunny_stocking_1.nif",
       "tri": "meshes/Caenarvon/Cosplay/bunny_stocking.tri",
-      "status": "pending",
-      "issue": "case_insensitive_nif_tri_collision",
-      "providerMod": "【服装】Cosplay Pack - hdt SMP (CBBE 3BA)",
-      "note": "The provider pair has NoHeel, but the current VFS NIF/TRI winner pair is cross-matched."
+      "status": "active",
+      "note": "Validated 2026-12-05 against the current case-insensitive VFS winner pair; 3_stocking has foot weights and NoHeel."
     },
     {
       "formId": "000DF4",
@@ -1984,22 +1974,29 @@
       "nif": "meshes/Caenarvon/Kafka/Kafka_Pantyhose_1.nif",
       "tri": "meshes/Caenarvon/Kafka/Kafka_Pantyhose.tri",
       "status": "active"
-    }
-  ],
-  "excludedStockings": [
+    },
     {
       "formId": "0008CA",
-      "plugin": "[Caenarvon] Cosplay Pack.esp",
       "editorId": "aCPSailorGarter2",
-      "reason": "Not a foot-covering stocking; no NoHeel support expected."
+      "name": "角色扮演 吊带长筒袜 - 真丝款",
+      "armaFormId": "0008B3",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_Garter_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_Garter.tri",
+      "status": "active",
+      "note": "Validated 2026-12-05: acc_stocking has foot weights and NoHeel in the current VFS winner pair."
     },
     {
       "formId": "000E0C",
-      "plugin": "[Caenarvon] Cosplay Pack.esp",
       "editorId": "aCPSailorGarter",
-      "reason": "Not a foot-covering stocking; no NoHeel support expected."
+      "name": "角色扮演 吊袜带长筒袜 - 薄纱款",
+      "armaFormId": "00089A",
+      "nif": "meshes/Caenarvon/Cosplay/Sailor_Garter_1.nif",
+      "tri": "meshes/Caenarvon/Cosplay/Sailor_Garter.tri",
+      "status": "active",
+      "note": "Validated 2026-12-05: acc_stocking has foot weights and NoHeel in the current VFS winner pair."
     }
   ],
+  "excludedStockings": [],
   "shoes": [
     {
       "formId": "000DA5",

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 namespace RE {
@@ -24,6 +25,9 @@ public:
     [[nodiscard]] auto IsAvailable() const noexcept -> bool;
 
     void SetAbsolute(RE::Actor& a_actor, std::string_view a_morphName, float a_value);
+    [[nodiscard]] auto GetBodyMorphValue(RE::Actor& a_actor,
+                                         std::string_view a_morphName) const
+        -> std::optional<float>;
     void QueueModelUpdate(RE::Actor& a_actor);
 
 private:

@@ -1,7 +1,14 @@
-# Cos 专属自适应丝袜 / Hosiery Foot Adaptation
+# Adjustable Pantyhose
 
-版本：2.4.0（阶段 A 候选，未部署；活动回滚点 2.3.0）  
-目标运行时：Skyrim Special Edition 1.5.97
+版本：2.5.0
+目标运行时：Skyrim SE 1.5.97；Skyrim AE 1.6.317～1.6.1179
+构建形态：CommonLibSSE-NG `flatrim` 单 DLL
+
+源码、问题反馈与开发文档：
+
+```text
+https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+```
 
 完整用户操作说明：
 
@@ -11,14 +18,16 @@ Documentation/HFA/USER-MANUAL.md
 
 ## 功能
 
-- 内置 `cos-caenarvon` 高精度 profile：179 条 active Cosplay 袜子记录、109 双鞋精确 FormKey。
+- 内置 `cos-caenarvon` 高精度 profile：186 条 active Cosplay 袜子记录、
+  43 个 active 袜子资产、109 双鞋精确 FormKey。
 - 光脚穿受支持袜子时使用 `heelElevation=0.0` 的光脚/平底端映射。
 - 从单一 `NoHeel` 扩展为任意多 morph 通道；每个通道可声明范围、方向和分段映射。
 - 新增 profile 验证索引：只有 `verified` 且 profile SHA256 匹配的档案会自动写入；
   ambiguous/unsupported/high-risk 档案仅用于诊断。
 - 支持额外腿部/自定义槽位、用户 profile、首选 profile 和未知鞋显式保底策略。
 - 鞋履解析顺序：玩家校准 > FormKey > 资产指纹 > 关键词 > 显式保底 > 未解析。
-- 未知鞋默认不猜值，并清除本插件之前拥有的 morph 贡献。
+- 未知鞋默认进入手动适配：保留当前总体 morph，显示已验证 profile 的通道，
+  不猜平底或高跟；用户调整并保存后形成逐鞋覆盖。
 - 换鞋、换袜、卸装、读档、新游戏和菜单预览后重新求值。
 - 所有实际写入过的 morph 通道记录在原子 `state.json` 账本中，跨进程和 profile
   删除后仍可供安全卸载使用。
@@ -31,10 +40,14 @@ Documentation/HFA/USER-MANUAL.md
   `Automatic_Stocking_Adaptation_for_Heel.dll`。
 - 玩家覆盖写入 `SKSE/Plugins/CosAdaptivePantyhose/overrides.json`，不写存档。
 - “设置 → 安全卸载”可清理本插件全部已知 morph 并暂停自动写入，同时保留恢复入口。
+- 菜单默认 English 并可切换简体中文；可在
+  `SKSE/Plugins/CosAdaptivePantyhose/localization/` 增加或覆盖 JSON 翻译。
+- 长状态、警告和帮助文本自动换行；表格列可伸缩，长下拉项提供完整悬停文本。
 
 ## 必需依赖
 
 - SKSE
+- 与精确游戏版本匹配的 Address Library
 - RaceMenu / SKEE BodyMorph
 - SKSE Menu Framework（学习、预览、profile 切换需要）
 
@@ -60,12 +73,13 @@ Documentation/HFA/USER-MANUAL.md
 
 ## 使用
 
-1. 穿受支持袜子并打开 `SKSE Menu Framework -> Cos 专属自适应丝袜`。
+1. 穿受支持袜子并打开 `SKSE Menu Framework -> Adjustable Pantyhose`。
 2. `鞋子管理` 显示 profile、解析来源、置信度、脚部状态和每个 morph 通道。
 3. 脚部状态为只读自动识别值；手动微调使用下方的 morph 通道滑块。
-4. 外部鞋可点“学习 / 校准当前鞋”，调整 morph 后“保存并关闭”。
+4. 外部鞋可点“学习 / 校准”，调整 morph 后“保存并关闭”。
 5. `适配档案` 页可固定首选 profile、查看匹配状态并重新载入 `profiles` 目录。
-6. `设置` 页可选择未知鞋策略；默认“未知鞋不写入 morph”。
+6. `设置` 页可选择未知鞋策略；默认“手动适配”。
+7. `设置` 页可选择菜单语言；默认 English，切换后写入 `settings.ini`。
 
 ## 数据边界
 
@@ -73,7 +87,8 @@ Documentation/HFA/USER-MANUAL.md
 - 不实时解析任意鞋 NIF。
 - 离线几何工具只提供结构证据；缺少 Feet/鞋壳时报告 unsupported。
 - 不修改原始 NIF、TRI、ESP/ESL 或存档。
-- 5 条 Bunny Stocking 因大小写资产冲突保持禁用。
+- `Sailor_Garter_1` 和五条 Bunny Stocking 已按当前 VFS winner 重新启用；
+  v2.4.1 不再保留 pending/excluded 袜子记录。
 
 ## 文件位置
 
@@ -83,6 +98,8 @@ SKSE/Plugins/CosAdaptivePantyhose.pdb
 SKSE/Plugins/CosAdaptivePantyhose/baseline.json
 SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json
 SKSE/Plugins/CosAdaptivePantyhose/profile-verification.json
+SKSE/Plugins/CosAdaptivePantyhose/localization/zh-CN.json
+SKSE/Plugins/CosAdaptivePantyhose/localization/en.json
 SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 SKSE/Plugins/CosAdaptivePantyhose/settings.ini
 SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json
@@ -93,7 +110,8 @@ Documentation/HFA/profile-verification.schema.json
 Documentation/HFA/profile-verification.json
 Documentation/HFA/rayzar-endpoint-evaluation.json
 Documentation/HFA/stage-a-static-gate.json
-Documentation/HFA/STAGE-A-REPORT.md
+Documentation/HFA/RUNTIME-COMPATIBILITY.md
+Documentation/HFA/LOCALIZATION.md
 Documentation/HFA/examples/generic-profile.example.json
 Documentation/HFA/UNINSTALL-SAFETY.md
 Documentation/HFA/USER-MANUAL.md
@@ -105,10 +123,11 @@ MO2 的 VFS 可能把玩家写入的 `overrides.json` 重定向到 Overwrite。�
 ## 验证状态
 
 v2.1.0 的安全卸载已由用户实机确认正常。v2.1.1 完成了菜单布局和脚部状态语义修复。
-v2.2.0 扩展 Cosplay 数据，v2.3.0 作为当前活动回滚点完成版本与通道账本静态验证。
-v2.4.0 阶段 A 增加 profile 验证索引、外部 profile fixture、Bodystocking 槽位和
-Rayzar 端点证据；光脚、外部鞋校准、玩家覆盖跨进程恢复、换装矩阵、HDT-SMP、
-OAR-IED 与完整视觉表现仍需用户实机验收。
+v2.4.1 修复 `Sailor_Garter_1` 和五条 Bunny Stocking 的 profile 缺口。
+v2.5.0 将产品名更新为 `Adjustable Pantyhose`，增加简体中文/English 菜单本地化、
+外置翻译 JSON、紧凑操作行、长文本防裁切布局和未知鞋手动适配。用户已在
+Skyrim SE 1.5.97 实机验收菜单语言切换、未知鞋实时预览/保存校准、换鞋恢复和
+实际排版。AE 1.6.x 已构建，但本地无 AE 可执行文件，不能标记 AE ready。
 
 ## 回滚
 

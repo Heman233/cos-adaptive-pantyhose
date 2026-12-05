@@ -84,7 +84,7 @@ class StageAChannelTests(unittest.TestCase):
             source.index("void Manager::SaveCurrent()")
         ]
         self.assertNotIn("values[std::string{kNoHeelMorph}]", register_body)
-        self.assertIn("当前 profile 没有已验证的 morph 通道", register_body)
+        self.assertIn('"activity.register_failed.no_channels"', register_body)
 
     def test_multichannel_commit_and_cleanup_are_single_operations(self) -> None:
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
@@ -172,7 +172,7 @@ class StageASlotAndProfileTests(unittest.TestCase):
         )
         self.assertIn('verificationStatus == "verified"', source)
         self.assertIn('snapshot.source = "profile-blocked"', source)
-        self.assertIn("已阻止自动 morph 写入", source)
+        self.assertIn('"status.apply.profile_blocked"', source)
 
     def test_verification_builder_rejects_missing_required_channel(self) -> None:
         hfa = load_module("hfa_profile_tool_verify", "tools/hfa_profile_tool.py")

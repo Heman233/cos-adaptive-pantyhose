@@ -1,20 +1,21 @@
 # Cos 专属自适应丝袜：项目交接
 
 > 交接日期：2026-12-05  
-> 活动项目版本：`2.3.0`（独立部署）  
-> 保留回滚版本：`2.2.0`（停用，目录未修改）  
-> 阶段 A 候选：`2.4.0`（已构建，静态门禁通过，未部署）  
+> 活动项目版本：`2.4.1`（2026-12-05 吊袜带/Bunny Stocking 补丁）
+> 保留回滚版本：`2.3.0`（停用，目录未修改）；`2.2.0`（停用，目录未修改）
+> 阶段 A：`2.4.1` 为 SE+AE 通用版数据补丁；可选资产扩展继续保留为接口
 > 源码仓库：`https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose`  
 > 阶段 A 代码提交：`26093ccf1793aea73ebb4583fe12fb508909434b`；  
 > 后续交付计划作为其上的独立文档提交保存。  
 > 工程目录：`D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose`  
-> 目标运行时：Skyrim Special Edition `1.5.97`  
-> 当前状态：`2.3.0` 活动；阶段 A 静态门禁 `51/51 PASS`，
-> LIFE-01 与阶段 A 实机矩阵仍 pending
+> 目标运行时：Skyrim SE `1.5.97`；已知 Skyrim AE `1.6.317`～`1.6.1179`
+> 当前状态：`2.4.1` SE+AE flatrim 通用构建与产物测试 `60/60 PASS`；
+> 用户确认 SE 运行时可运行；七条新增长筒袜记录仍待本次实机视觉复验；
+> AE 单 DLL 已构建但本地无 AE 可执行文件，不能标记 AE ready
 > 附加状态：`CBBEFeetNoHeel v0.1.0` 实机光脚异常变形，已停用并回滚
-> 下一阶段：申请阶段 A 候选部署授权，完成 12+8 实机矩阵后再进入 B-AE
+> 下一阶段：AE 1.6.x 实机抽样验证；NPC、AutoProbe、兼容数据库和 VR 日后再议
 
-## 0. 2026-12-05 评论复盘实施状态
+## 0. 2026-12-05 评论复盘历史状态
 
 - 部署状态：`Cos专属自适应丝袜-v2.3.0` 已作为独立模组启用；
   `Cos专属自适应丝袜-v2.2.0` 保持停用且目录未修改。DLL、baseline、内置 profile、
@@ -29,15 +30,47 @@
 - `CONF-01` 已完成：已知提供者名单覆盖旧 SE/AE/Log 与 Automatic 166958。
 - `LIFE-01` 代码诊断与 12 场景矩阵已完成；实机结果仍为 pending。
 - 阶段 A `2.4.0` 增加 profile SHA256 验证索引、Bodystocking `kModMisc1` 槽位、
-  外部 profile fixture、Rayzar 端点/共享碰撞证据；完整静态测试 `51/51 PASS`，
-  候选包尚未部署。
-- 游戏加载、跨读档和视觉矩阵等待用户实机。
+  外部 profile fixture、Rayzar 端点/共享碰撞证据；SE+AE 发布包静态测试
+  `55/55 PASS`。
+- 后续用户人工确认和静态验收口径以 `docs\V2.4.0-RELEASE-REPORT.md` 为准。
 
 ## 0.1 后续计划入口
 
-- 阶段 B/C 交付计划：`docs\POST-STAGE-A-DELIVERY-PLAN.md`
-- 下一 Agent 执行指令：`docs\NEXT-AGENT-HANDOFF-PROMPT.md`
+- 当前发布报告：`docs\V2.4.1-RELEASE-REPORT.md`
+- 运行时兼容边界：`docs\RUNTIME-COMPATIBILITY.md`
 - 阶段 A 最终静态证据：`docs\STAGE-A-REPORT.md`
+- 历史 SE 运行时证据：`docs\STAGE-A-RUNTIME-REPORT.md`
+- 延后功能计划（历史入口）：`docs\POST-STAGE-A-DELIVERY-PLAN.md`
+
+## 0.2 2026-12-05 接手后部署与功能实测
+
+- `v2.4.0` 已作为独立 MO2 模组启用；`v2.3.0`、`v2.2.0` 均停用保留。
+- DLL、PDB、baseline、内置 profile、verification index、overrides、settings 和
+  asset morph index winner 均为 v2.4.0；`state.json` winner 为 Overwrite。
+- 部署后 `selfcheck=5/5`、`audit=ok`；SE+AE 发布构建完整静态/产物测试
+  `55/55 PASS`。
+- 用户确认当前 SE Cos 鞋袜视觉正常、无穿模。该结论不外推到 AE 或 NPC。
+- 功能已通过：LIFE-S01、S02、S05、S07、S08；10 个 `kModMisc1` Bodystocking
+  `10/10`；未验证 profile 与 Rayzar high-risk profile 均为 `profile-blocked/channels=0`。
+- 验收口径：LIFE-S03/S10 由用户指定静态通过；S09/S11/S12 由用户人工确认；
+  S04 和真实 Heel/HighHeel/反向/UBE/body-shared 资产继续保留为扩展接口。
+- AE 源码、运行时门禁和 SE+AE `flatrim` 构建已纳入 `2.4.0`；AE 实机加载仍未验证。
+
+## 0.3 2026-12-05 v2.4.1 通用版补丁
+
+- 只发布 SE+AE flatrim 通用 DLL，不提供单独 SE-only 发布包。
+- `Sailor_Garter_1` 两条被误排除记录已恢复：
+  `000E0C`、`0008CA`。
+- 五条大小写冲突 Bunny Stocking 已按当前 VFS winner 重新启用：
+  主包 `00088F`、`000890`、`000DF1`，以及 Bunny 插件 `000DB0`、`000DC2`。
+- 当前数据为 186 条 active 袜子、43 个 active 资产、196 个 profile FormKey；
+  pending=0，excluded=0。
+- 静态能力证据：`Sailor_Garter_1/acc_stocking`、`Bunny_Stocking_1/3_stocking`，
+  均有脚部权重和 `NoHeel`。
+- 碰撞：`high=0`、`medium=1`；唯一 medium 是既有鞋履同名警告，端点写 `0.0`。
+- 用户已确认 SE 运行时可运行；本次七条目标记录的外观仍未验收。
+- 部署时保留了现有 `settings.ini`，当前 `SafeUninstallPending=true`；下次实机测试前
+  必须先在游戏菜单恢复自动适配，否则日志中的 `channels=0` 是预期安全卸载行为。
 
 ## 1. 接手摘要
 
@@ -94,21 +127,21 @@ The Thief Master Cosplay。
 
 ## 3. 当前交付物
 
-阶段 A 候选安装包：
+当前发布安装包（SE+AE flatrim）：
 
 ```text
-D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose\dist\Cos专属自适应丝袜-v2.4.0.zip
-SHA256 44578BA69A0A1F94C97FFAA391DFC2225AD1C83A142E6AB1FD0B7569C47A84CF
+D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose\dist\Cos专属自适应丝袜-v2.4.1.zip
+SHA256 4C00C8F795381786116C558D72DF54281292CF85F9ACA7E892FF484AD9C12B13
 ```
 
 Kernel/PDB：
 
 ```text
-CosAdaptivePantyhose.dll SHA256 B39EC452D8ACEC506B9F0DE0C5B17938D670F97A6C81E458CB2E76D89B7B7B88
-CosAdaptivePantyhose.pdb SHA256 84C0EF4EC82219BD740A865DFFB59D22148D9A47BAE6F297289064FE7B4EB7CD
+CosAdaptivePantyhose.dll SHA256 CA07F47BDAC02096C09089667E90FFDFFB8D0E11DDF09F47F8A913F31164AABD
+CosAdaptivePantyhose.pdb SHA256 1461AB97A1B003481E719777A71D545DB9AA048D96ED4F86D0768972DAB79C3F
 ```
 
-当前活动回滚包：
+当前回滚包：
 
 ```text
 D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose\dist\Cos专属自适应丝袜-v2.3.0.zip
@@ -117,6 +150,15 @@ DLL SHA256 145773B620013CDE296F8231242D8F3E4982391E466ADFB156CC11302B9083F3
 ```
 
 已安装 MO2 模组：
+
+```text
+D:\iniRePather-Skyrim\Mod Organizer 2\mods\Cos专属自适应丝袜-v2.4.0
+```
+
+当前发布只保留 SE+AE flatrim 通用版。活动目录名继续沿用
+`Cos专属自适应丝袜-v2.4.0`，但内部版本和核心文件更新为 `2.4.1`。
+
+停用保留的回滚模组：
 
 ```text
 D:\iniRePather-Skyrim\Mod Organizer 2\mods\Cos专属自适应丝袜-v2.3.0
@@ -140,6 +182,9 @@ Documentation/HFA/overrides.schema.json
 Documentation/HFA/profile-verification.schema.json
 Documentation/HFA/profile-verification.json
 Documentation/HFA/rayzar-endpoint-evaluation.json
+Documentation/HFA/RUNTIME-COMPATIBILITY.md
+Documentation/HFA/V2.4.1-RELEASE-REPORT.md
+Documentation/HFA/cosplay-garter-bunny-support-20261205.json
 Documentation/HFA/STAGE-A-REPORT.md
 Documentation/HFA/V2-RELEASE-REPORT.md
 Documentation/HFA/USER-MANUAL.md
@@ -153,20 +198,22 @@ meta.ini
 
 | 文件 | SHA256 |
 |---|---|
-| `2.4.0 CosAdaptivePantyhose.dll` | `B39EC452D8ACEC506B9F0DE0C5B17938D670F97A6C81E458CB2E76D89B7B7B88` |
-| `2.4.0 CosAdaptivePantyhose.pdb` | `84C0EF4EC82219BD740A865DFFB59D22148D9A47BAE6F297289064FE7B4EB7CD` |
-| `2.4.0 baseline.json` | `7A8181A999C1BB5CEDB26F447CE23E1CEDCC952EE6D2EA579BC6DFE46D816BF4` |
-| `2.4.0 cos-caenarvon.json` | `72570F71C1B8F159AC102C4BEB294EB8E27A99F12598BEBF5B7933E3ECE489CC` |
-| `2.4.0 profile-verification.json` | `115F300EF03B6B4BF7AE8B0AD0551032251CE00015E6FC65FA65961124306006` |
+| `2.4.1 SE+AE flatrim DLL` | `CA07F47BDAC02096C09089667E90FFDFFB8D0E11DDF09F47F8A913F31164AABD` |
+| `2.4.1 SE+AE flatrim PDB` | `1461AB97A1B003481E719777A71D545DB9AA048D96ED4F86D0768972DAB79C3F` |
+| `2.4.1 baseline.json` | `38F14FD7DA1657F173BBA4D578A5C7B719A97E3556E998710B9759F2B6CB1FEC` |
+| `2.4.1 cos-caenarvon.json` | `9AB3904FD2F13D26F3A5DB7A40B7B1FF256BE02ED78EF552AE15B2167D65B800` |
+| `2.4.1 profile-verification.json` | `90378ED2061D8E21C5D2814094D1AD91A466356F6C03A7CAC40E630116615D72` |
 | `overrides.json` 初始版 | `86EEB22B26C8C76405D420A59C0A5306B10840409BD218C9C4599C16E4EF4AEE` |
-| `asset-evidence.json` | `11DD0D8C9AF1AE853EBE603ED9C35117E999F9C6027DD5754F764ADC5DBE14B4` |
-| `overrides.json` 当前活动数据（2026-12-05） | `0C4DEA6D991B179521EA990FB60C68761D893B6B4BDE774D0D8692541DFAD485` |
+| `2.4.1 asset-evidence.json` | `9BA689E6F2B34F0F8EAD75CE2EE683324B0BB7914011EBB3320E362CC25AE405` |
+| `overrides.json` 当前活动数据（2026-12-05） | `502E00A78CDEA3EF3ECB75A618C95CA9409B465C5D91DE8209BEF1F53A036D22` |
 | `v1.1.0` 安装 ZIP | `23AFF255CCF5556DE60B05F10ED341B7A615A022BD94B4E1B72698E455C19B07` |
 | `v2.1.0` 安装 ZIP | `1F2A15E45B6EC18E1EF9B2D7DD14F7ACABFFA1D26481E1ABFC6C50BC137F2FD0` |
 | `v2.1.1` 安装 ZIP | `AA9B31C9FEEFCF299BB350AEFF169DDE68FC4C43A1797BFAC0E1EC71188D0073` |
 | `v2.2.0` 安装 ZIP | `E950EADB16EAA6B0A495CD413BC51C9C10F745968675063527A4C58D74D83C9B` |
 | `v2.3.0` 安装 ZIP | `677A1E83FF97DB23FF6BB6699AE69619CEE817BEBB7287E86C07FA7E9B569CE4` |
-| `v2.4.0` 阶段 A 候选 ZIP | `44578BA69A0A1F94C97FFAA391DFC2225AD1C83A142E6AB1FD0B7569C47A84CF` |
+| `v2.4.1` SE+AE 通用 ZIP | `4C00C8F795381786116C558D72DF54281292CF85F9ACA7E892FF484AD9C12B13` |
+| `v2.4.0` SE+AE 历史 ZIP | `9CC1EE418F490F3F4562FBECDC6721A53A908E177640FD77CF2DC0C8FEB9C3A5` |
+| `v2.4.0` 部署前 SE-only ZIP | `44578BA69A0A1F94C97FFAA391DFC2225AD1C83A142E6AB1FD0B7569C47A84CF` |
 
 ## 4. 当前部署状态
 
@@ -185,10 +232,10 @@ Skyrim Special Edition (2)
 当前 MO2 已安装并启用：
 
 ```text
-Cos专属自适应丝袜-v2.3.0
+Cos专属自适应丝袜-v2.4.0
 ```
 
-`Cos专属自适应丝袜-v2.2.0` 保持停用。
+`Cos专属自适应丝袜-v2.3.0` 与 `Cos专属自适应丝袜-v2.2.0` 保持停用。
 
 保持停用：
 
@@ -204,32 +251,38 @@ Cos专属自适应丝袜-v2.3.0
 
 - `selfcheck --json`: `ok=true`
 - `audit --json`: `ok=true`
-- `SKSE/Plugins/CosAdaptivePantyhose.dll` winner：`Cos专属自适应丝袜-v2.3.0`
-- `SKSE/Plugins/CosAdaptivePantyhose/baseline.json` winner：`Cos专属自适应丝袜-v2.3.0`
-- `profiles/cos-caenarvon.json` winner：`Cos专属自适应丝袜-v2.3.0`
-- `overrides.json` winner：`Cos专属自适应丝袜-v2.3.0`
+- `SKSE/Plugins/CosAdaptivePantyhose.dll` winner：`Cos专属自适应丝袜-v2.4.0`
+- `SKSE/Plugins/CosAdaptivePantyhose/baseline.json` winner：`Cos专属自适应丝袜-v2.4.0`
+- `profiles/cos-caenarvon.json` winner：`Cos专属自适应丝袜-v2.4.0`
+- `profile-verification.json` winner：`Cos专属自适应丝袜-v2.4.0`
+- `overrides.json` winner：`Cos专属自适应丝袜-v2.4.0`
+- `state.json` winner：`Overwrite`
 
 当前活动 `overrides.json` 为 schema v2，含 3 条外部鞋校准：
 
-| 插件 \| FormID | 鞋名 | NoHeel |
+| 插件 \| FormID | 模式 | NoHeel |
 |---|---|---:|
-| `cj-yaotaixue.esp\|000813` | 瑶台雪-鞋子-黑 | `0.991` |
-| `DM BDOR Pack by Team TAL.esp\|0008A9` | [F] 帕比拉炼金服鞋子 | `-0.622` |
-| `DM BDOR Pack by Team TAL.esp\|0008EE` | [F] 索里奥斯胫甲 | `-0.627` |
+| `[Caenarvon] Phoenix Soul.esp\|0009E0` | `registered_external` | `0.000` |
+| `[COCO] Deliciously Bride.esp\|000898` | `registered_external` | `-0.691` |
+| `DM BDOR Pack by Team TAL.esp\|0008EE` | `registered_external` | `0.000` |
 
 当前活动文件 SHA256 为
-`0C4DEA6D991B179521EA990FB60C68761D893B6B4BDE774D0D8692541DFAD485`。
-后续升级必须保留该文件。`[COCO] Bride Shoes I` 的 -0.585 校准仍不存在，如需要应重新校准。
+`B9C2CE20327BC93A64A6978CE5215606A7B786E614BF4550640CDE32C191278F`。
+当前 `settings.ini` SHA256 为
+`F09FE6AE69F6E1870537C32EC0E2A1BF0A68F077501003B307A50C27781AB5F6`，
+`state.json` winner 为 Overwrite，SHA256 为
+`DE6AF2BD0F276C511969042B2A2A2E10C7AEC2D7FD3B8209FD380E31F14923F7`。
+v2.4.1 部署已保留这三个用户运行时状态文件。
 
 ## 5. 支持的袜子与鞋
 
 袜子：
 
-- 184 条 Cosplay `kCalves` 记录已冻结。
-- 179 条当前启用，对应 42 个独立资产键；40 个 active 资产对全部通过 NoHeel 检查。
-- 内置 profile 另补 10 个只占 `kModMisc1` 的 Bodystocking FormKey。
-- 5 条 Bunny Stocking 因大小写路径冲突保持禁用。
-- 排除 2 个 Sailor Garter 袜圈。
+- 186 条 Cosplay `kCalves` 记录已冻结。
+- 186 条当前启用，对应 43 个独立资产键；43 个 active 资产对全部通过 NoHeel 检查。
+- 内置 profile 另补 10 个只占 `kModMisc1` 的 Bodystocking FormKey，共 196 个 FormKey。
+- `Sailor_Garter_1` 两条记录已恢复，不再被误判为无脚部覆盖。
+- 5 条 Bunny Stocking 已按当前大小写不敏感 VFS winner 重新启用。
 
 内置鞋：
 
@@ -271,6 +324,14 @@ v2 标准化：
 `2.2.0` 没有新增 Cosplay 鞋袜的完整实机视觉证据；`2.3.0` 已部署，但其 LIFE-01
 12 场景和阶段 A `2.4.0` 新增矩阵仍未完成。
 
+`2.4.1` 证据：
+
+- 用户确认 SE 运行时可运行通用插件族。
+- 修复前日志已记录 `000E0C` 与 `0008CA` 为 `profile=<无>`、`channels=0`。
+- 当前 VFS winner 静态检查确认 `acc_stocking`/`3_stocking` 均含脚部权重和 `NoHeel`。
+- SE+AE 通用 DLL clean build `519/519`，静态/产物测试 `60/60 PASS`。
+- 七条目标记录尚未在 `2.4.1` 上进行光脚/穿鞋视觉复验。
+
 2026-12-04 在 Skyrim SE `1-5-97-0` 验证：
 
 - SKSE 成功加载 `CosAdaptivePantyhose 01000000`。
@@ -308,6 +369,7 @@ C:\Users\HEMAN\Documents\My Games\Skyrim Special Edition\SKSE\skse64.log
 
 以下项目仍不能写成“已完整通过”：
 
+- Skyrim AE 1.6.x 的 DLL 加载、事件、SKEE、菜单、换装和视觉实测。
 - `2.2.0` DLL 和扩展 profile 的首次游戏加载/读档。
 - Cosplay Basics、Bunny、Casual、Gala 和 The Thief Master 新鞋袜自动识别。
 - 3 条当前外部鞋覆盖在换鞋、读档和重新启动后的效果。
@@ -358,6 +420,7 @@ tools/
 关键实现点：
 
 - `SKSE::Init(a_skse, false)`，自管日志。
+- 同一 DLL 编译 SE 与已知 AE 1.6.x 路径；VR 明确关闭。
 - `kDataLoaded` 初始化 SKEE、加载数据、注册事件和菜单。
 - `kPostLoadGame` 重新求值。
 - `TESEquipEvent` 只处理玩家，只响应 `kFeet`/`kCalves`。
@@ -393,7 +456,7 @@ Data/SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 - 键格式为 `Plugin.esp|LocalFormID`。
 - `ARMAModels` 用于发现资源替换。
 
-工程内的初始 `overrides.json` 为 schema v2 空集；当前活动安装已保存 3 条 schema v2
+工程内的初始 `overrides.json` 为 schema v2 空集；当前活动安装已保存 4 条 schema v2
 外部鞋校准。v2 读取 v1 时会把 `noheel` 原样转换为 `channels.NoHeel`，保留
 `.v1.json`，下一次保存写为 schema v2。实际运行时写入会落在活动 Mod 目录或 MO2
 重定向位置；更新/重装前必须保留该文件。
@@ -467,7 +530,7 @@ SKSE Menu Framework → Cos 专属自适应丝袜
 & 'D:\iniRePather-Skyrim\_agent\scripts\build-cos-adaptive-pantyhose.cmd'
 ```
 
-数据、v2 契约、UI、阶段 A 与用户手册回归测试（51 项）：
+数据、v2 契约、UI、SE+AE 运行时与用户手册回归测试（55 项）：
 
 ```powershell
 $env:PYTHONPATH='D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose'
@@ -475,7 +538,7 @@ $env:PYTHONPATH='D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose'
   -s 'D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose\tests' -v
 ```
 
-最终结果：`51/51 PASS`，包括最终 DLL/ZIP 产物断言。
+最终结果：`55/55 PASS`，包括最终 DLL/ZIP 产物断言。
 
 profile 检查：
 
@@ -698,7 +761,7 @@ $W='D:\iniRePather-Skyrim\_agent\scripts\skyrim-workbench.cmd'
 - [x] 当时 22 项数据/v2 契约、UI 与用户手册回归测试通过（历史口径）。
 - [x] `2.3.0` 独立部署并保持为当前活动回滚点。
 - [x] `2.4.0` 阶段 A clean Release、PDB、ZIP、schema 和 SHA256 已生成。
-- [x] `2.4.0` 完整静态/产物测试 `51/51 PASS`。
+- [x] `2.4.0` SE+AE flatrim 完整静态/产物测试 `55/55 PASS`。
 - [x] `profile-verification.json` 通过 schema 并绑定内置 profile SHA256。
 - [x] Rayzar 普通款 unsupported、鞋袜一体款 high-risk；原资产未修改。
 - [x] 184 条袜子记录、109 双鞋、光脚和 v1 override 迁移静态通过。

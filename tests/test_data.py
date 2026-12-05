@@ -35,14 +35,14 @@ class BaselineDataTests(unittest.TestCase):
         )
 
     def test_curation_counts(self) -> None:
-        self.assertEqual(len(self.curation["stockings"]), 184)
+        self.assertEqual(len(self.curation["stockings"]), 186)
         self.assertEqual(
             sum(item["status"] == "active" for item in self.curation["stockings"]),
-            179,
+            186,
         )
         self.assertEqual(
             sum(item["status"] == "pending" for item in self.curation["stockings"]),
-            5,
+            0,
         )
         self.assertEqual(len(self.curation["shoes"]), 109)
         self.assertEqual(
@@ -56,11 +56,11 @@ class BaselineDataTests(unittest.TestCase):
 
     def test_baseline_counts(self) -> None:
         self.assertEqual(self.baseline["modVersion"], project_version())
-        self.assertEqual(len(self.baseline["stockings"]), 184)
-        self.assertEqual(sum(item["enabled"] for item in self.baseline["stockings"]), 179)
-        self.assertEqual(len(self.baseline["stockingAssets"]), 42)
+        self.assertEqual(len(self.baseline["stockings"]), 186)
+        self.assertEqual(sum(item["enabled"] for item in self.baseline["stockings"]), 186)
+        self.assertEqual(len(self.baseline["stockingAssets"]), 43)
         self.assertEqual(len(self.baseline["shoes"]), 109)
-        self.assertEqual(len(self.baseline["excludedStockings"]), 2)
+        self.assertEqual(len(self.baseline["excludedStockings"]), 0)
 
     def test_barefoot_default_uses_flat_angle(self) -> None:
         defaults = self.baseline["defaults"]
@@ -83,17 +83,16 @@ class BaselineDataTests(unittest.TestCase):
         self.assertEqual(len(shoes), len(set(shoes)))
         self.assertTrue(all(key.count("|") == 1 for key in stockings + shoes))
 
-    def test_pending_stockings_are_disabled(self) -> None:
+    def test_no_stockings_remain_pending_or_excluded(self) -> None:
         pending = [item for item in self.baseline["stockings"] if item["status"] == "pending"]
-        self.assertEqual(len(pending), 5)
-        self.assertTrue(all(not item["enabled"] for item in pending))
-        self.assertTrue(all(item["issue"].startswith("case_insensitive_") for item in pending))
+        self.assertEqual(pending, [])
+        self.assertEqual(self.baseline["excludedStockings"], [])
 
     def test_active_assets_have_noheel_shapes(self) -> None:
         active_assets = [
             item for item in self.baseline["stockingAssets"] if item["status"] == "active"
         ]
-        self.assertEqual(len(active_assets), 40)
+        self.assertEqual(len(active_assets), 43)
         self.assertTrue(all(item["eligibleShapes"] for item in active_assets))
 
     def test_cosplay_pack_expansion_is_represented(self) -> None:

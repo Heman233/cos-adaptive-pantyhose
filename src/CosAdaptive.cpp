@@ -2,6 +2,7 @@
 
 #include "CosAdaptive.h"
 
+#include "Localization.h"
 #include "SKEEIntegration.h"
 
 #include <bcrypt.h>
@@ -262,7 +263,7 @@ auto ParseUnknownShoeStrategy(std::string_view a_value) -> UnknownShoeStrategy
     if (value == "preserve_last") {
         return UnknownShoeStrategy::kPreserveLast;
     }
-    return UnknownShoeStrategy::kUnresolvedNoWrite;
+    return UnknownShoeStrategy::kManualRequired;
 }
 
 auto UnknownShoeStrategyName(UnknownShoeStrategy a_strategy) -> std::string_view
@@ -277,24 +278,31 @@ auto UnknownShoeStrategyName(UnknownShoeStrategy a_strategy) -> std::string_view
         case UnknownShoeStrategy::kPreserveLast:
             return "preserve_last"sv;
         default:
-            return "unresolved_no_write"sv;
+            return "manual_required"sv;
     }
 }
 
-auto UnknownShoeStrategyDisplay(UnknownShoeStrategy a_strategy) -> std::string_view
+auto UnknownShoeStrategyDisplay(UnknownShoeStrategy a_strategy) -> std::string
 {
     switch (a_strategy) {
         case UnknownShoeStrategy::kManualRequired:
-            return "仅玩家校准"sv;
+            return CosAdaptive::Localization::Tr("strategy.manual");
         case UnknownShoeStrategy::kTreatAsFlat:
-            return "显式按平底"sv;
+            return CosAdaptive::Localization::Tr("strategy.flat");
         case UnknownShoeStrategy::kTreatAsHigh:
-            return "显式按高跟"sv;
+            return CosAdaptive::Localization::Tr("strategy.high");
         case UnknownShoeStrategy::kPreserveLast:
-            return "保留上次值"sv;
+            return CosAdaptive::Localization::Tr("strategy.preserve");
         default:
-            return "未知鞋不写入"sv;
+            return CosAdaptive::Localization::Tr("strategy.manual");
     }
+}
+
+auto ResolutionSourceDisplay(std::string_view a_source) -> std::string
+{
+    const auto key = std::format("resolution.source.{}", a_source);
+    const auto translated = CosAdaptive::Localization::Tr(key);
+    return translated == key ? std::string{a_source} : translated;
 }
 
 auto EvaluateChannel(const MorphChannel& a_channel, float a_heelElevation) -> float
@@ -633,28 +641,31 @@ void Manager::Load()
         m_snapshot.skeeAvailable = skee;
         m_snapshot.legacyConflict = m_legacyConflict;
         m_snapshot.conflictProvider = m_conflictProvider;
-        m_snapshot.lastAction = "初始化";
+        m_snapshot.lastAction = Localization::Tr("reason.initialize");
         if (m_settings.safeUninstallMode) {
-            m_snapshot.status = "安全卸载模式已启用：自动 morph 写入暂停";
+            m_snapshot.status = Localization::Tr("status.load.safe");
         } else if (!m_dataValid) {
-            m_snapshot.status = "baseline.json 加载失败，自动匹配已禁用";
+            m_snapshot.status = Localization::Tr("status.load.baseline_invalid");
         } else if (m_legacyConflict) {
-            m_snapshot.status = "检测到已知 morph 提供者，自动匹配已暂停";
+            m_snapshot.status = Localization::Tr("status.load.provider_conflict");
         } else if (!skee) {
-            m_snapshot.status = "SKEE BodyMorph 不可用";
+            m_snapshot.status = Localization::Tr("status.load.skee_unavailable");
         } else {
-            m_snapshot.status = "数据已加载，等待进入游戏";
+            m_snapshot.status = Localization::Tr("status.load.waiting_game");
         }
         if (m_profileErrorCount > 0) {
-            m_snapshot.status += std::format("；{} 个 profile 校验失败，详见日志", m_profileErrorCount);
+            m_snapshot.status += Localization::Format(
+                "status.load.profile_errors",
+                m_profileErrorCount);
         }
     }
 
-    AppendActivity(std::format("初始化完成：袜子白名单 {} 条，内置鞋 {} 条，profile {} 个，玩家覆盖 {} 条",
-                               m_activeStockings.size(),
-                               m_baselineShoes.size(),
-                               m_profiles.size(),
-                               m_overrides.size()));
+    AppendActivity(Localization::Format(
+        "activity.init_complete",
+        m_activeStockings.size(),
+        m_baselineShoes.size(),
+        m_profiles.size(),
+        m_overrides.size()));
     logger::info("Runtime data: activeStockings={} shoes={} profiles={} overrides={} configDir={}",
                  m_activeStockings.size(),
                  m_baselineShoes.size(),
@@ -683,17 +694,23 @@ void Manager::LoadSettings()
         settings.builtInData = ini.GetBoolValue("General", "EnableBuiltInData", true);
         settings.debugLogging = ini.GetBoolValue("General", "DebugLogging", true);
         settings.safeUninstallMode = ini.GetBoolValue("General", "SafeUninstallPending", false);
+        if (const char* language = ini.GetValue("General", "Language", "en");
+            language != nullptr && language[0] != '\0') {
+            settings.language = language;
+        }
         if (const char* preferred = ini.GetValue("General", "PreferredProfile", "");
             preferred != nullptr) {
             settings.preferredProfile = preferred;
         }
-        if (const char* strategy = ini.GetValue("General", "UnknownShoeStrategy", "unresolved_no_write");
+        if (const char* strategy = ini.GetValue("General", "UnknownShoeStrategy", "manual_required");
             strategy != nullptr) {
             settings.unknownShoeStrategy = ParseUnknownShoeStrategy(strategy);
         }
     } else {
         logger::warn("settings.ini missing or unreadable; defaults are active");
     }
+
+    Localization::Initialize(ConfigDirectory() / "localization", settings.language);
 
     {
         std::scoped_lock lock{m_mutex};
@@ -1368,14 +1385,16 @@ void Manager::ApplyProfileVerification(StockingProfile& a_profile) const
     const auto iter = m_profileVerifications.find(CaseFoldAscii(a_profile.id));
     if (iter == m_profileVerifications.end()) {
         a_profile.verificationStatus = "unverified";
-        a_profile.verificationReasons.emplace_back("profile 没有经过资产验证");
+        a_profile.verificationReasons.emplace_back(
+            Localization::Tr("verification.reason.no_asset_validation"));
         return;
     }
 
     const auto actualHash = Sha256File(a_profile.sourcePath);
     if (!actualHash.has_value() || CaseFoldAscii(*actualHash) != CaseFoldAscii(iter->second.profileSha256)) {
         a_profile.verificationStatus = "unverified";
-        a_profile.verificationReasons.emplace_back("profile 文件 SHA256 与验证索引不一致");
+        a_profile.verificationReasons.emplace_back(
+            Localization::Tr("verification.reason.hash_mismatch"));
         return;
     }
 
@@ -1385,7 +1404,9 @@ void Manager::ApplyProfileVerification(StockingProfile& a_profile) const
     if (a_profile.verificationStatus != "verified" &&
         a_profile.verificationReasons.empty()) {
         a_profile.verificationReasons.emplace_back(
-            std::format("profile 验证状态为 {}", a_profile.verificationStatus));
+            Localization::Format(
+                "verification.reason.status",
+                a_profile.verificationStatus));
     }
 }
 
@@ -1505,6 +1526,7 @@ auto Manager::SaveSettingsLocked() -> bool
     ini.SetBoolValue("General", "EnableBuiltInData", m_settings.builtInData);
     ini.SetBoolValue("General", "DebugLogging", m_settings.debugLogging);
     ini.SetBoolValue("General", "SafeUninstallPending", m_settings.safeUninstallMode);
+    ini.SetValue("General", "Language", m_settings.language.c_str());
     ini.SetValue("General", "PreferredProfile", m_settings.preferredProfile.c_str());
     ini.SetValue("General", "UnknownShoeStrategy",
                  std::string{UnknownShoeStrategyName(m_settings.unknownShoeStrategy)}.c_str());
@@ -1551,7 +1573,7 @@ void Manager::RequestApply(std::string_view a_reason)
         return;
     }
 
-    std::string reason{a_reason};
+    std::string reason{Localization::Tr(a_reason)};
     QueueTask([this, reason = std::move(reason)]() {
         m_applyPending.store(false);
         auto* player = RE::PlayerCharacter::GetSingleton();
@@ -1565,15 +1587,15 @@ void Manager::RequestApply(std::string_view a_reason)
 void Manager::OnPostLoadGame(bool a_success)
 {
     if (!a_success) {
-        AppendActivity("读档失败；未改写任何 NoHeel 值");
+        AppendActivity(Localization::Tr("activity.load_failed"));
         return;
     }
-    RequestApply("读档完成");
+    RequestApply("reason.load_complete");
 }
 
 void Manager::OnNewGame()
 {
-    RequestApply("新游戏");
+    RequestApply("reason.new_game");
 }
 
 void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equipped)
@@ -1582,7 +1604,7 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
         return;
     }
     if (a_armor == nullptr) {
-        RequestApply("装备变化");
+        RequestApply("reason.equip_changed");
         return;
     }
     bool tracked = a_armor->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet) ||
@@ -1614,7 +1636,8 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
         a_equipped ? "equipped" : "unequipped",
         name != nullptr ? name : "<unnamed>",
         a_armor->GetFormID());
-    RequestApply(a_equipped ? "穿鞋/换袜" : "卸下鞋袜");
+    RequestApply(a_equipped ? "reason.equip_or_swap_stocking"
+                            : "reason.unequip_shoes");
 }
 
 void Manager::ApplyChannels(RE::Actor& a_player,
@@ -1660,8 +1683,7 @@ void Manager::ApplyChannels(RE::Actor& a_player,
         if (!RecordAppliedChannelsLocked(names)) {
             logger::error(
                 "Applied-channel ledger could not be persisted; morph writes were aborted");
-            m_snapshot.status =
-                "通道账本写入失败；为避免无法安全卸载，本次自动 morph 写入已中止";
+            m_snapshot.status = Localization::Tr("status.ledger_write_failed");
             return;
         }
         m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
@@ -1834,6 +1856,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     std::optional<ShoeOverride> shoeOverride;
     std::optional<ShoeRecord> baseline;
     float priorElevation = 0.0F;
+    std::unordered_map<std::string, float> priorAppliedChannels;
     std::size_t appliedChannelLedgerCount = 0;
     std::unordered_map<std::string, std::size_t> shoeMorphAssetCounts;
     std::unordered_set<std::string> safeCleanupNames;
@@ -1845,6 +1868,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             profiles.emplace_back(profile);
         }
         priorElevation = m_snapshot.heelElevation;
+        priorAppliedChannels = m_lastApplied;
         appliedChannelLedgerCount = m_appliedChannelLedger.size();
         shoeMorphAssetCounts = m_shoeMorphAssetCounts;
         if (settings.safeUninstallMode) {
@@ -1940,7 +1964,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             break;
         }
         if (selectedProfile == nullptr) {
-            runtimeWarnings.emplace_back("首选 profile 与当前袜履不匹配，已回退自动选择");
+            runtimeWarnings.emplace_back(
+                Localization::Tr("warning.preferred_profile_fallback"));
         }
     }
 
@@ -1999,7 +2024,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         }
         if (ambiguousChannelWrite) {
             runtimeWarnings.emplace_back(
-                "多个同优先级 profile 写同一 morph，已停止自动写入；请设置首选 profile");
+                Localization::Tr("warning.ambiguous_profile"));
             selectedProfile = nullptr;
             matchedStocking.reset();
             selectedSpecificity = -1;
@@ -2009,8 +2034,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     const auto stockingIdentity = matchedStocking.value_or(primaryStockingIdentity);
     ShoeResolution resolution;
     resolution.source = "unresolved";
-    resolution.detail = "未命中解析器";
-    resolution.reason = "当前鞋未被高置信规则识别";
+    resolution.detail = Localization::Tr("resolution.detail.no_parser");
+    resolution.reason = Localization::Tr("resolution.reason.low_confidence");
 
     if (shoeOverride.has_value() &&
         (!shoeOverride->channels.empty() || shoeOverride->heelElevation.has_value())) {
@@ -2020,16 +2045,19 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             shoeOverride->mode == "registered_external" ? "external" : "manual_override";
         resolution.source = "manual";
         resolution.detail =
-            shoeOverride->mode == "registered_external" ? "外部注册" : "玩家校准";
-        resolution.reason = "使用玩家保存的逐鞋校准";
+            Localization::Tr(
+                shoeOverride->mode == "registered_external"
+                    ? "shoes.filter.external"
+                    : "shoes.filter.player");
+        resolution.reason = Localization::Tr("resolution.reason.player_saved");
         resolution.confidence = 1.0F;
     }
     if (resolution.source == "unresolved" && baseline.has_value()) {
         resolution.heelElevation = baseline->heelElevation;
         resolution.category = baseline->category;
         resolution.source = "formkey";
-        resolution.detail = "Cos 内置 FormKey";
-        resolution.reason = "精确 FormKey 命中冻结基线";
+        resolution.detail = Localization::Tr("resolution.detail.cos_builtin_formkey");
+        resolution.reason = Localization::Tr("resolution.reason.baseline_formkey");
         resolution.confidence = 1.0F;
     }
     if (resolution.source == "unresolved" && selectedProfile != nullptr && !shoeIdentity.key.empty()) {
@@ -2038,8 +2066,10 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 resolution.heelElevation = rule.heelElevation;
                 resolution.category = rule.category;
                 resolution.source = rule.source.empty() ? "formkey" : rule.source;
-                resolution.detail = "profile FormKey: " + selectedProfile->id;
-                resolution.reason = "profile 的精确 FormKey 规则命中";
+                resolution.detail = Localization::Format(
+                    "resolution.detail.profile_formkey",
+                    selectedProfile->id);
+                resolution.reason = Localization::Tr("resolution.reason.profile_formkey");
                 resolution.confidence = rule.confidence;
                 break;
             }
@@ -2056,8 +2086,10 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 resolution.heelElevation = rule.heelElevation;
                 resolution.category = rule.category;
                 resolution.source = rule.source.empty() ? "asset" : rule.source;
-                resolution.detail = "profile 资产指纹: " + selectedProfile->id;
-                resolution.reason = "当前 ARMA/NIF 模型指纹命中 profile";
+                resolution.detail = Localization::Format(
+                    "resolution.detail.profile_asset",
+                    selectedProfile->id);
+                resolution.reason = Localization::Tr("resolution.reason.profile_asset");
                 resolution.confidence = rule.confidence;
                 break;
             }
@@ -2071,8 +2103,10 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 resolution.heelElevation = rule.heelElevation;
                 resolution.category = rule.category;
                 resolution.source = "keyword";
-                resolution.detail = "关键词: " + rule.contains;
-                resolution.reason = "鞋名或 EditorID 命中显式关键词规则";
+                resolution.detail = Localization::Format(
+                    "resolution.detail.keyword",
+                    rule.contains);
+                resolution.reason = Localization::Tr("resolution.reason.keyword");
                 resolution.confidence = rule.confidence;
                 break;
             }
@@ -2082,31 +2116,31 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         switch (settings.unknownShoeStrategy) {
             case UnknownShoeStrategy::kManualRequired:
                 resolution.source = "manual_required";
-                resolution.detail = "等待玩家校准";
-                resolution.reason = "未知鞋策略要求玩家校准；未写入 morph";
+                resolution.detail = Localization::Tr("resolution.detail.waiting_player");
+                resolution.reason = Localization::Tr("resolution.reason.manual_required");
                 break;
             case UnknownShoeStrategy::kTreatAsFlat:
                 resolution.heelElevation = 0.0F;
                 resolution.category = "flat_fallback";
                 resolution.source = "fallback";
-                resolution.detail = "用户显式保底";
-                resolution.reason = "未知鞋按平底状态处理";
+                resolution.detail = Localization::Tr("resolution.detail.user_fallback");
+                resolution.reason = Localization::Tr("resolution.reason.flat");
                 resolution.confidence = 0.25F;
                 break;
             case UnknownShoeStrategy::kTreatAsHigh:
                 resolution.heelElevation = 1.0F;
                 resolution.category = "high_fallback";
                 resolution.source = "fallback";
-                resolution.detail = "用户显式保底";
-                resolution.reason = "未知鞋按高跟状态处理";
+                resolution.detail = Localization::Tr("resolution.detail.user_fallback");
+                resolution.reason = Localization::Tr("resolution.reason.high");
                 resolution.confidence = 0.25F;
                 break;
             case UnknownShoeStrategy::kPreserveLast:
                 resolution.heelElevation = priorElevation;
                 resolution.category = "preserve_last";
                 resolution.source = "fallback";
-                resolution.detail = "保留上次状态";
-                resolution.reason = "未知鞋按用户选择保留上次脚部状态";
+                resolution.detail = Localization::Tr("resolution.detail.preserve");
+                resolution.reason = Localization::Tr("resolution.reason.preserve");
                 resolution.confidence = 0.1F;
                 break;
             default:
@@ -2117,15 +2151,15 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         resolution.heelElevation = 0.0F;
         resolution.category = "barefoot";
         resolution.source = "barefoot";
-        resolution.detail = "未穿 kFeet";
-        resolution.reason = "光脚状态使用 profile 的低跟端映射";
+        resolution.detail = Localization::Tr("resolution.detail.no_feet");
+        resolution.reason = Localization::Tr("resolution.reason.barefoot");
         resolution.confidence = 1.0F;
     }
     if (previewFootState.has_value()) {
         resolution.heelElevation = previewFootState;
         resolution.source = "preview";
-        resolution.detail = "未保存脚部状态预览";
-        resolution.reason = "当前脚部状态来自菜单预览";
+        resolution.detail = Localization::Tr("resolution.detail.preview");
+        resolution.reason = Localization::Tr("resolution.reason.preview");
     }
 
     Snapshot snapshot;
@@ -2161,18 +2195,43 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         snapshot.profileVerificationReasons = selectedProfile->verificationReasons;
     }
 
+    const bool hasResolvedChannelSource =
+        resolution.heelElevation.has_value() || !resolution.learnedChannels.empty();
+    const bool manualCalibrationRequired =
+        selectedProfile != nullptr &&
+        selectedProfile->verificationStatus == "verified" &&
+        !shoeIdentity.key.empty() &&
+        !hasResolvedChannelSource &&
+        (resolution.source == "manual_required" || resolution.source == "unresolved");
+    snapshot.manualCalibrationRequired = manualCalibrationRequired;
+
     if (selectedProfile != nullptr &&
         selectedProfile->verificationStatus == "verified" &&
-        (resolution.heelElevation.has_value() || !resolution.learnedChannels.empty())) {
+        (hasResolvedChannelSource || manualCalibrationRequired)) {
+        const auto& skee = SKEEIntegration::GetSingleton();
         for (const auto& channel : selectedProfile->channels) {
             const auto learned = resolution.learnedChannels.find(channel.name);
+            float value = 0.0F;
+            if (learned != resolution.learnedChannels.end()) {
+                value = learned->second;
+            } else if (manualCalibrationRequired) {
+                if (const auto current = skee.GetBodyMorphValue(a_player, channel.name);
+                    current.has_value()) {
+                    value = *current;
+                } else if (const auto prior = priorAppliedChannels.find(channel.name);
+                           prior != priorAppliedChannels.end()) {
+                    value = prior->second;
+                } else {
+                    value = EvaluateChannel(channel, priorElevation);
+                }
+            } else {
+                value = EvaluateChannel(channel, resolution.heelElevation.value_or(0.0F));
+            }
             snapshot.channels.push_back(MorphValue{
                 channel.name,
                 channel.min,
                 channel.max,
-                learned != resolution.learnedChannels.end()
-                    ? learned->second
-                    : EvaluateChannel(channel, resolution.heelElevation.value_or(0.0F)),
+                std::clamp(value, channel.min, channel.max),
                 true,
             });
         }
@@ -2207,44 +2266,48 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         snapshot.channels.clear();
         snapshot.previewActive = false;
         snapshot.source = "safe-uninstall";
-        snapshot.sourceDetail = "自动写入暂停";
-        snapshot.reason = "安全卸载模式已启用";
-        snapshot.status = "自动 morph 写入已暂停；请另存新档、退出游戏并卸载本 Mod";
+        snapshot.sourceDetail = Localization::Tr("common.paused");
+        snapshot.reason = Localization::Tr("status.load.safe");
+        snapshot.status = Localization::Tr("status.apply.safe");
     } else if (!m_dataValid) {
         snapshot.channels.clear();
-        snapshot.source = "错误";
-        snapshot.status = "baseline.json 不可用";
+        snapshot.source = "error";
+        snapshot.status = Localization::Tr("status.apply.baseline_unavailable");
     } else if (m_legacyConflict) {
         snapshot.channels.clear();
-        snapshot.source = "冲突";
-        snapshot.status = "检测到已知 morph 提供者，自动匹配暂停";
+        snapshot.source = "conflict";
+        snapshot.status = Localization::Tr("status.apply.provider_conflict");
     } else if (selectedProfile == nullptr) {
         snapshot.channels.clear();
-        snapshot.source = "不适用";
+        snapshot.source = "not_applicable";
         snapshot.status = stockingIdentity.key.empty()
-                              ? "当前未穿匹配 profile 的袜履"
-                              : "当前袜子未匹配任何启用的 profile";
+                              ? Localization::Tr("status.apply.no_matching_outfit")
+                              : Localization::Tr("status.apply.no_matching_profile");
     } else if (!snapshot.profileVerified) {
         snapshot.channels.clear();
         snapshot.source = "profile-blocked";
         snapshot.sourceDetail = snapshot.profileVerificationStatus;
         snapshot.reason = snapshot.profileVerificationReasons.empty()
-                              ? "profile 未经资产验证"
+                              ? Localization::Tr("resolution.reason.profile_unverified")
                               : snapshot.profileVerificationReasons.front();
-        snapshot.status = std::format(
-            "profile 验证状态为 {}，已阻止自动 morph 写入",
+        snapshot.status = Localization::Format(
+            "status.apply.profile_blocked",
             snapshot.profileVerificationStatus);
     } else if (snapshot.previewActive) {
-        snapshot.status = "临时预览（未保存）";
+        snapshot.status = Localization::Tr("status.apply.preview");
+    } else if (snapshot.manualCalibrationRequired) {
+        snapshot.status = Localization::Tr("status.apply.manual_ready");
     } else if (resolution.source == "unresolved" ||
                resolution.source == "manual_required") {
-        snapshot.status = std::format(
-            "{}；{}",
+        snapshot.status = Localization::Format(
+            "status.apply.reason_with_strategy",
             resolution.reason,
             UnknownShoeStrategyDisplay(settings.unknownShoeStrategy));
     } else {
-        snapshot.status =
-            std::format("{}（{:.2f} 置信度）", resolution.reason, resolution.confidence);
+        snapshot.status = Localization::Format(
+            "status.apply.confidence",
+            resolution.reason,
+            resolution.confidence);
     }
 
     const auto noheelIter = std::ranges::find_if(snapshot.channels, [](const auto& channel) {
@@ -2264,7 +2327,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             snapshot.currentPathChanged =
                 ResolvePathChanged(baselineIter->second, overridePtr, shoeIdentity.models);
             if (snapshot.currentPathChanged) {
-                snapshot.status += "；模型路径已变化";
+                snapshot.status += Localization::Tr("status.append.model_path_changed");
             }
         }
     }
@@ -2278,8 +2341,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             if (countIter == shoeMorphAssetCounts.end() || countIter->second == 0) {
                 continue;
             }
-            snapshot.sharedMorphWarnings.emplace_back(std::format(
-                "{} 与 {} 个鞋资产同名；当前规则值 {:.3f}，修改 profile 前请复核",
+            snapshot.sharedMorphWarnings.emplace_back(Localization::Format(
+                "warning.shared_morph",
                 channel.name,
                 countIter->second,
                 EvaluateChannel(channel, elevation)));
@@ -2294,7 +2357,13 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             ApplyChannels(a_player, {}, true);
         }
     } else if (shouldUpdate) {
-        ApplyChannels(a_player, snapshot.channels, selectedProfile != nullptr);
+        if (snapshot.manualCalibrationRequired && !snapshot.previewActive) {
+            logger::debug(
+                "[Apply] Manual calibration is ready for '{}'; keeping current morphs until the user adjusts or saves",
+                shoeIdentity.key);
+        } else {
+            ApplyChannels(a_player, snapshot.channels, selectedProfile != nullptr);
+        }
     }
 
     snapshot.rows = BuildRows(snapshot);
@@ -2317,7 +2386,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     if (settings.debugLogging) {
         logger::debug(
             "[Apply] reason='{}' stocking='{}' profile='{}' applicable={} shoe='{}' "
-            "source='{}' confidence={:.2f} elevation={:.3f} channels={}",
+            "source='{}' confidence={:.2f} elevation={:.3f} channels={} manual={}",
             a_reason,
             stockingIdentity.key,
             finalSnapshot.profileId,
@@ -2326,15 +2395,22 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             finalSnapshot.source,
             finalSnapshot.confidence,
             finalSnapshot.heelElevation,
-            finalSnapshot.channels.size());
+            finalSnapshot.channels.size(),
+            finalSnapshot.manualCalibrationRequired);
     }
-    AppendActivity(std::format(
-        "{}：{} / {} / profile={} -> {} elevation={:.3f} channels={}",
+    AppendActivity(Localization::Format(
+        "activity.apply",
         a_reason,
-        stockingIdentity.name.empty() ? "<无袜子>" : stockingIdentity.name,
-        shoeIdentity.name.empty() ? "<无鞋>" : shoeIdentity.name,
-        finalSnapshot.profileId.empty() ? "<无>" : finalSnapshot.profileId,
-        finalSnapshot.source,
+        stockingIdentity.name.empty()
+            ? Localization::Tr("common.no_stockings")
+            : stockingIdentity.name,
+        shoeIdentity.name.empty()
+            ? Localization::Tr("common.no_shoes")
+            : shoeIdentity.name,
+        finalSnapshot.profileId.empty()
+            ? Localization::Tr("common.none")
+            : finalSnapshot.profileId,
+        ResolutionSourceDisplay(finalSnapshot.source),
         finalSnapshot.heelElevation,
         finalSnapshot.channels.size()));
 }
@@ -2386,7 +2462,7 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
         previewEnabled = m_settings.realTimePreview;
     }
     if (previewEnabled) {
-        RequestApply("实时预览");
+        RequestApply("reason.live_preview");
     }
 }
 
@@ -2401,8 +2477,8 @@ void Manager::CancelPreview()
         m_snapshot.previewActive = false;
     }
     if (hadPreview) {
-        AppendActivity("撤销未保存预览");
-        RequestApply("撤销预览");
+        AppendActivity(Localization::Tr("activity.preview_cancelled"));
+        RequestApply("reason.cancel_preview");
     }
 }
 
@@ -2411,11 +2487,11 @@ void Manager::RegisterCurrent()
 {
     Snapshot snapshot = GetSnapshot();
     if (snapshot.shoeKey.empty()) {
-        AppendActivity("注册失败：当前未穿鞋");
+        AppendActivity(Localization::Tr("activity.register_failed.no_shoes"));
         return;
     }
     if (!snapshot.profileVerified || !snapshot.stockingApplicable) {
-        AppendActivity("注册失败：当前 profile 没有通过资产验证");
+        AppendActivity(Localization::Tr("activity.register_failed.profile_unverified"));
         return;
     }
 
@@ -2440,12 +2516,12 @@ void Manager::RegisterCurrent()
         }
     }
     if (!hasChannels) {
-        AppendActivity("注册失败：当前 profile 没有已验证的 morph 通道");
+        AppendActivity(Localization::Tr("activity.register_failed.no_channels"));
         return;
     }
-    AppendActivity("已建立当前鞋的临时校准；调整 morph 后保存并关闭");
+    AppendActivity(Localization::Tr("activity.register_created"));
     if (previewEnabled) {
-        RequestApply("建立逐鞋校准");
+        RequestApply("reason.establish_calibration");
     }
 }
 
@@ -2454,14 +2530,14 @@ void Manager::SaveCurrent()
     QueueTask([this]() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (player == nullptr) {
-            AppendActivity("保存失败：玩家对象不存在");
+            AppendActivity(Localization::Tr("activity.save_failed.player_missing"));
             return;
         }
 
         auto* shoes = player->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet);
         const auto identity = MakeArmorIdentity(shoes);
         if (identity.normalizedKey.empty()) {
-            AppendActivity("保存失败：当前未穿鞋");
+            AppendActivity(Localization::Tr("activity.save_failed.no_shoes"));
             return;
         }
 
@@ -2484,7 +2560,7 @@ void Manager::SaveCurrent()
                                 : std::optional<float>{m_snapshot.heelElevation};
         }
         if (channels.empty()) {
-            AppendActivity("保存失败：当前没有可保存的 morph 通道");
+            AppendActivity(Localization::Tr("activity.save_failed.no_channels"));
             return;
         }
 
@@ -2532,15 +2608,18 @@ void Manager::SaveCurrent()
         }
 
         if (saved) {
-            AppendActivity(std::format("已保存 {}：profile={} elevation={:.3f} morph 通道={}",
-                                       record.name,
-                                       record.profileId.empty() ? "<自动>" : record.profileId,
-                                       record.heelElevation.value_or(0.0F),
-                                       record.channels.size()));
+            AppendActivity(Localization::Format(
+                "activity.saved_override",
+                record.name,
+                record.profileId.empty()
+                    ? Localization::Tr("common.auto")
+                    : record.profileId,
+                record.heelElevation.value_or(0.0F),
+                record.channels.size()));
         } else {
-            AppendActivity("保存 overrides.json 失败");
+            AppendActivity(Localization::Tr("activity.save_override_failed"));
         }
-        RequestApply("保存后应用");
+        RequestApply("reason.apply_after_save");
     });
 }
 
@@ -2548,7 +2627,7 @@ void Manager::RestoreBuiltin()
 {
     const auto snapshot = GetSnapshot();
     if (snapshot.shoeKey.empty()) {
-        AppendActivity("恢复失败：当前未穿鞋");
+        AppendActivity(Localization::Tr("activity.restore_failed.no_shoes"));
         return;
     }
     RestoreOverride(snapshot.shoeKey);
@@ -2558,7 +2637,7 @@ void Manager::RestoreOverride(std::string_view a_key)
 {
     const auto normalizedKey = NormalizeFormKey(a_key);
     if (normalizedKey.empty()) {
-        AppendActivity("恢复失败：目标 FormKey 为空");
+        AppendActivity(Localization::Tr("activity.restore_failed.formkey_empty"));
         return;
     }
 
@@ -2588,16 +2667,19 @@ void Manager::RestoreOverride(std::string_view a_key)
         }
 
         if (!saved) {
-            AppendActivity(std::format("{} 的数据恢复失败：overrides.json 写入失败", displayName));
+            AppendActivity(Localization::Format(
+                "activity.restore_write_failed",
+                displayName));
         } else if (builtIn) {
-            AppendActivity(changed ? std::format("{}：已恢复内置丝袜角度", displayName)
-                                   : std::format("{}：没有玩家覆盖，仍使用内置值", displayName));
+            AppendActivity(Localization::Format(
+                changed ? "activity.restored_builtin" : "activity.no_override_builtin",
+                displayName));
         } else if (changed) {
-            AppendActivity(std::format("{}：已删除外部鞋注册", displayName));
+            AppendActivity(Localization::Format("activity.deleted_external", displayName));
         } else {
-            AppendActivity(std::format("{}：没有可恢复的玩家数据", displayName));
+            AppendActivity(Localization::Format("activity.no_player_data", displayName));
         }
-        RequestApply("恢复/删除覆盖");
+        RequestApply("reason.restore_or_delete_override");
     });
 }
 
@@ -2608,7 +2690,7 @@ void Manager::DeleteOverride()
 
 void Manager::ForceApply()
 {
-    RequestApply("手动应用预览");
+    RequestApply("reason.manual_preview");
 }
 
 void Manager::SetSetting(SettingId a_setting, bool a_value)
@@ -2633,14 +2715,33 @@ void Manager::SetSetting(SettingId a_setting, bool a_value)
                         loggerPtr->set_level(a_value ? spdlog::level::debug : spdlog::level::info);
                     }
                     break;
+                case SettingId::kLanguage:
                 case SettingId::kPreferredProfile:
                 case SettingId::kUnknownShoeStrategy:
                     break;
             }
             saved = SaveSettingsLocked();
         }
-        AppendActivity(saved ? "设置已保存" : "设置已在内存更新，但 settings.ini 写入失败");
-        RequestApply("设置变化");
+        AppendActivity(Localization::Tr(
+            saved ? "activity.settings_saved"
+                  : "activity.settings_save_failed"));
+        RequestApply("reason.settings_changed");
+    });
+}
+
+void Manager::SetLanguage(std::string_view a_language)
+{
+    const std::string language{a_language};
+    QueueTask([this, language]() {
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            m_settings.language = language;
+            saved = SaveSettingsLocked();
+        }
+        AppendActivity(Localization::Format(
+            saved ? "activity.language_changed" : "activity.language_changed_save_failed",
+            language));
     });
 }
 
@@ -2656,11 +2757,13 @@ void Manager::SetPreferredProfile(std::string_view a_profileId)
             m_previewFootState.reset();
             saved = SaveSettingsLocked();
         }
-        const auto selection = preferred.empty() ? std::string{"自动选择"}
+        const auto selection = preferred.empty() ? Localization::Tr("common.auto")
                                                  : std::format("{}", preferred);
-        AppendActivity(saved ? std::format("适配 profile：{}", selection)
-                             : std::format("适配 profile：{}；settings.ini 写入失败", selection));
-        RequestApply("切换 profile");
+        AppendActivity(Localization::Format(
+            saved ? "activity.profile_changed"
+                  : "activity.profile_changed_save_failed",
+            selection));
+        RequestApply("reason.profile_changed");
     });
 }
 
@@ -2673,11 +2776,11 @@ void Manager::SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy)
             m_settings.unknownShoeStrategy = a_strategy;
             saved = SaveSettingsLocked();
         }
-        AppendActivity(saved
-                           ? std::format("未知鞋策略：{}", UnknownShoeStrategyDisplay(a_strategy))
-                           : std::format("未知鞋策略：{}；settings.ini 写入失败",
-                                         UnknownShoeStrategyDisplay(a_strategy)));
-        RequestApply("切换未知鞋策略");
+        AppendActivity(Localization::Format(
+            saved ? "activity.strategy_changed"
+                  : "activity.strategy_changed_save_failed",
+            UnknownShoeStrategyDisplay(a_strategy)));
+        RequestApply("reason.strategy_changed");
     });
 }
 
@@ -2688,10 +2791,11 @@ void Manager::ReloadProfiles()
             std::scoped_lock lock{m_mutex};
             LoadProfiles();
         }
-        AppendActivity(std::format("已重新载入 profile：{} 个可用，{} 个无效",
-                                   m_profiles.size(),
-                                   m_profileErrorCount));
-        RequestApply("重新载入 profile");
+        AppendActivity(Localization::Format(
+            "activity.profiles_reloaded",
+            m_profiles.size(),
+            m_profileErrorCount));
+        RequestApply("reason.profiles_reloaded");
     });
 }
 
@@ -2700,7 +2804,7 @@ void Manager::SafeUninstall()
     QueueTask([this]() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (player == nullptr) {
-            AppendActivity("安全卸载失败：玩家对象不存在");
+            AppendActivity(Localization::Tr("activity.safe_uninstall_failed_player"));
             return;
         }
 
@@ -2729,8 +2833,7 @@ void Manager::SafeUninstall()
         if (!settingsSaved) {
             logger::error(
                 "Safe uninstall aborted before morph cleanup because settings.ini could not be persisted");
-            AppendActivity(
-                "安全卸载已中止：settings.ini 无法持久化暂停状态，未清理任何 morph");
+            AppendActivity(Localization::Tr("activity.safe_uninstall_aborted"));
             return;
         }
 
@@ -2753,20 +2856,22 @@ void Manager::SafeUninstall()
             m_snapshot.profileId.clear();
             m_snapshot.profileName.clear();
             m_snapshot.source = "safe-uninstall";
-            m_snapshot.sourceDetail = "自动写入暂停";
-            m_snapshot.reason = "一键安全卸载已清理本插件 morph";
+            m_snapshot.sourceDetail = Localization::Tr("common.paused");
+            m_snapshot.reason = Localization::Tr("resolution.reason.safe_cleaned");
             m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
             m_snapshot.status =
                 skee.IsAvailable()
-                    ? "安全卸载完成；请另存新档、退出游戏并在 MO2 禁用本 Mod"
-                    : "自动写入已暂停，但 SKEE 不可用，无法执行 morph 清理";
+                    ? Localization::Tr("status.safe_uninstall.complete")
+                    : Localization::Tr("status.safe_uninstall.skee_unavailable");
         }
 
-        AppendActivity(std::format(
-            "安全卸载模式已启用：清理通道 {} 个；SKEE={}；settings.ini={}",
+        AppendActivity(Localization::Format(
+            "activity.safe_uninstall_result",
             morphNames.size(),
-            skee.IsAvailable() ? "可用" : "不可用",
-            settingsSaved ? "已保存" : "写入失败"));
+            Localization::Tr(
+                skee.IsAvailable() ? "common.available" : "common.unavailable"),
+            Localization::Tr(
+                settingsSaved ? "common.saved" : "common.write_failed")));
     });
 }
 
@@ -2779,10 +2884,10 @@ void Manager::ResumeAutomaticAdaptation()
             m_settings.safeUninstallMode = false;
             settingsSaved = SaveSettingsLocked();
         }
-        AppendActivity(settingsSaved
-                           ? "已恢复自动适配"
-                           : "已在内存恢复自动适配，但 settings.ini 写入失败");
-        RequestApply("恢复自动适配");
+        AppendActivity(Localization::Tr(
+            settingsSaved ? "activity.resume_auto"
+                          : "activity.resume_auto_save_failed"));
+        RequestApply("reason.resume_auto");
     });
 }
 

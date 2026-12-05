@@ -6,7 +6,17 @@
 
 namespace {
 
-constexpr auto kPluginName = "CosAdaptivePantyhose"sv;
+constexpr auto kPluginDisplayName = "Adjustable Pantyhose"sv;
+constexpr auto kPluginLogName = "CosAdaptivePantyhose"sv;
+
+[[nodiscard]] bool IsSupportedRuntime(const REL::Version& a_version) noexcept
+{
+    const bool supportedSE = a_version == SKSE::RUNTIME_SSE_1_5_97;
+    const bool supportedAE =
+        a_version >= SKSE::RUNTIME_SSE_1_6_317 &&
+        a_version <= SKSE::RUNTIME_SSE_1_6_1179;
+    return supportedSE || supportedAE;
+}
 
 void InitializeLog()
 {
@@ -15,7 +25,7 @@ void InitializeLog()
         SKSE::stl::report_and_fail("Failed to find the SKSE log directory"sv);
     }
 
-    *path /= std::format("{}.log", kPluginName);
+    *path /= std::format("{}.log", kPluginLogName);
     auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true);
     auto log = std::make_shared<spdlog::logger>("global log"s, std::move(sink));
     log->set_level(spdlog::level::debug);
@@ -112,15 +122,19 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
         logger::critical("Creation Kit is not supported");
         return false;
     }
-    if (a_skse->RuntimeVersion() != SKSE::RUNTIME_SSE_1_5_97) {
-        logger::critical("Runtime {} is unsupported; this build targets Skyrim SE 1.5.97",
-                         a_skse->RuntimeVersion());
+    if (!IsSupportedRuntime(a_skse->RuntimeVersion())) {
+        logger::critical(
+            "Runtime {} is unsupported; supported runtimes are SE 1.5.97 and "
+            "AE 1.6.317 through 1.6.1179",
+            a_skse->RuntimeVersion());
         return false;
     }
 
     SKSE::Init(a_skse, false);
-    logger::info("{} v{} loading", kPluginName, CosAdaptive::kPluginVersion);
+    logger::info("{} v{} loading", kPluginDisplayName, CosAdaptive::kPluginVersion);
     logger::info("{}", CosAdaptive::kPluginVersionMarker);
+    logger::info("{}", CosAdaptive::kPluginRuntimeMarker);
+    logger::info("Runtime family: {}", CosAdaptive::kPluginRuntimeFamily);
     logger::info("Game version: {}", a_skse->RuntimeVersion());
     logger::info("SKSE version: {}", a_skse->SKSEVersion());
 

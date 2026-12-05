@@ -2,12 +2,12 @@
   "ok": true,
   "schemaVersion": 1,
   "kind": "profileVerificationIndex",
-  "generatedAtUtc": "2026-12-05T04:07:12.114782+00:00",
+  "generatedAtUtc": "2026-12-05T07:06:22.426673+00:00",
   "profiles": [
     {
       "id": "cos-caenarvon",
       "profilePath": "data/profiles/cos-caenarvon.json",
-      "profileSha256": "72570F71C1B8F159AC102C4BEB294EB8E27A99F12598BEBF5B7933E3ECE489CC",
+      "profileSha256": "9AB3904FD2F13D26F3A5DB7A40B7B1FF256BE02ED78EF552AE15B2167D65B800",
       "status": "verified",
       "reasons": [],
       "channels": [
@@ -16,7 +16,7 @@
           "status": "verified",
           "direction": "descending",
           "collision": "none",
-          "targetCount": 40,
+          "targetCount": 43,
           "targetAssets": [],
           "shoeImpacts": [
             {
@@ -38,7 +38,8 @@
           "bodyImpacts": [],
           "reasons": [],
           "evidence": [
-            "data/baseline.json: 40 active stocking assets have eligible NoHeel shapes",
+            "data/baseline.json: 43 active stocking assets have eligible NoHeel shapes",
+            "evidence/cosplay-garter-bunny-support-20261205.json: Sailor_Garter_1 and Bunny_Stocking_1 winners contain foot-weighted NoHeel shapes",
             "evidence/asset-morph-index.json: two shoe assets contain NoHeel; reachable shoe rules write 0.0",
             "evidence/body-morph-impact.json: current female body TRI has no NoHeel, Heel or HighHeel channel"
           ]

@@ -198,7 +198,14 @@
       "[Caenarvon] Cosplay Pack.esp|000F36",
       "[Caenarvon] Phoenix Soul.esp|0009E1",
       "[Caenarvon] Sangria.esp|000804",
-      "[Caenarvon] Sangria.esp|000DDF"
+      "[Caenarvon] Sangria.esp|000DDF",
+      "[Caenarvon] Cosplay Pack Bunny.esp|000DB0",
+      "[Caenarvon] Cosplay Pack Bunny.esp|000DC2",
+      "[Caenarvon] Cosplay Pack.esp|00088F",
+      "[Caenarvon] Cosplay Pack.esp|000890",
+      "[Caenarvon] Cosplay Pack.esp|0008CA",
+      "[Caenarvon] Cosplay Pack.esp|000DF1",
+      "[Caenarvon] Cosplay Pack.esp|000E0C"
     ],
     "stockingEditorIds": [],
     "stockingAssetKeys": [
@@ -241,7 +248,10 @@
       "[caenarvon] cosplay pack.esp|sailor_sock_1",
       "[caenarvon] cosplay pack.esp|sailor_stocking_1",
       "[caenarvon] phoenix soul.esp|phoenix_stocking_1",
-      "[caenarvon] sangria.esp|kafka_pantyhose_1"
+      "[caenarvon] sangria.esp|kafka_pantyhose_1",
+      "[caenarvon] cosplay pack bunny.esp|bunny_stocking_1",
+      "[caenarvon] cosplay pack.esp|bunny_stocking_1",
+      "[caenarvon] cosplay pack.esp|sailor_garter_1"
     ],
     "slots": [
       "kCalves",

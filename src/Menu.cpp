@@ -3,8 +3,10 @@
 #include "Menu.h"
 
 #include "CosAdaptive.h"
+#include "Localization.h"
 
 #include <SKSEMenuFramework.h>
+#include <cstdarg>
 
 namespace {
 
@@ -16,6 +18,8 @@ using CosAdaptive::UnknownShoeStrategy;
 
 bool g_registered = false;
 SKSEMenuFramework::Model::Event* g_menuEvent = nullptr;
+std::string g_sectionPath;
+std::vector<std::pair<std::string, std::string>> g_tabPaths;
 
 auto LowerCopy(std::string_view a_value) -> std::string
 {
@@ -31,51 +35,226 @@ auto FormatFloat(float a_value) -> std::string
     return std::format("{:.3f}", a_value);
 }
 
+auto L(std::string_view a_key) -> std::string
+{
+    return CosAdaptive::Localization::Tr(a_key);
+}
+
+void TextWrappedUnformatted(std::string_view a_text)
+{
+    ImGuiMCP::TextWrapped("%.*s",
+                          static_cast<int>(a_text.size()),
+                          a_text.data());
+}
+
+void TextDisabledWrapped(const char* a_format, ...)
+{
+    va_list args;
+    va_start(args, a_format);
+    ImGuiMCP::PushTextWrapPos(0.0F);
+    ImGuiMCP::TextDisabledV(a_format, args);
+    ImGuiMCP::PopTextWrapPos();
+    va_end(args);
+}
+
+void TextColoredWrapped(const ImGuiMCP::ImVec4& a_color,
+                        const char* a_format,
+                        ...)
+{
+    va_list args;
+    va_start(args, a_format);
+    ImGuiMCP::PushTextWrapPos(0.0F);
+    ImGuiMCP::TextColoredV(a_color, a_format, args);
+    ImGuiMCP::PopTextWrapPos();
+    va_end(args);
+}
+
+auto YesNo(bool a_value) -> std::string
+{
+    return L(a_value ? "common.yes" : "common.no");
+}
+
+void ShowWrappedTooltip(std::string_view a_text)
+{
+    if (a_text.empty() || !ImGuiMCP::BeginTooltip()) {
+        return;
+    }
+    ImGuiMCP::PushTextWrapPos(ImGuiMCP::GetFontSize() * 32.0F);
+    TextWrappedUnformatted(a_text);
+    ImGuiMCP::PopTextWrapPos();
+    ImGuiMCP::EndTooltip();
+}
+
+void TextWrappedWithTooltip(std::string_view a_text,
+                            std::string_view a_tooltip = {})
+{
+    TextWrappedUnformatted(a_text);
+    if (ImGuiMCP::IsItemHovered()) {
+        ShowWrappedTooltip(a_tooltip.empty() ? a_text : a_tooltip);
+    }
+}
+
+struct ActionFlow {
+    bool hasItem = false;
+    float availableWidth = 0.0F;
+    float usedWidth = 0.0F;
+};
+
+auto CompactButtonWidth(std::string_view a_label) -> float
+{
+    const auto* style = ImGuiMCP::GetStyle();
+    const auto horizontalPadding = style->FramePadding.x + 3.0F;
+    return ImGuiMCP::CalcTextSize(
+               a_label.data(),
+               a_label.data() + a_label.size())
+               .x +
+           horizontalPadding * 2.0F;
+}
+
+auto DrawCompactButton(ActionFlow& a_flow,
+                       const std::string& a_label,
+                       std::string_view a_tooltip = {},
+                       bool a_enabled = true) -> bool
+{
+    const auto* style = ImGuiMCP::GetStyle();
+    const auto width = CompactButtonWidth(a_label);
+    const auto gap = style->ItemSpacing.x;
+    if (!a_flow.hasItem) {
+        a_flow.availableWidth = ImGuiMCP::GetContentRegionAvail().x;
+        a_flow.usedWidth = width;
+        a_flow.hasItem = true;
+    } else if (a_flow.usedWidth + gap + width <= a_flow.availableWidth) {
+        ImGuiMCP::SameLine();
+        a_flow.usedWidth += gap + width;
+    } else {
+        a_flow.usedWidth = width;
+    }
+
+    const auto horizontalPadding = style->FramePadding.x + 3.0F;
+    const auto verticalPadding = std::max(3.0F, style->FramePadding.y - 1.0F);
+    ImGuiMCP::PushStyleVar(
+        ImGuiMCP::ImGuiStyleVar_FramePadding,
+        ImGuiMCP::ImVec2(horizontalPadding, verticalPadding));
+    ImGuiMCP::BeginDisabled(!a_enabled);
+    const auto clicked =
+        ImGuiMCP::Button(a_label.c_str(), ImGuiMCP::ImVec2(width, 0.0F));
+    ImGuiMCP::EndDisabled();
+    ImGuiMCP::PopStyleVar();
+
+    if (ImGuiMCP::IsItemHovered(
+            ImGuiMCP::ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ShowWrappedTooltip(a_tooltip);
+    }
+    return clicked && a_enabled;
+}
+
 auto ChannelDisplayName(std::string_view a_name) -> std::string
 {
     if (LowerCopy(a_name) == "noheel") {
-        return "丝袜角度（NoHeel）";
+        return L("channel.noheel");
     }
     return std::string{a_name};
 }
 
-auto FootStateDisplay(float a_value) -> const char*
+auto FootStateDisplay(float a_value) -> std::string
 {
     if (a_value <= 0.125F) {
-        return "光脚/平底";
+        return L("foot.flat");
     }
     if (a_value <= 0.375F) {
-        return "低跟";
+        return L("foot.low");
     }
     if (a_value <= 0.750F) {
-        return "中跟";
+        return L("foot.mid");
     }
     if (a_value <= 1.125F) {
-        return "高跟";
+        return L("foot.high");
     }
-    return "自定义/保底状态";
+    return L("foot.custom");
 }
 
-auto StrategyDisplay(UnknownShoeStrategy a_strategy) -> const char*
+auto StrategyDisplay(UnknownShoeStrategy a_strategy) -> std::string
 {
     switch (a_strategy) {
         case UnknownShoeStrategy::kManualRequired:
-            return "未知鞋仅允许手动校准";
+            return L("strategy.manual");
         case UnknownShoeStrategy::kTreatAsFlat:
-            return "显式保底：按平底";
+            return L("strategy.flat");
         case UnknownShoeStrategy::kTreatAsHigh:
-            return "显式保底：按高跟";
+            return L("strategy.high");
         case UnknownShoeStrategy::kPreserveLast:
-            return "显式保底：保留上次状态";
+            return L("strategy.preserve");
         default:
-            return "未知鞋不写入 morph";
+            return L("strategy.unresolved");
     }
+}
+
+auto SourceDisplay(std::string_view a_source) -> std::string
+{
+    if (a_source == "内置数据") {
+        return L("shoes.filter.builtin");
+    }
+    if (a_source == "玩家覆盖" || a_source == "玩家校准") {
+        return L("shoes.filter.player");
+    }
+    if (a_source == "外部注册") {
+        return L("shoes.filter.external");
+    }
+    if (a_source == "内置数据（覆盖停用）") {
+        return std::format("{} ({})", L("shoes.filter.builtin"), L("common.disabled"));
+    }
+    const auto sourceKey = std::format("resolution.source.{}", a_source);
+    const auto translatedSource = L(sourceKey);
+    if (translatedSource != sourceKey) {
+        return translatedSource;
+    }
+    return std::string{a_source};
+}
+
+auto ProfileDisplayName(std::string_view a_id, std::string_view a_name) -> std::string
+{
+    if (a_id == "cos-caenarvon") {
+        return L("profile.cos_caenarvon.name");
+    }
+    return std::string{a_name};
 }
 
 void CloseMainWindow()
 {
     if (auto* window = SKSEMenuFramework::GetMainWindow(); window != nullptr) {
         window->IsOpen.store(false);
+    }
+}
+
+void RefreshSectionLabels()
+{
+    if (g_sectionPath.empty()) {
+        return;
+    }
+
+    for (auto& [path, key] : g_tabPaths) {
+        const auto label = L(key);
+        if (!SKSEMenuFramework::RenameSection(path, label)) {
+            logger::warn("Could not rename menu section '{}' to '{}'", path, label);
+            continue;
+        }
+        path = std::format("{}/{}", g_sectionPath, label);
+    }
+
+    const auto rootLabel = L("app.title");
+    if (rootLabel != g_sectionPath) {
+        if (SKSEMenuFramework::RenameSection(g_sectionPath, rootLabel)) {
+            const auto oldPrefix = g_sectionPath + "/";
+            g_sectionPath = rootLabel;
+            const auto newPrefix = g_sectionPath + "/";
+            for (auto& [path, key] : g_tabPaths) {
+                if (path.starts_with(oldPrefix)) {
+                    path = newPrefix + path.substr(oldPrefix.size());
+                }
+            }
+        } else {
+            logger::warn("Could not rename menu root '{}' to '{}'", g_sectionPath, rootLabel);
+        }
     }
 }
 
@@ -95,61 +274,92 @@ auto SourceMatches(const ShoeRow& a_row, int a_sourceFilter) -> bool
 
 void DrawStatusHeader(const Snapshot& a_snapshot)
 {
-    ImGuiMCP::Text("当前袜子：%s", a_snapshot.stockingName.empty() ? "<无>" : a_snapshot.stockingName.c_str());
-    ImGuiMCP::Text("当前鞋子：%s",
-                   a_snapshot.shoeKey.empty()
-                       ? "光脚（未穿鞋）"
-                       : (a_snapshot.shoeName.empty() ? "<未命名鞋>" : a_snapshot.shoeName.c_str()));
-    ImGuiMCP::Text("适配档案：%s",
-                   a_snapshot.profileName.empty()
-                       ? "<未匹配>"
-                       : std::format("{} ({})", a_snapshot.profileName, a_snapshot.profileId).c_str());
+    const auto none = L("common.none");
+    const auto barefoot = L("common.barefoot_no_shoe");
+    const auto unnamedShoe = L("common.unnamed_shoe");
+    const auto unmatched = L("common.unmatched");
+    ImGuiMCP::TextWrapped(
+        L("shoes.header.current_stocking_fmt").c_str(),
+        a_snapshot.stockingName.empty() ? none.c_str() : a_snapshot.stockingName.c_str());
+    ImGuiMCP::TextWrapped(
+        L("shoes.header.current_shoe_fmt").c_str(),
+        a_snapshot.shoeKey.empty()
+            ? barefoot.c_str()
+            : (a_snapshot.shoeName.empty() ? unnamedShoe.c_str() : a_snapshot.shoeName.c_str()));
+    const auto profileText = a_snapshot.profileName.empty()
+                                 ? unmatched
+                                 : std::format("{} ({})",
+                                               ProfileDisplayName(
+                                                   a_snapshot.profileId,
+                                                   a_snapshot.profileName),
+                                               a_snapshot.profileId);
+    ImGuiMCP::TextWrapped(L("shoes.header.profile_fmt").c_str(), profileText.c_str());
     if (!a_snapshot.profileId.empty()) {
         const auto verified = a_snapshot.profileVerified;
-        ImGuiMCP::TextColored(
+        TextColoredWrapped(
             verified ? ImGuiMCP::ImVec4(0.40F, 0.90F, 0.50F, 1.0F)
                      : ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
-            "档案验证：%s",
+            L("shoes.header.profile_verification_fmt").c_str(),
             a_snapshot.profileVerificationStatus.c_str());
         for (const auto& reason : a_snapshot.profileVerificationReasons) {
-            ImGuiMCP::TextDisabled("验证原因：%s", reason.c_str());
+            TextDisabledWrapped(
+                L("shoes.header.verification_reason_fmt").c_str(),
+                reason.c_str());
         }
     }
-    ImGuiMCP::Text("匹配来源：%s", a_snapshot.source.empty() ? "<无>" : a_snapshot.source.c_str());
-    ImGuiMCP::Text("脚部状态：%.3f（%s） 置信度：%.2f",
-                   a_snapshot.heelElevation,
-                   FootStateDisplay(a_snapshot.heelElevation),
-                   a_snapshot.confidence);
+    const auto matchSource =
+        a_snapshot.source.empty() ? none : SourceDisplay(a_snapshot.source);
+    ImGuiMCP::TextWrapped(
+        L("shoes.header.match_source_fmt").c_str(),
+        matchSource.c_str());
+    const auto footState = FootStateDisplay(a_snapshot.heelElevation);
+    ImGuiMCP::TextWrapped(L("shoes.header.foot_state_fmt").c_str(),
+                          a_snapshot.heelElevation,
+                          footState.c_str(),
+                          a_snapshot.confidence);
     if (!a_snapshot.channels.empty()) {
         for (const auto& channel : a_snapshot.channels) {
-            ImGuiMCP::Text("%s = %.3f", ChannelDisplayName(channel.name).c_str(), channel.value);
+            ImGuiMCP::TextWrapped(
+                "%s = %.3f",
+                ChannelDisplayName(channel.name).c_str(),
+                channel.value);
         }
     } else {
-        ImGuiMCP::TextDisabled("当前没有托管的 morph 通道");
+        TextDisabledWrapped("%s", L("shoes.header.no_channels").c_str());
     }
 
     if (a_snapshot.legacyConflict) {
         ImGuiMCP::PushStyleColor(
             ImGuiMCP::ImGuiCol_Text,
             ImGuiMCP::ImVec4(1.0F, 0.35F, 0.25F, 1.0F));
-        ImGuiMCP::Text("检测到已知 morph 提供者 %s：自动匹配已暂停",
-                       a_snapshot.conflictProvider.c_str());
+        ImGuiMCP::TextWrapped(L("shoes.header.provider_conflict_fmt").c_str(),
+                              a_snapshot.conflictProvider.c_str());
         ImGuiMCP::PopStyleColor();
     } else if (!a_snapshot.skeeAvailable) {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F), "SKEE BodyMorph 不可用");
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
+            L("shoes.header.skee_unavailable").c_str());
     } else {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F), "SKEE BodyMorph 就绪");
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F),
+            L("shoes.header.skee_ready").c_str());
     }
 
     if (a_snapshot.previewActive) {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.35F, 0.80F, 1.0F, 1.0F), "当前值来自未保存预览");
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(0.35F, 0.80F, 1.0F, 1.0F),
+            L("shoes.header.preview_active").c_str());
     }
     if (a_snapshot.currentPathChanged) {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F), "鞋模型路径与登记时不同，请复核");
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
+            L("shoes.header.path_changed").c_str());
     }
-    ImGuiMCP::TextUnformatted(a_snapshot.status.c_str());
+    TextWrappedUnformatted(a_snapshot.status);
     if (!a_snapshot.reason.empty()) {
-        ImGuiMCP::TextDisabled("解析原因：%s", a_snapshot.reason.c_str());
+        TextDisabledWrapped(
+            L("shoes.header.reason_fmt").c_str(),
+            a_snapshot.reason.c_str());
     }
 }
 
@@ -158,17 +368,17 @@ void DrawShoeManagement()
     auto& manager = Manager::GetSingleton();
     const auto snapshot = manager.GetSnapshot();
     if (!snapshot.dataLoaded) {
-        ImGuiMCP::Text("插件尚未完成数据加载");
+        TextWrappedUnformatted(L("shoes.not_loaded"));
         return;
     }
 
     DrawStatusHeader(snapshot);
-    ImGuiMCP::SeparatorText("morph 调整");
-    ImGuiMCP::Text("脚部状态（自动识别）：%.3f（%s）",
-                   snapshot.heelElevation,
-                   FootStateDisplay(snapshot.heelElevation));
-    ImGuiMCP::TextDisabled(
-        "该值是鞋履匹配结果，不是独立滑块；手动微调请使用下方 morph 通道。");
+    ImGuiMCP::SeparatorText(L("shoes.morph_adjust").c_str());
+    const auto currentFootState = FootStateDisplay(snapshot.heelElevation);
+    ImGuiMCP::TextWrapped(L("shoes.foot_auto_fmt").c_str(),
+                          snapshot.heelElevation,
+                          currentFootState.c_str());
+    TextDisabledWrapped("%s", L("shoes.foot_auto_help").c_str());
     const bool canAdjust =
         snapshot.dataValid &&
         !snapshot.legacyConflict &&
@@ -179,93 +389,114 @@ void DrawShoeManagement()
 
     std::vector<CosAdaptive::MorphValue> editChannels = snapshot.channels;
     if (editChannels.empty()) {
-        ImGuiMCP::TextDisabled("当前 profile 没有已验证的 morph 通道");
+        TextDisabledWrapped("%s", L("shoes.profile_no_channels").c_str());
     }
     for (const auto& channel : editChannels) {
         const auto displayName = ChannelDisplayName(channel.name);
         ImGuiMCP::Spacing();
-        ImGuiMCP::TextUnformatted(displayName.c_str());
+        TextWrappedUnformatted(displayName);
         const auto label = std::format("##morph-{}", channel.name);
         float value = channel.value;
         ImGuiMCP::SetNextItemWidth(std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
         if (ImGuiMCP::SliderFloat(label.c_str(), &value, channel.min, channel.max, "%.3f")) {
             manager.PreviewChannel(channel.name, value);
         }
-        ImGuiMCP::TextDisabled("范围 %.3f → %.3f；当前 %.3f", channel.min, channel.max, value);
+        TextDisabledWrapped(
+            L("shoes.range_fmt").c_str(),
+            channel.min,
+            channel.max,
+            value);
     }
     ImGuiMCP::Spacing();
-    ImGuiMCP::BeginDisabled(!snapshot.previewActive);
-    if (ImGuiMCP::SmallButton("撤销未保存调整##cancel-angle")) {
+    ActionFlow morphActions;
+    if (DrawCompactButton(morphActions,
+                          L("shoes.cancel_preview"),
+                          L("shoes.cancel_preview_help"),
+                          snapshot.previewActive)) {
         manager.CancelPreview();
     }
     ImGuiMCP::EndDisabled();
-    ImGuiMCP::EndDisabled();
 
-    ImGuiMCP::Spacing();
-    ImGuiMCP::BeginDisabled(snapshot.shoeKey.empty() || !snapshot.dataValid ||
-                            snapshot.legacyConflict || !snapshot.profileVerified);
-    if (ImGuiMCP::Button("学习 / 校准当前鞋")) {
+    const auto canLearn = !snapshot.shoeKey.empty() && snapshot.dataValid &&
+                          !snapshot.legacyConflict && snapshot.profileVerified;
+    if (DrawCompactButton(morphActions,
+                          L("shoes.learn"),
+                          L("shoes.learn_help"),
+                          canLearn)) {
         manager.RegisterCurrent();
     }
-    ImGuiMCP::EndDisabled();
-    ImGuiMCP::SameLine();
-    ImGuiMCP::BeginDisabled(!snapshot.previewActive || snapshot.shoeKey.empty() ||
-                            !snapshot.dataValid || snapshot.legacyConflict ||
-                            !snapshot.profileVerified);
-    if (ImGuiMCP::Button("保存并关闭")) {
+    const auto canSave = snapshot.previewActive && canLearn;
+    if (DrawCompactButton(morphActions,
+                          L("shoes.save_close"),
+                          L("shoes.save_close_help"),
+                          canSave)) {
         manager.SaveCurrent();
         CloseMainWindow();
     }
-    ImGuiMCP::EndDisabled();
 
-    ImGuiMCP::SeparatorText("当前鞋数据");
+    ImGuiMCP::SeparatorText(L("shoes.current_data").c_str());
     const auto currentRow = std::ranges::find_if(snapshot.rows, [](const auto& a_row) {
         return a_row.current;
     });
     if (snapshot.shoeKey.empty()) {
-        ImGuiMCP::TextDisabled("当前为光脚状态，已自动使用光脚丝袜角度。");
+        TextDisabledWrapped("%s", L("shoes.barefoot_hint").c_str());
     } else if (currentRow == snapshot.rows.end()) {
-        ImGuiMCP::TextDisabled("当前鞋尚未注册；先用上方按钮创建自定义适配。");
+        TextDisabledWrapped("%s", L("shoes.unregistered_hint").c_str());
     } else if (!currentRow->hasOverride) {
-        ImGuiMCP::TextDisabled("当前鞋正在使用内置数据，无需恢复。");
+        TextDisabledWrapped("%s", L("shoes.builtin_hint").c_str());
     } else {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
-                              "这会立即删除当前鞋的玩家设置。");
-        const auto action = currentRow->builtIn ? "恢复当前鞋内置值" : "删除当前鞋外部注册";
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+            "%s",
+            L("shoes.delete_warning").c_str());
+        const auto action = L(currentRow->builtIn ? "shoes.restore_current"
+                                                  : "shoes.delete_current");
         ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Button, ImGuiMCP::ImVec4(0.45F, 0.14F, 0.12F, 1.0F));
-        if (ImGuiMCP::Button(action)) {
+        ActionFlow currentAction;
+        if (DrawCompactButton(
+                currentAction,
+                action,
+                L(currentRow->builtIn ? "shoes.restore_current_help"
+                                      : "shoes.delete_current_help"))) {
             manager.RestoreOverride(currentRow->key);
         }
         ImGuiMCP::PopStyleColor();
     }
 
-    ImGuiMCP::TextDisabled("直接关闭菜单会撤销尚未保存的调整。");
+    TextDisabledWrapped("%s", L("shoes.close_undo_hint").c_str());
     ImGuiMCP::Separator();
 
     static char search[128]{};
     static int sourceFilter = 0;
     static bool currentFirst = true;
 
-    ImGuiMCP::InputText("搜索名称 / FormKey##shoe-search", search, sizeof(search));
-    if (ImGuiMCP::Button("全部")) {
-        sourceFilter = 0;
+    ImGuiMCP::SeparatorText(L("shoes.list_section").c_str());
+    TextWrappedUnformatted(L("shoes.search_label"));
+    ImGuiMCP::SetNextItemWidth(
+        std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+    ImGuiMCP::InputText("##shoe-search", search, sizeof(search));
+
+    const std::vector<std::string> filterLabels{
+        L("shoes.filter.all"),
+        L("shoes.filter.builtin"),
+        L("shoes.filter.player"),
+        L("shoes.filter.external"),
+    };
+    std::vector<const char*> filterPointers;
+    filterPointers.reserve(filterLabels.size());
+    for (const auto& label : filterLabels) {
+        filterPointers.emplace_back(label.c_str());
     }
-    ImGuiMCP::SameLine();
-    if (ImGuiMCP::Button("内置")) {
-        sourceFilter = 1;
-    }
-    ImGuiMCP::SameLine();
-    if (ImGuiMCP::Button("玩家覆盖")) {
-        sourceFilter = 2;
-    }
-    ImGuiMCP::SameLine();
-    if (ImGuiMCP::Button("外部注册")) {
-        sourceFilter = 3;
-    }
-    ImGuiMCP::SameLine();
-    if (ImGuiMCP::Button(currentFirst ? "排序：当前鞋优先" : "排序：名称")) {
-        currentFirst = !currentFirst;
-    }
+    TextWrappedUnformatted(L("shoes.filter.label"));
+    ImGuiMCP::SetNextItemWidth(
+        std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+    ImGuiMCP::Combo("##shoe-source-filter",
+                    &sourceFilter,
+                    filterPointers.data(),
+                    static_cast<int>(filterPointers.size()));
+    const auto currentFirstLabel =
+        std::format("{}##shoe-current-first", L("shoes.current_first"));
+    ImGuiMCP::Checkbox(currentFirstLabel.c_str(), &currentFirst);
 
     auto rows = snapshot.rows;
     const auto query = LowerCopy(search);
@@ -287,54 +518,107 @@ void DrawShoeManagement()
         ImGuiMCP::ImGuiTableFlags_Hideable |
         ImGuiMCP::ImGuiTableFlags_RowBg |
         ImGuiMCP::ImGuiTableFlags_BordersOuter |
-        ImGuiMCP::ImGuiTableFlags_BordersV |
-        ImGuiMCP::ImGuiTableFlags_ScrollX |
         ImGuiMCP::ImGuiTableFlags_ScrollY |
-        ImGuiMCP::ImGuiTableFlags_SizingFixedFit;
+        ImGuiMCP::ImGuiTableFlags_SizingStretchProp;
 
-    if (ImGuiMCP::BeginTable("cos-shoes", 10, tableFlags, ImGuiMCP::ImVec2(0.0F, 320.0F))) {
-        ImGuiMCP::TableSetupColumn("当前");
-        ImGuiMCP::TableSetupColumn("启用");
-        ImGuiMCP::TableSetupColumn("鞋名");
-        ImGuiMCP::TableSetupColumn("FormKey");
-        ImGuiMCP::TableSetupColumn("来源");
-        ImGuiMCP::TableSetupColumn("丝袜角度");
-        ImGuiMCP::TableSetupColumn("脚部状态");
-        ImGuiMCP::TableSetupColumn("置信度");
-        ImGuiMCP::TableSetupColumn("资源");
-        ImGuiMCP::TableSetupColumn("数据操作");
+    const auto* style = ImGuiMCP::GetStyle();
+    const auto currentColumnWidth =
+        ImGuiMCP::CalcTextSize(L("shoes.table.current").c_str()).x +
+        style->CellPadding.x * 2.0F;
+    const auto actionButtonWidth =
+        std::max(ImGuiMCP::CalcTextSize(L("shoes.action.restore").c_str()).x,
+                 ImGuiMCP::CalcTextSize(L("shoes.action.delete").c_str()).x) +
+        (style->FramePadding.x + 3.0F) * 2.0F;
+    const auto actionColumnWidth =
+        std::max(actionButtonWidth,
+                 ImGuiMCP::CalcTextSize(L("shoes.table.actions").c_str()).x) +
+        style->CellPadding.x * 2.0F;
+
+    if (ImGuiMCP::BeginTable("cos-shoes",
+                             6,
+                             tableFlags,
+                             ImGuiMCP::ImVec2(0.0F, 320.0F))) {
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.current").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthFixed,
+            currentColumnWidth);
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.shoe").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            3.0F);
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.state").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.35F);
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.fit").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.65F);
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.asset").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.0F);
+        ImGuiMCP::TableSetupColumn(
+            L("shoes.table.actions").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthFixed,
+            actionColumnWidth);
+        ImGuiMCP::TableSetupScrollFreeze(0, 1);
         ImGuiMCP::TableHeadersRow();
 
         for (const auto& row : rows) {
             ImGuiMCP::TableNextRow();
             ImGuiMCP::TableSetColumnIndex(0);
             if (row.current) {
-                ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.35F, 0.90F, 0.45F, 1.0F), "当前");
+                ImGuiMCP::TextColored(
+                    ImGuiMCP::ImVec4(0.35F, 0.90F, 0.45F, 1.0F),
+                    L("common.current").c_str());
             } else {
                 ImGuiMCP::TextUnformatted("");
             }
             ImGuiMCP::TableSetColumnIndex(1);
-            ImGuiMCP::TextUnformatted(row.enabled ? "是" : "否");
+            TextWrappedWithTooltip(row.name, row.name);
+            ImGuiMCP::TextWrapped("%s", row.key.c_str());
+            if (ImGuiMCP::IsItemHovered()) {
+                ShowWrappedTooltip(row.key);
+            }
             ImGuiMCP::TableSetColumnIndex(2);
-            ImGuiMCP::TextUnformatted(row.name.c_str());
+            ImGuiMCP::TextWrapped("%s", YesNo(row.enabled).c_str());
+            TextDisabledWrapped(
+                L("shoes.table.source_fmt").c_str(),
+                SourceDisplay(row.source).c_str());
             ImGuiMCP::TableSetColumnIndex(3);
-            ImGuiMCP::TextUnformatted(row.key.c_str());
+            const auto noheel =
+                row.hasNoheel ? FormatFloat(row.noheel)
+                              : L("shoes.value_not_set");
+            ImGuiMCP::TextWrapped(
+                L("shoes.table.angle_value_fmt").c_str(),
+                noheel.c_str());
+            ImGuiMCP::TextWrapped("%s", FootStateDisplay(row.heelElevation).c_str());
+            TextDisabledWrapped(
+                L("shoes.table.confidence_value_fmt").c_str(),
+                row.confidence);
             ImGuiMCP::TableSetColumnIndex(4);
-            ImGuiMCP::TextUnformatted(row.source.c_str());
+            TextWrappedWithTooltip(
+                L(row.pathChanged ? "common.path_changed" : "common.normal"),
+                L(row.pathChanged ? "shoes.table.path_changed_help"
+                                  : "shoes.table.path_normal_help"));
             ImGuiMCP::TableSetColumnIndex(5);
-            ImGuiMCP::TextUnformatted(row.hasNoheel ? FormatFloat(row.noheel).c_str() : "<未设置>");
-            ImGuiMCP::TableSetColumnIndex(6);
-            ImGuiMCP::TextUnformatted(FormatFloat(row.heelElevation).c_str());
-            ImGuiMCP::TableSetColumnIndex(7);
-            ImGuiMCP::TextUnformatted(FormatFloat(row.confidence).c_str());
-            ImGuiMCP::TableSetColumnIndex(8);
-            ImGuiMCP::TextUnformatted(row.pathChanged ? "路径已变化" : "正常");
-            ImGuiMCP::TableSetColumnIndex(9);
             if (row.hasOverride) {
-                const auto action = row.builtIn
-                                        ? std::format("恢复默认##restore:{}", row.key)
-                                        : std::format("删除注册##delete:{}", row.key);
-                if (ImGuiMCP::SmallButton(action.c_str())) {
+                const auto action = L(row.builtIn ? "shoes.action.restore"
+                                                  : "shoes.action.delete");
+                const auto actionLabel =
+                    std::format("{}##{}:{}",
+                                action,
+                                row.builtIn ? "restore" : "delete",
+                                row.key);
+                ActionFlow actionFlow;
+                if (DrawCompactButton(
+                        actionFlow,
+                        actionLabel,
+                        CosAdaptive::Localization::Format(
+                            row.builtIn ? "shoes.action.restore_help"
+                                        : "shoes.action.delete_help",
+                            row.key))) {
                     manager.RestoreOverride(row.key);
                 }
             } else {
@@ -352,52 +636,77 @@ void DrawStatusAndLog()
     const auto settings = manager.GetSettings();
     const auto configDirectory = manager.ConfigDirectory().string();
 
-    ImGuiMCP::Text("DLL 版本：%s", CosAdaptive::kPluginVersion.data());
-    ImGuiMCP::Text("配置目录：%s", configDirectory.c_str());
-    ImGuiMCP::Text("持久化通道账本：%zu 个", snapshot.appliedChannelLedgerCount);
+    ImGuiMCP::TextWrapped(
+        L("status.dll_version_fmt").c_str(),
+        CosAdaptive::kPluginVersion.data());
+    ImGuiMCP::TextWrapped(
+        L("status.config_directory_fmt").c_str(),
+        configDirectory.c_str());
+    ImGuiMCP::TextWrapped(
+        L("status.ledger_count_fmt").c_str(),
+        snapshot.appliedChannelLedgerCount);
     if (!snapshot.sharedMorphWarnings.empty()) {
         ImGuiMCP::PushStyleColor(
             ImGuiMCP::ImGuiCol_Text,
             ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F));
         for (const auto& warning : snapshot.sharedMorphWarnings) {
-            ImGuiMCP::Text("鞋袜共享 morph：%s", warning.c_str());
+            ImGuiMCP::TextWrapped(
+                L("status.shared_morph_fmt").c_str(),
+                warning.c_str());
         }
         ImGuiMCP::PopStyleColor();
     }
-    ImGuiMCP::Text("SKSE Menu Framework：%s", SKSEMenuFramework::IsInstalled() ? "已安装" : "未安装");
-    ImGuiMCP::Text("菜单框架 API：%u", SKSEMenuFramework::GetMenuFrameworkAPIVersion());
-    ImGuiMCP::Text("SKEE BodyMorph：%s", snapshot.skeeAvailable ? "可用" : "不可用");
-    ImGuiMCP::Text("baseline：%s", snapshot.dataValid ? "有效" : "无效");
-    ImGuiMCP::Text("已知 morph 提供者冲突：%s",
-                   snapshot.legacyConflict
-                       ? snapshot.conflictProvider.c_str()
-                       : "否");
-    ImGuiMCP::Text("玩家覆盖：%s", settings.userOverrides ? "启用" : "停用");
-    ImGuiMCP::Text("内置数据：%s", settings.builtInData ? "启用" : "停用");
-    ImGuiMCP::Text("安全卸载模式：%s", settings.safeUninstallMode ? "已暂停自动写入" : "未启用");
-    ImGuiMCP::Text("当前 profile：%s",
-                   snapshot.profileId.empty() ? "<未匹配>" : snapshot.profileId.c_str());
-    ImGuiMCP::Text("profile 验证：%s",
-                   snapshot.profileVerificationStatus.c_str());
-    ImGuiMCP::Text("脚部状态 / 置信度：%.3f / %.2f",
-                   snapshot.heelElevation,
-                   snapshot.confidence);
-    ImGuiMCP::Text("解析来源：%s（%s）",
-                   snapshot.source.c_str(),
-                   snapshot.sourceDetail.c_str());
-    ImGuiMCP::Text("未知鞋策略：%s", StrategyDisplay(settings.unknownShoeStrategy));
+    ImGuiMCP::TextWrapped(
+        L("status.menu_framework_fmt").c_str(),
+        L(SKSEMenuFramework::IsInstalled() ? "common.installed" : "common.not_installed").c_str());
+    ImGuiMCP::TextWrapped(L("status.menu_api_fmt").c_str(),
+                          SKSEMenuFramework::GetMenuFrameworkAPIVersion());
+    ImGuiMCP::TextWrapped(
+        L("status.skee_fmt").c_str(),
+        L(snapshot.skeeAvailable ? "common.available" : "common.unavailable").c_str());
+    ImGuiMCP::TextWrapped(
+        L("status.baseline_fmt").c_str(),
+        L(snapshot.dataValid ? "common.valid" : "common.invalid").c_str());
+    ImGuiMCP::TextWrapped(L("status.provider_conflict_fmt").c_str(),
+                          snapshot.legacyConflict
+                              ? snapshot.conflictProvider.c_str()
+                              : L("common.no").c_str());
+    ImGuiMCP::TextWrapped(
+        L("status.player_overrides_fmt").c_str(),
+        L(settings.userOverrides ? "common.enabled" : "common.disabled").c_str());
+    ImGuiMCP::TextWrapped(
+        L("status.builtin_data_fmt").c_str(),
+        L(settings.builtInData ? "common.enabled" : "common.disabled").c_str());
+    ImGuiMCP::TextWrapped(
+        L("status.safe_uninstall_fmt").c_str(),
+        settings.safeUninstallMode ? L("settings.safe_paused").c_str()
+                                   : L("common.disabled").c_str());
+    const auto unmatched = L("common.unmatched");
+    ImGuiMCP::TextWrapped(
+        L("status.current_profile_fmt").c_str(),
+        snapshot.profileId.empty() ? unmatched.c_str() : snapshot.profileId.c_str());
+    ImGuiMCP::TextWrapped(L("status.profile_verification_fmt").c_str(),
+                          snapshot.profileVerificationStatus.c_str());
+    ImGuiMCP::TextWrapped(L("status.foot_confidence_fmt").c_str(),
+                          snapshot.heelElevation,
+                          snapshot.confidence);
+    ImGuiMCP::TextWrapped(L("status.resolution_source_fmt").c_str(),
+                          SourceDisplay(snapshot.source).c_str(),
+                          snapshot.sourceDetail.c_str());
+    ImGuiMCP::TextWrapped(L("status.unknown_shoe_strategy_fmt").c_str(),
+                          StrategyDisplay(settings.unknownShoeStrategy).c_str());
     for (const auto& channel : snapshot.channels) {
-        ImGuiMCP::Text("托管通道：%s = %.3f [%.3f, %.3f]",
-                       ChannelDisplayName(channel.name).c_str(),
-                       channel.value,
-                       channel.min,
-                       channel.max);
+        ImGuiMCP::TextWrapped(L("status.managed_channel_fmt").c_str(),
+                              ChannelDisplayName(channel.name).c_str(),
+                              channel.value,
+                              channel.min,
+                              channel.max);
     }
     ImGuiMCP::Separator();
-    ImGuiMCP::Text("最近操作");
-    if (ImGuiMCP::BeginChild("cos-activity", ImGuiMCP::ImVec2(0.0F, 360.0F), 0, ImGuiMCP::ImGuiWindowFlags_HorizontalScrollbar)) {
+    TextWrappedUnformatted(L("status.recent_actions"));
+    if (ImGuiMCP::BeginChild("cos-activity", ImGuiMCP::ImVec2(0.0F, 360.0F), 0, 0)) {
         for (const auto& line : snapshot.activity) {
-            ImGuiMCP::TextUnformatted(line.c_str());
+            TextWrappedUnformatted(line);
         }
         ImGuiMCP::EndChild();
     }
@@ -409,20 +718,22 @@ void DrawProfiles()
     const auto snapshot = manager.GetSnapshot();
     const auto settings = manager.GetSettings();
 
-    ImGuiMCP::Text("当前自动匹配：%s",
-                   snapshot.profileId.empty() ? "<未匹配>" : snapshot.profileId.c_str());
-    ImGuiMCP::Text("首选档案：%s",
-                   settings.preferredProfile.empty()
-                       ? "自动（按精确度与优先级）"
-                       : settings.preferredProfile.c_str());
-    ImGuiMCP::TextDisabled(
-        "优先级链：玩家校准 > FormKey > 资产指纹 > 关键词 > 显式保底 > 未解析不写入。");
+    const auto unmatched = L("common.unmatched");
+    ImGuiMCP::TextWrapped(
+        L("profiles.current_match_fmt").c_str(),
+        snapshot.profileId.empty() ? unmatched.c_str() : snapshot.profileId.c_str());
+    const auto preferredLabel = settings.preferredProfile.empty()
+                                    ? L("profiles.auto_by_priority")
+                                    : settings.preferredProfile;
+    ImGuiMCP::TextWrapped(L("profiles.preferred_fmt").c_str(),
+                          preferredLabel.c_str());
+    TextDisabledWrapped("%s", L("profiles.priority_chain").c_str());
 
     std::vector<std::string> profileIds{std::string{}};
-    std::vector<std::string> profileLabels{"自动选择（推荐）"};
+    std::vector<std::string> profileLabels{L("common.auto_recommended")};
     for (const auto& profile : snapshot.profiles) {
         const auto label = std::format("{} [{}] p={} · {}",
-                                       profile.name,
+                                       ProfileDisplayName(profile.id, profile.name),
                                        profile.id,
                                        profile.priority,
                                        profile.verificationStatus);
@@ -439,7 +750,7 @@ void DrawProfiles()
     for (const auto& label : profileLabels) {
         labels.emplace_back(label.c_str());
     }
-    ImGuiMCP::TextUnformatted("首选适配档案（自动匹配方式）");
+    TextWrappedUnformatted(L("profiles.preferred_label"));
     ImGuiMCP::SetNextItemWidth(std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
     if (ImGuiMCP::Combo("##preferred-profile",
                         &selectedIndex,
@@ -447,58 +758,94 @@ void DrawProfiles()
                         static_cast<int>(labels.size()))) {
         manager.SetPreferredProfile(profileIds[static_cast<std::size_t>(selectedIndex)]);
     }
+    if (ImGuiMCP::IsItemHovered() &&
+        selectedIndex >= 0 &&
+        selectedIndex < static_cast<int>(profileLabels.size())) {
+        ShowWrappedTooltip(
+            profileLabels[static_cast<std::size_t>(selectedIndex)]);
+    }
     ImGuiMCP::Spacing();
-    if (ImGuiMCP::Button("重新载入档案##reload-profiles")) {
+    ActionFlow profileActions;
+    if (DrawCompactButton(profileActions,
+                          L("profiles.reload"),
+                          L("profiles.reload_help"))) {
         manager.ReloadProfiles();
     }
 
-    ImGuiMCP::SeparatorText("已载入 profile");
+    ImGuiMCP::Spacing();
+    ImGuiMCP::SeparatorText(L("profiles.loaded_section").c_str());
     if (ImGuiMCP::BeginTable("hfa-profiles", 7,
                              ImGuiMCP::ImGuiTableFlags_Borders |
                                  ImGuiMCP::ImGuiTableFlags_RowBg |
-                                 ImGuiMCP::ImGuiTableFlags_ScrollY,
+                                 ImGuiMCP::ImGuiTableFlags_ScrollY |
+                                 ImGuiMCP::ImGuiTableFlags_SizingStretchProp,
                              ImGuiMCP::ImVec2(0.0F, 300.0F))) {
-        ImGuiMCP::TableSetupColumn("档案 ID");
-        ImGuiMCP::TableSetupColumn("名称");
-        ImGuiMCP::TableSetupColumn("优先级");
-        ImGuiMCP::TableSetupColumn("启用");
-        ImGuiMCP::TableSetupColumn("匹配当前");
-        ImGuiMCP::TableSetupColumn("验证");
-        ImGuiMCP::TableSetupColumn("通道数");
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.id").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.5F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.name").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            2.2F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.priority").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            0.8F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.enabled").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            0.8F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.matches").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.0F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.verification").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.25F);
+        ImGuiMCP::TableSetupColumn(
+            L("profiles.table.channels").c_str(),
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            0.8F);
+        ImGuiMCP::TableSetupScrollFreeze(0, 1);
         ImGuiMCP::TableHeadersRow();
         for (const auto& profile : snapshot.profiles) {
             ImGuiMCP::TableNextRow();
             ImGuiMCP::TableSetColumnIndex(0);
-            ImGuiMCP::TextUnformatted(profile.id.c_str());
+            TextWrappedWithTooltip(profile.id);
             ImGuiMCP::TableSetColumnIndex(1);
-            ImGuiMCP::TextUnformatted(profile.name.c_str());
+            TextWrappedWithTooltip(
+                ProfileDisplayName(profile.id, profile.name));
             ImGuiMCP::TableSetColumnIndex(2);
             ImGuiMCP::Text("%d", profile.priority);
             ImGuiMCP::TableSetColumnIndex(3);
-            ImGuiMCP::TextUnformatted(profile.enabled ? "是" : "否");
+            ImGuiMCP::TextUnformatted(YesNo(profile.enabled).c_str());
             ImGuiMCP::TableSetColumnIndex(4);
             if (profile.matchesCurrent) {
-                ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.35F, 0.90F, 0.45F, 1.0F), "是");
+                TextColoredWrapped(
+                    ImGuiMCP::ImVec4(0.35F, 0.90F, 0.45F, 1.0F),
+                    L("common.yes").c_str());
             } else {
-                ImGuiMCP::TextDisabled("否");
+                TextDisabledWrapped("%s", L("common.no").c_str());
             }
             ImGuiMCP::TableSetColumnIndex(5);
             if (profile.verified) {
-                ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.40F, 0.90F, 0.50F, 1.0F),
-                                     "verified");
+                TextColoredWrapped(
+                    ImGuiMCP::ImVec4(0.40F, 0.90F, 0.50F, 1.0F),
+                    "verified");
             } else {
-                ImGuiMCP::TextColored(ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
-                                     "%s",
-                                     profile.verificationStatus.c_str());
+                TextColoredWrapped(
+                    ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
+                    "%s",
+                    profile.verificationStatus.c_str());
             }
             ImGuiMCP::TableSetColumnIndex(6);
             ImGuiMCP::Text("%zu", profile.channelCount);
         }
         ImGuiMCP::EndTable();
     }
-    ImGuiMCP::TextDisabled(
-        "只有经过 profile-verification.json 验证且 SHA256 匹配的档案会自动写入；"
-        "其他档案仅用于诊断。");
+    TextDisabledWrapped("%s", L("profiles.help").c_str());
 }
 
 void DrawSettings()
@@ -506,68 +853,167 @@ void DrawSettings()
     auto& manager = Manager::GetSingleton();
     auto settings = manager.GetSettings();
 
-    bool realtime = settings.realTimePreview;
-    if (ImGuiMCP::Checkbox("菜单内实时预览", &realtime)) {
-        manager.SetSetting(SettingId::kRealTimePreview, realtime);
-    }
-    bool overrides = settings.userOverrides;
-    if (ImGuiMCP::Checkbox("启用玩家覆盖", &overrides)) {
-        manager.SetSetting(SettingId::kUserOverrides, overrides);
-    }
-    bool builtin = settings.builtInData;
-    if (ImGuiMCP::Checkbox("启用内置数据", &builtin)) {
-        manager.SetSetting(SettingId::kBuiltInData, builtin);
-    }
-    bool debug = settings.debugLogging;
-    if (ImGuiMCP::Checkbox("调试日志", &debug)) {
-        manager.SetSetting(SettingId::kDebugLogging, debug);
+    const auto languages = CosAdaptive::Localization::AvailableLanguages();
+    std::vector<std::string> languageLabels;
+    languageLabels.reserve(languages.size());
+    std::vector<std::string> languageCodes;
+    languageCodes.reserve(languages.size());
+    int selectedLanguage = 0;
+    for (std::size_t index = 0; index < languages.size(); ++index) {
+        const auto& language = languages[index];
+        languageLabels.emplace_back(std::format("{} ({})",
+                                                language.displayName,
+                                                language.code));
+        languageCodes.emplace_back(language.code);
+        if (LowerCopy(language.code) == LowerCopy(settings.language)) {
+            selectedLanguage = static_cast<int>(index);
+        }
     }
 
-    static constexpr const char* kStrategies[]{
-        "未知鞋不写入（推荐）",
-        "未知鞋仅允许手动校准",
-        "显式保底：按平底",
-        "显式保底：按高跟",
-        "显式保底：保留上次状态",
+    std::vector<const char*> languageLabelPointers;
+    languageLabelPointers.reserve(languageLabels.size());
+    for (const auto& label : languageLabels) {
+        languageLabelPointers.emplace_back(label.c_str());
+    }
+    if (!languageLabelPointers.empty()) {
+        ImGuiMCP::SeparatorText(L("settings.language").c_str());
+        ImGuiMCP::SetNextItemWidth(
+            std::max(320.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        if (ImGuiMCP::Combo("##ui-language",
+                            &selectedLanguage,
+                            languageLabelPointers.data(),
+                            static_cast<int>(languageLabelPointers.size()))) {
+            const auto selectedCode =
+                languageCodes[static_cast<std::size_t>(selectedLanguage)];
+            if (CosAdaptive::Localization::SetLanguage(selectedCode)) {
+                manager.SetLanguage(selectedCode);
+                RefreshSectionLabels();
+            }
+        }
+        if (ImGuiMCP::IsItemHovered() &&
+            selectedLanguage >= 0 &&
+            selectedLanguage < static_cast<int>(languageLabels.size())) {
+            ShowWrappedTooltip(
+                languageLabels[static_cast<std::size_t>(selectedLanguage)]);
+        }
+        TextDisabledWrapped("%s", L("settings.language_help").c_str());
+    }
+
+    ImGuiMCP::SeparatorText(L("settings.general_section").c_str());
+    constexpr auto settingsTableFlags =
+        ImGuiMCP::ImGuiTableFlags_SizingStretchProp |
+        ImGuiMCP::ImGuiTableFlags_PadOuterX;
+    if (ImGuiMCP::BeginTable("settings-toggles", 2, settingsTableFlags)) {
+        ImGuiMCP::TableSetupColumn(
+            "##setting-label",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.2F);
+        ImGuiMCP::TableSetupColumn(
+            "##setting-control",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.8F);
+
+        auto drawToggle = [&](std::string_view a_labelKey,
+                              const char* a_id,
+                              bool a_value,
+                              SettingId a_setting) {
+            ImGuiMCP::TableNextRow();
+            ImGuiMCP::TableSetColumnIndex(0);
+            ImGuiMCP::TextWrapped("%s", L(a_labelKey).c_str());
+            ImGuiMCP::TableSetColumnIndex(1);
+            bool value = a_value;
+            if (ImGuiMCP::Checkbox(a_id, &value)) {
+                manager.SetSetting(a_setting, value);
+            }
+        };
+
+        drawToggle("settings.realtime_preview",
+                   "##realtime-preview",
+                   settings.realTimePreview,
+                   SettingId::kRealTimePreview);
+        drawToggle("settings.user_overrides",
+                   "##user-overrides",
+                   settings.userOverrides,
+                   SettingId::kUserOverrides);
+        drawToggle("settings.builtin_data",
+                   "##builtin-data",
+                   settings.builtInData,
+                   SettingId::kBuiltInData);
+        drawToggle("settings.debug_logging",
+                   "##debug-logging",
+                   settings.debugLogging,
+                   SettingId::kDebugLogging);
+        ImGuiMCP::EndTable();
+    }
+
+    const std::vector<std::string> strategyLabels{
+        L("settings.strategy.unresolved"),
+        L("settings.strategy.manual"),
+        L("settings.strategy.flat"),
+        L("settings.strategy.high"),
+        L("settings.strategy.preserve"),
     };
+    std::vector<const char*> strategyPointers;
+    strategyPointers.reserve(strategyLabels.size());
+    for (const auto& label : strategyLabels) {
+        strategyPointers.emplace_back(label.c_str());
+    }
     int strategy = static_cast<int>(settings.unknownShoeStrategy);
-    ImGuiMCP::SetNextItemWidth(320.0F);
-    if (ImGuiMCP::Combo("未知鞋策略##unknown-shoe-strategy",
+    ImGuiMCP::SeparatorText(L("settings.unknown_strategy").c_str());
+    TextWrappedUnformatted(L("settings.unknown_strategy_label"));
+    ImGuiMCP::SetNextItemWidth(
+        std::max(320.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+    if (ImGuiMCP::Combo("##unknown-shoe-strategy",
                         &strategy,
-                        kStrategies,
-                        static_cast<int>(std::size(kStrategies)))) {
+                        strategyPointers.data(),
+                        static_cast<int>(strategyPointers.size()))) {
         manager.SetUnknownShoeStrategy(static_cast<UnknownShoeStrategy>(strategy));
     }
+    if (ImGuiMCP::IsItemHovered() &&
+        strategy >= 0 &&
+        strategy < static_cast<int>(strategyLabels.size())) {
+        ShowWrappedTooltip(strategyLabels[static_cast<std::size_t>(strategy)]);
+    }
 
-    ImGuiMCP::SeparatorText("安全卸载");
+    ImGuiMCP::SeparatorText(L("settings.safe_uninstall_section").c_str());
     if (settings.safeUninstallMode) {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(0.40F, 0.90F, 0.50F, 1.0F),
-                              "自动 morph 写入已暂停。");
-        ImGuiMCP::TextDisabled(
-            "确认外观恢复后，请另存新档并退出游戏，再在 MO2 禁用或删除本 Mod。");
-        if (ImGuiMCP::Button("恢复自动适配##resume-auto-adaptation")) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(0.40F, 0.90F, 0.50F, 1.0F),
+            "%s",
+            L("settings.safe_paused").c_str());
+        TextDisabledWrapped("%s", L("settings.safe_resume_help").c_str());
+        ActionFlow safeActions;
+        if (DrawCompactButton(safeActions,
+                              L("settings.resume"),
+                              L("settings.resume_help"))) {
             manager.ResumeAutomaticAdaptation();
         }
     } else {
-        ImGuiMCP::TextColored(ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
-                              "会清除本插件的全部已知 morph 通道并立即停止自动写入。");
-        ImGuiMCP::TextDisabled(
-            "不会删除 overrides.json，也不会自动保存游戏；执行后仍可点“恢复自动适配”。");
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+            "%s",
+            L("settings.safe_warning").c_str());
+        TextDisabledWrapped("%s", L("settings.safe_does_not_delete").c_str());
         ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Button,
                                  ImGuiMCP::ImVec4(0.48F, 0.15F, 0.12F, 1.0F));
-        if (ImGuiMCP::Button("一键安全卸载（清理并暂停写入）##safe-uninstall")) {
+        ActionFlow safeActions;
+        if (DrawCompactButton(safeActions,
+                              L("settings.safe_uninstall"),
+                              L("settings.safe_uninstall_help"))) {
             manager.SafeUninstall();
         }
         ImGuiMCP::PopStyleColor();
     }
 
-    ImGuiMCP::Separator();
-    ImGuiMCP::TextUnformatted("配置目录");
-    ImGuiMCP::TextUnformatted(manager.ConfigDirectory().string().c_str());
-    if (ImGuiMCP::Button("打开配置目录")) {
+    ImGuiMCP::SeparatorText(L("settings.config_directory").c_str());
+    TextWrappedUnformatted(manager.ConfigDirectory().string());
+    ActionFlow configActions;
+    if (DrawCompactButton(configActions,
+                          L("settings.open_config"),
+                          L("settings.open_config_help"))) {
         manager.OpenConfigDirectory();
     }
-    ImGuiMCP::TextUnformatted("overrides.json 保存在 MO2 Overwrite 时，重装模组前请保留该文件或 Overwrite。");
+    TextWrappedUnformatted(L("settings.overrides_notice"));
 }
 
 void __stdcall RenderShoeManagement()
@@ -594,7 +1040,7 @@ void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType a_eventType)
 {
     auto& manager = Manager::GetSingleton();
     if (a_eventType == SKSEMenuFramework::Model::EventType::kOpenMenu) {
-        manager.RequestApply("菜单打开");
+        manager.RequestApply("reason.menu_open");
         return;
     }
 
@@ -623,11 +1069,21 @@ auto Register() -> bool
         return false;
     }
 
-    SKSEMenuFramework::SetSection("Cos 专属自适应丝袜");
-    SKSEMenuFramework::AddSectionItem("鞋子管理", RenderShoeManagement);
-    SKSEMenuFramework::AddSectionItem("适配档案", RenderProfiles);
-    SKSEMenuFramework::AddSectionItem("状态与日志", RenderStatusAndLog);
-    SKSEMenuFramework::AddSectionItem("设置", RenderSettings);
+    g_sectionPath = L("app.title");
+    g_tabPaths.clear();
+    SKSEMenuFramework::SetSection(g_sectionPath);
+    const auto addItem = [](std::string_view a_key,
+                            SKSEMenuFramework::Model::RenderFunction a_renderer) {
+        const auto label = L(a_key);
+        SKSEMenuFramework::AddSectionItem(label, a_renderer);
+        g_tabPaths.emplace_back(
+            std::format("{}/{}", g_sectionPath, label),
+            std::string{a_key});
+    };
+    addItem("menu.tab.shoes", RenderShoeManagement);
+    addItem("menu.tab.profiles", RenderProfiles);
+    addItem("menu.tab.status", RenderStatusAndLog);
+    addItem("menu.tab.settings", RenderSettings);
     g_menuEvent = SKSEMenuFramework::AddEvent(OnMenuEvent, 0.0F);
     g_registered = true;
     logger::info("SKSE Menu Framework registered (API {})", apiVersion);

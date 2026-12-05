@@ -17,12 +17,12 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Cos Adaptive Pantyhose Project\0"
-            VALUE "FileDescription", "Cos Adaptive Pantyhose SKSE plugin\0"
+            VALUE "CompanyName", "Adjustable Pantyhose Project\0"
+            VALUE "FileDescription", "Adjustable Pantyhose SKSE plugin\0"
             VALUE "FileVersion", "@PROJECT_VERSION@\0"
             VALUE "InternalName", "CosAdaptivePantyhose\0"
             VALUE "OriginalFilename", "CosAdaptivePantyhose.dll\0"
-            VALUE "ProductName", "Cos Adaptive Pantyhose\0"
+            VALUE "ProductName", "Adjustable Pantyhose\0"
             VALUE "ProductVersion", "@PROJECT_VERSION@\0"
         END
     END

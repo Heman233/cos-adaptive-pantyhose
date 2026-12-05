@@ -1,5 +1,9 @@
 # 下一个 Agent 的交接执行指令
 
+> 当前指令：`2.4.1` 是吊袜带/Bunny Stocking 数据补丁。后续代理先读
+> `V2.4.1-RELEASE-REPORT.md` 和 `RUNTIME-COMPATIBILITY.md`，不要把 NPC、
+> AutoProbe 或兼容数据库当作当前发布工作。
+
 将下面整段复制给下一个接手 Agent。该指令是执行契约，不是新的需求来源；如果后续
 用户要求改变范围，以用户新指令和 `AGENTS.md` 为准。
 
@@ -34,15 +38,14 @@ https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
 
 二、当前事实基线
 
-- v2.3.0 是活动 MO2 模组，v2.2.0 停用保留。
-- v2.4.0 阶段 A 候选已构建，但未部署。
-- 阶段 A 完整静态/产物测试为 51/51 PASS。
-- v2.4.0 ZIP：
-  D:\iniRePather-Skyrim\_agent\workspaces\CosAdaptivePantyhose\dist\Cos专属自适应丝袜-v2.4.0.zip
-  SHA256 44578BA69A0A1F94C97FFAA391DFC2225AD1C83A142E6AB1FD0B7569C47A84CF
-- LIFE-S01～S12 和 STAGE-A-S01～S08 都没有用户实机确认。
+- v2.4.1 作为独立 MO2 活动模组文件集启用；目录名可继续沿用 v2.4.0。
+- v2.3.0、v2.2.0 停用保留，不得删除。
+- v2.4.1 增加 `Sailor_Garter_1` 两条记录和五条 Bunny Stocking，
+  当前数据为 186 条 active 袜子、43 个 active 资产、0 pending/excluded。
+- LIFE-S09/S11/S12 采用用户人工确认；S03/S10 采用用户指定静态通过口径。
+- LIFE-S04 和真实 Heel/HighHeel/反向/UBE/body-shared 资产保留为扩展接口。
 - 当前活动 MO2 profile：中配着色器 - SexLab P+ 测试。
-- 当前目标运行时仍为 Skyrim SE 1.5.97；AE 尚未验证。
+- 当前目标运行时仍以 Skyrim SE 1.5.97 玩家为准；AE 单 DLL 已构建但尚未实机验证。
 
 三、不可违反的原则
 
@@ -85,23 +88,28 @@ https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
 
 不要直接开始 AE 或 NPC。
 
-当前唯一合理的下一动作是向用户确认是否授权部署阶段 A v2.4.0 候选，并在授权后执行：
+v2.4.1 已完成部署后静态门禁：
 
-1. 关闭游戏和 MO2。
-2. 备份活动 v2.3.0 模组、overrides.json、settings.ini、state.json、profile。
-3. 用独立 MO2 模组部署 v2.4.0，停用但不删除 v2.3.0。
-4. 运行 selfcheck --json、audit --json 和 source。
-5. 执行 LIFE-S01～S12 和 STAGE-A-S01～S08。
-6. 记录日志、通道集合、视觉结果、碰撞风险和用户反馈。
-7. 用户确认后才进入 B-AE。
+1. `selfcheck=5/5`。
+2. `audit ok=true`。
+3. DLL、baseline、profile、verification 和 morph index winner 正确。
+4. 活动 settings/overrides 哈希保持不变，state winner 仍为 Overwrite。
+5. 只有一个生产 profile。
 
-若用户没有明确授权，停止在“请求阶段 A 候选部署授权”，不要自行部署。
+当前唯一合理的下一动作是由用户复验七条目标记录：
+
+1. 用户先在游戏菜单退出 SafeUninstall，恢复自动适配。
+2. 在 SE 1.5.97 玩家上分别光脚、穿高跟、换款复验七条吊带/吊袜带长筒袜。
+3. 记录 EquipEvent、ChannelCommit、Apply、channels=1、crash 和视觉结果。
+4. 用户确认后才讨论后续阶段；不得据此声称 AE 或 NPC 已通过。
+
+Agent 不得自行启动游戏。若用户要求 Agent 补齐自动化证据，需重新获得明确授权。
 
 六、后续阶段
 
 B-AE：
-- 只支持用户指定并能精确识别的 AE 1.6.x 版本。
-- SE/AE 独立构建、独立 ZIP、独立 ABI 和独立实机验证。
+- 当前代码是 SE+AE 单 DLL，但仍只支持运行时门禁列出的精确 AE 1.6.x 版本。
+- AE 实机验证必须使用匹配的 SKSE、Address Library 和精确可执行文件版本。
 - 不得把 1.6.x 当作已验证版本范围。
 - AE 提交、部署授权和用户确认全部完成后，才进入 NPC。
 

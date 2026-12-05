@@ -3,26 +3,78 @@ cmake_minimum_required(VERSION 3.31)
 # This project does not use C++ modules; keep the ordinary MSVC dependency path.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-project(CosAdaptivePantyhose VERSION 2.4.0 LANGUAGES CXX)
+project(CosAdaptivePantyhose VERSION 2.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+option(ENABLE_SKYRIM_SE "Build support for Skyrim SE 1.5.97" ON)
+option(ENABLE_SKYRIM_AE "Build support for known Skyrim AE 1.6.x runtimes" OFF)
+option(ENABLE_SKYRIM_VR "Build support for Skyrim VR" OFF)
+
+if(ENABLE_SKYRIM_VR)
+    message(FATAL_ERROR "CosAdaptivePantyhose does not target Skyrim VR")
+endif()
+if(NOT ENABLE_SKYRIM_SE AND NOT ENABLE_SKYRIM_AE)
+    message(FATAL_ERROR "At least one of ENABLE_SKYRIM_SE or ENABLE_SKYRIM_AE must be enabled")
+endif()
+if(ENABLE_SKYRIM_SE AND ENABLE_SKYRIM_AE)
+    set(COS_ADAPTIVE_RUNTIME_FAMILY "SE+AE")
+elseif(ENABLE_SKYRIM_SE)
+    set(COS_ADAPTIVE_RUNTIME_FAMILY "SE")
+else()
+    set(COS_ADAPTIVE_RUNTIME_FAMILY "AE")
+endif()
+set(COS_ADAPTIVE_RUNTIME_MARKER
+    "CosAdaptivePantyhose runtime family: ${COS_ADAPTIVE_RUNTIME_FAMILY}")
+
 set(COS_PROJECT_CPP_SOURCES
     src/main.cpp
     src/CosAdaptive.cpp
+    src/Localization.cpp
     src/Menu.cpp
     src/SKEEIntegration.cpp
 )
 set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/CosAdaptive.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/Localization.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Menu.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"
 )
 set(COS_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/CosAdaptiveVersion.h")
+set(COS_LOCALIZATION_DEFAULTS_HEADER
+    "${CMAKE_CURRENT_BINARY_DIR}/LocalizationDefaults.h")
+file(READ
+    "${CMAKE_CURRENT_SOURCE_DIR}/data/localization/zh-CN.json"
+    COS_LOCALIZATION_ZH_HEX
+    HEX)
+file(READ
+    "${CMAKE_CURRENT_SOURCE_DIR}/data/localization/en.json"
+    COS_LOCALIZATION_EN_HEX
+    HEX)
+string(LENGTH "${COS_LOCALIZATION_ZH_HEX}" COS_LOCALIZATION_ZH_HEX_LENGTH)
+string(LENGTH "${COS_LOCALIZATION_EN_HEX}" COS_LOCALIZATION_EN_HEX_LENGTH)
+math(EXPR COS_LOCALIZATION_ZH_BYTES "${COS_LOCALIZATION_ZH_HEX_LENGTH} / 2")
+math(EXPR COS_LOCALIZATION_EN_BYTES "${COS_LOCALIZATION_EN_HEX_LENGTH} / 2")
+string(REGEX REPLACE
+    "([0-9a-f][0-9a-f])"
+    "0x\\1,"
+    COS_LOCALIZATION_ZH_BYTES_DATA
+    "${COS_LOCALIZATION_ZH_HEX}")
+string(REGEX REPLACE
+    "([0-9a-f][0-9a-f])"
+    "0x\\1,"
+    COS_LOCALIZATION_EN_BYTES_DATA
+    "${COS_LOCALIZATION_EN_HEX}")
 configure_file(
     src/CosAdaptiveVersion.h.in
     "${COS_VERSION_HEADER}"
+    @ONLY
+)
+configure_file(
+    src/LocalizationDefaults.h.in
+    "${COS_LOCALIZATION_DEFAULTS_HEADER}"
     @ONLY
 )
 configure_file(
@@ -30,11 +82,6 @@ configure_file(
     "${CMAKE_CURRENT_BINARY_DIR}/CosAdaptivePantyhose.rc"
     @ONLY
 )
-
-set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(ENABLE_SKYRIM_SE ON CACHE BOOL "" FORCE)
-set(ENABLE_SKYRIM_AE OFF CACHE BOOL "" FORCE)
-set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
 
 if(NOT COMMONLIBSSE_NG_ROOT)
     if(DEFINED ENV{COMMONLIBSSE_NG_ROOT})
@@ -56,8 +103,8 @@ endif()
 
 add_commonlibsse_plugin(
     ${PROJECT_NAME}
-    NAME "CosAdaptivePantyhose"
-    AUTHOR "Cos Adaptive Pantyhose Project"
+    NAME "Adjustable Pantyhose"
+    AUTHOR "Adjustable Pantyhose Project"
     VERSION ${PROJECT_VERSION}
     USE_ADDRESS_LIBRARY
     SOURCES
@@ -83,7 +130,8 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)
 set_source_files_properties(
     ${COS_PROJECT_CPP_SOURCES}
     PROPERTIES
-    OBJECT_DEPENDS "${COS_PROJECT_HEADERS};${COS_VERSION_HEADER}"
+    OBJECT_DEPENDS
+        "${COS_PROJECT_HEADERS};${COS_VERSION_HEADER};${COS_LOCALIZATION_DEFAULTS_HEADER}"
 )
 target_include_directories(${PROJECT_NAME} PRIVATE
     src
@@ -117,5 +165,10 @@ install(FILES
 install(FILES
     data/profiles/cos-caenarvon.json
     DESTINATION "SKSE/Plugins/CosAdaptivePantyhose/profiles"
+)
+install(DIRECTORY
+    data/localization
+    DESTINATION "SKSE/Plugins/CosAdaptivePantyhose"
+    FILES_MATCHING PATTERN "*.json"
 )
 

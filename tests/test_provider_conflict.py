@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import unittest
 
@@ -30,7 +31,16 @@ class ProviderConflictTests(unittest.TestCase):
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         self.assertIn("std::string conflictProvider", header)
         self.assertIn("snapshot.conflictProvider", menu)
-        self.assertIn("已知 morph 提供者冲突", menu)
+        self.assertIn('L("status.provider_conflict_fmt")', menu)
+        localization = json.loads(
+            (WORKSPACE / "data" / "localization" / "zh-CN.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertIn(
+            "已知 morph 提供者冲突",
+            localization["strings"]["status.provider_conflict_fmt"],
+        )
 
 
 if __name__ == "__main__":

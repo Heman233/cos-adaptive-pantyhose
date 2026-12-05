@@ -2,7 +2,7 @@
   "ok": true,
   "schemaVersion": 1,
   "kind": "shoeAssetMorphIndex",
-  "generatedAtUtc": "2026-12-05T01:55:07.436015+00:00",
+  "generatedAtUtc": "2026-12-05T07:06:18.959636+00:00",
   "sourceProfile": "中配着色器 - SexLab P+ 测试",
   "sourceBaseline": "D:\\iniRePather-Skyrim\\_agent\\workspaces\\CosAdaptivePantyhose\\data\\baseline.json",
   "sourceEvidence": "D:\\iniRePather-Skyrim\\_agent\\workspaces\\CosAdaptivePantyhose\\evidence\\asset-evidence.json",
@@ -5813,12 +5813,12 @@
         "owner": "【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)",
         "source": "mod",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_TPBoots_1.nif",
-        "sha256": "C49C5A0605643F725B585A9C0129DA4463D392BCA06BEAB6FF49C4BFD94DE94C",
+        "sha256": "B194D21AAAE7DBA6901305BAB6EB5C7DA67A64C9764B427F33CCA7FC2D507A23",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Gala - hdt SMP (CBBE 3BA)\\meshes\\Caenarvon\\Cosplay\\Gala_TPBoots_1.nif",
           "bytes": 1399475,
-          "sha256": "C49C5A0605643F725B585A9C0129DA4463D392BCA06BEAB6FF49C4BFD94DE94C"
+          "sha256": "B194D21AAAE7DBA6901305BAB6EB5C7DA67A64C9764B427F33CCA7FC2D507A23"
         }
       },
       "triWinner": {
@@ -6376,12 +6376,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_boots_1.nif",
-        "sha256": "5D3B164081D90E07A14B7069BEBBE9B3F3F61006AD8389A0E46A4DF1C9E3A081",
+        "sha256": "CBF062EEF5431490F097FC3579C6466B47FF9020A96C781775ED827E845306B5",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\bunny_boots_1.nif",
           "bytes": 1288996,
-          "sha256": "5D3B164081D90E07A14B7069BEBBE9B3F3F61006AD8389A0E46A4DF1C9E3A081"
+          "sha256": "CBF062EEF5431490F097FC3579C6466B47FF9020A96C781775ED827E845306B5"
         }
       },
       "triWinner": {
@@ -6921,14 +6921,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Boots_1.nif",
-        "sha256": "73A63ABEACB5EDD13DCA6B2F0ED96F29897268719352BBC6135A869406F08E9B",
+        "sha256": "8EB65DF09DF88618E6ABE0DF724D016F66656E45A4286A7AD72ED2B5C9F286DD",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Boots_1.nif",
           "bytes": 2033534,
-          "sha256": "8EB65DF09DF88618E6ABE0DF724D016F66656E45A4286A7AD72ED2B5C9F286DD",
-          "expectedSha256": "73A63ABEACB5EDD13DCA6B2F0ED96F29897268719352BBC6135A869406F08E9B",
-          "sha256ChangedSinceEvidence": true
+          "sha256": "8EB65DF09DF88618E6ABE0DF724D016F66656E45A4286A7AD72ED2B5C9F286DD"
         }
       },
       "triWinner": {
@@ -7120,14 +7118,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Heels_1.nif",
-        "sha256": "5C5CF994169E8B01A29C563E7CC340BA71DAB5B28E478D5A0A21BC6C7DA7270F",
+        "sha256": "0DE63F5D0917AFC21D0E7BF03E00B96C7A7F204C800DC76BD5B69CCC2954F01A",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Maid_Heels_1.nif",
           "bytes": 1111985,
-          "sha256": "0DE63F5D0917AFC21D0E7BF03E00B96C7A7F204C800DC76BD5B69CCC2954F01A",
-          "expectedSha256": "5C5CF994169E8B01A29C563E7CC340BA71DAB5B28E478D5A0A21BC6C7DA7270F",
-          "sha256ChangedSinceEvidence": true
+          "sha256": "0DE63F5D0917AFC21D0E7BF03E00B96C7A7F204C800DC76BD5B69CCC2954F01A"
         }
       },
       "triWinner": {
@@ -7217,14 +7213,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoes_1.nif",
-        "sha256": "99DF36B925F6B443551779727C0E4B4CE42C0D2C04A389B8F771D9071F1123C1",
+        "sha256": "71B080BE7698B40D7420E1F47C5A7E29367770A1B7E0391CB63BF10EC82D6458",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoes_1.nif",
           "bytes": 308451,
-          "sha256": "71B080BE7698B40D7420E1F47C5A7E29367770A1B7E0391CB63BF10EC82D6458",
-          "expectedSha256": "99DF36B925F6B443551779727C0E4B4CE42C0D2C04A389B8F771D9071F1123C1",
-          "sha256ChangedSinceEvidence": true
+          "sha256": "71B080BE7698B40D7420E1F47C5A7E29367770A1B7E0391CB63BF10EC82D6458"
         }
       },
       "triWinner": {
@@ -7283,14 +7277,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoesHeel_1.nif",
-        "sha256": "DAE0D5460C49C712F82F098C1E4310497AD72F153CC6E7F969C2933697A24D28",
+        "sha256": "FC624A29C9F2311C5D005D90073AE652423FBA9459700E0C3107F76B8EFB7371",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_shoesHeel_1.nif",
           "bytes": 305911,
-          "sha256": "FC624A29C9F2311C5D005D90073AE652423FBA9459700E0C3107F76B8EFB7371",
-          "expectedSha256": "DAE0D5460C49C712F82F098C1E4310497AD72F153CC6E7F969C2933697A24D28",
-          "sha256ChangedSinceEvidence": true
+          "sha256": "FC624A29C9F2311C5D005D90073AE652423FBA9459700E0C3107F76B8EFB7371"
         }
       },
       "triWinner": {
@@ -7508,14 +7500,12 @@
         "owner": "Overwrite",
         "source": "overwrite",
         "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\The Thief Master Cosplay\\TTMC_boots_1.nif",
-        "sha256": "576D1E9F44C2074801495A33020052C43657EF995A4754E752EFA70CF6BC4C15",
+        "sha256": "26B3F50625F5FA74A4AF4F5665ED140554E625EB7C46A39562B5B33A553312A8",
         "verification": {
           "ok": true,
           "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\The Thief Master Cosplay\\TTMC_boots_1.nif",
           "bytes": 1865628,
-          "sha256": "F2D46CE247543495B7C0537E7248F2C356FCD7E8FBE74338CB6552F1BA3D40C7",
-          "expectedSha256": "576D1E9F44C2074801495A33020052C43657EF995A4754E752EFA70CF6BC4C15",
-          "sha256ChangedSinceEvidence": true
+          "sha256": "26B3F50625F5FA74A4AF4F5665ED140554E625EB7C46A39562B5B33A553312A8"
         }
       },
       "triWinner": {

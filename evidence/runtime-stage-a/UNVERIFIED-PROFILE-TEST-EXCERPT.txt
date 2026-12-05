@@ -1,0 +1,8 @@
+Runtime evidence excerpt captured during STAGE-A-S06 testing on 2026-12-05.
+The raw plugin log was overwritten by the subsequent high-risk launch; the exact
+observed lines are preserved here and summarized in docs/STAGE-A-RUNTIME-REPORT.md.
+
+[2026-12-05 13:17:14.571] [info] [Lifecycle] EquipEvent #1 state=equipped armor='角色扮演 长筒袜 - 荷叶边款' form=FE130E58
+[2026-12-05 13:17:14.573] [info] [Lifecycle] ChannelCommit names=0 changed=false mustUpdate=true
+[2026-12-05 13:17:14.573] [debug] [Apply] reason='穿鞋/换袜' stocking='[Caenarvon] Cosplay Pack.esp|000E58' profile='fixture-unverified-runtime' applicable=true shoe='' source='profile-blocked' confidence=1.00 elevation=0.000 channels=0
+[2026-12-05 13:17:14.573] [info] [2026-12-05T05:17:14Z] 穿鞋/换袜：角色扮演 长筒袜 - 荷叶边款 / <无鞋> / profile=fixture-unverified-runtime -> profile-blocked elevation=0.000 channels=0

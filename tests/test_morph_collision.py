@@ -101,7 +101,13 @@ class MorphCollisionTests(unittest.TestCase):
         self.assertIn('kAssetMorphIndexFile = "asset-morph-index.json"sv', source)
         self.assertIn("LoadAssetMorphIndex", source)
         self.assertIn("sharedMorphWarnings", source)
-        self.assertIn("鞋袜共享 morph", menu)
+        self.assertIn('L("status.shared_morph_fmt")', menu)
+        localization = json.loads(
+            (WORKSPACE / "data" / "localization" / "zh-CN.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertIn("鞋袜共享 morph", localization["strings"]["status.shared_morph_fmt"])
         self.assertIn(
             "evidence\\asset-morph-index.json",
             package,

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "aeRuntimeBuild",
+  "version": "2.4.1",
+  "generatedAtUtc": "2026-12-05T07:11:19Z",
+  "commonLib": {
+    "name": "alandtse/CommonLibVR ng",
+    "version": "7.5.4",
+    "commit": "c5424463bba9af0d75cde8640ba7ddd4cacb9e39"
+  },
+  "build": {
+    "preset": "msvc-flatrim-release",
+    "enableSkyrimSE": true,
+    "enableSkyrimAE": true,
+    "enableSkyrimVR": false,
+    "separateSEReleaseArtifact": false,
+    "flatrimStepsCompleted": 519,
+    "exports": [
+      "SKSEPlugin_Load",
+      "SKSEPlugin_Query",
+      "SKSEPlugin_Version"
+    ]
+  },
+  "runtimeGate": {
+    "se": "1.5.97",
+    "aeMinimum": "1.6.317",
+    "aeMaximum": "1.6.1179",
+    "seRuntimeUserConfirmed": true,
+    "seRuntimeUserConfirmationScope": "User confirmed the SE runtime executable path runs the universal plugin family; target-record visual regression remains pending.",
+    "aeRuntimeVerified": false,
+    "reason": "No AE executable or matching AE SKSE/Address Library is installed locally"
+  },
+  "tests": {
+    "total": 60,
+    "passed": 60,
+    "failed": 0
+  },
+  "artifacts": {
+    "dllPath": "build/msvc-flatrim-release/CosAdaptivePantyhose.dll",
+    "dllSha256": "CA07F47BDAC02096C09089667E90FFDFFB8D0E11DDF09F47F8A913F31164AABD",
+    "pdbSha256": "1461AB97A1B003481E719777A71D545DB9AA048D96ED4F86D0768972DAB79C3F",
+    "zipPath": "dist/Cos专属自适应丝袜-v2.4.1.zip",
+    "zipSha256": "4C00C8F795381786116C558D72DF54281292CF85F9ACA7E892FF484AD9C12B13"
+  },
+  "deployment": {
+    "deployed": true,
+    "activeMO2Folder": "Cos专属自适应丝袜-v2.4.0",
+    "activeMO2State": "v2.4.1 universal DLL, PDB, baseline, profile, verification and morph index deployed in place; settings and overrides preserved",
+    "selfcheck": "5/5",
+    "audit": true,
+    "runtimeTests": "target-record visual regression pending"
+  }
+}

@@ -80,6 +80,18 @@ void SKEEIntegration::SetAbsolute(RE::Actor& a_actor, std::string_view a_morphNa
     }
 }
 
+auto SKEEIntegration::GetBodyMorphValue(RE::Actor& a_actor,
+                                        std::string_view a_morphName) const
+    -> std::optional<float>
+{
+    if (m_bodyMorph == nullptr) {
+        return std::nullopt;
+    }
+    const std::string morphName{a_morphName};
+    const auto value = m_bodyMorph->GetBodyMorphs(&a_actor, morphName.c_str());
+    return std::isfinite(value) ? std::optional<float>{value} : std::nullopt;
+}
+
 void SKEEIntegration::QueueModelUpdate(RE::Actor& a_actor)
 {
     if (m_bodyMorph == nullptr) {

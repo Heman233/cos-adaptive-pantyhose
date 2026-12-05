@@ -2,23 +2,23 @@
   "schemaVersion": 1,
   "kind": "stageAStaticGate",
   "stage": "A",
-  "candidateVersion": "2.4.0",
+  "candidateVersion": "2.4.1",
   "status": "passed",
-  "capturedAtUtc": "2026-12-05T04:10:00Z",
+  "capturedAtUtc": "2026-12-05T07:11:19Z",
   "tests": {
-    "total": 51,
-    "passed": 51,
+    "total": 60,
+    "passed": 60,
     "failed": 0
   },
   "artifacts": {
-    "dllSha256": "B39EC452D8ACEC506B9F0DE0C5B17938D670F97A6C81E458CB2E76D89B7B7B88",
-    "pdbSha256": "84C0EF4EC82219BD740A865DFFB59D22148D9A47BAE6F297289064FE7B4EB7CD",
-    "zipSha256Source": "dist/Cos专属自适应丝袜-v2.4.0.zip.sha256"
+    "dllSha256": "CA07F47BDAC02096C09089667E90FFDFFB8D0E11DDF09F47F8A913F31164AABD",
+    "pdbSha256": "1461AB97A1B003481E719777A71D545DB9AA048D96ED4F86D0768972DAB79C3F",
+    "zipSha256Source": "dist/Cos专属自适应丝袜-v2.4.1.zip.sha256"
   },
   "profile": {
     "id": "cos-caenarvon",
-    "sha256": "72570F71C1B8F159AC102C4BEB294EB8E27A99F12598BEBF5B7933E3ECE489CC",
-    "verificationIndexSha256": "115F300EF03B6B4BF7AE8B0AD0551032251CE00015E6FC65FA65961124306006",
+    "sha256": "9AB3904FD2F13D26F3A5DB7A40B7B1FF256BE02ED78EF552AE15B2167D65B800",
+    "verificationIndexSha256": "90378ED2061D8E21C5D2814094D1AD91A466356F6C03A7CAC40E630116615D72",
     "status": "verified"
   },
   "collision": {
@@ -28,8 +28,11 @@
     "rayzarHeelStockingsStatus": "high_risk"
   },
   "deployment": {
-    "candidateDeployed": false,
-    "activeWinner": "Cos专属自适应丝袜-v2.3.0",
-    "runtimeTests": "pending"
+    "candidateDeployed": true,
+    "activeWinner": "Cos专属自适应丝袜-v2.4.0",
+    "activeVersion": "2.4.1",
+    "selfcheck": "5/5",
+    "audit": true,
+    "runtimeTests": "target-record visual regression pending"
   }
 }

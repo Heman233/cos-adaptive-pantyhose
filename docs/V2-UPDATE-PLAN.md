@@ -182,15 +182,16 @@ Data/SKSE/Plugins/CosAdaptivePantyhose/
 
 ### 3.6 未知鞋策略
 
-默认策略：`unresolved_no_write`。
+当前实现默认策略：`manual_required`。
 
-- 清除本插件之前拥有的 morph 贡献，避免沿用上一双鞋。
-- 不自动套高跟或平底值。
-- 菜单显示“未解析”，允许“学习当前鞋”。
+- 保留当前总体 morph，避免未知鞋导致外观突然跳变。
+- 直接显示已验证 profile 的全部通道。
+- 不自动猜高跟或平底值；未调整时不自动写入。
+- 用户拖动后进入预览，保存后形成逐鞋覆盖。
 
 可选策略：
 
-- `manual_required`
+- `unresolved_no_write`：不自动适配，但保留手动校准入口
 - `treat_as_flat`
 - `treat_as_high`
 - `preserve_last`：仅用于用户明确选择，不作为默认。

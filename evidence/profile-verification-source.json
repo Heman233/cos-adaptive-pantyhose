@@ -13,7 +13,7 @@
           "status": "verified",
           "direction": "descending",
           "collision": "none",
-          "targetCount": 40,
+          "targetCount": 43,
           "targetAssets": [],
           "shoeImpacts": [
             {
@@ -35,7 +35,8 @@
           "bodyImpacts": [],
           "reasons": [],
           "evidence": [
-            "data/baseline.json: 40 active stocking assets have eligible NoHeel shapes",
+            "data/baseline.json: 43 active stocking assets have eligible NoHeel shapes",
+            "evidence/cosplay-garter-bunny-support-20261205.json: Sailor_Garter_1 and Bunny_Stocking_1 winners contain foot-weighted NoHeel shapes",
             "evidence/asset-morph-index.json: two shoe assets contain NoHeel; reachable shoe rules write 0.0",
             "evidence/body-morph-impact.json: current female body TRI has no NoHeel, Heel or HighHeel channel"
           ]

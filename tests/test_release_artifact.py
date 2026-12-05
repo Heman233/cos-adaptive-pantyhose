@@ -10,6 +10,8 @@ import zipfile
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 PLUGIN_RELATIVE = Path("SKSE/Plugins/CosAdaptivePantyhose.dll")
+BUILD_PRESET = "msvc-flatrim-release"
+RUNTIME_MARKER = "CosAdaptivePantyhose runtime family: SE+AE"
 
 
 def project_version() -> str:
@@ -40,19 +42,24 @@ def assert_version_marker(test: unittest.TestCase, dll: Path, version: str) -> N
         decoded["ascii"],
         f"Stale 2.0.0 string remains in final DLL: {dll}",
     )
+    test.assertIn(
+        RUNTIME_MARKER,
+        decoded["ascii"],
+        f"SE+AE runtime marker missing from final DLL: {dll}",
+    )
 
 
 class ReleaseArtifactTests(unittest.TestCase):
     def test_built_and_packaged_dlls_contain_the_cmake_version_marker(self) -> None:
         version = project_version()
-        build_dll = WORKSPACE / "build" / "msvc-se-release" / PLUGIN_RELATIVE.name
-        dist_dll = WORKSPACE / "dist" / "Cos专属自适应丝袜" / PLUGIN_RELATIVE
+        build_dll = WORKSPACE / "build" / BUILD_PRESET / PLUGIN_RELATIVE.name
+        dist_dll = WORKSPACE / "dist" / "Adjustable Pantyhose" / PLUGIN_RELATIVE
         assert_version_marker(self, build_dll, version)
         assert_version_marker(self, dist_dll, version)
 
-    def test_candidate_zip_contains_required_runtime_and_documentation_files(self) -> None:
+    def test_candidate_zip_contains_only_core_documentation(self) -> None:
         version = project_version()
-        zip_path = WORKSPACE / "dist" / f"Cos专属自适应丝袜-v{version}.zip"
+        zip_path = WORKSPACE / "dist" / f"Adjustable Pantyhose-v{version}.zip"
         self.assertTrue(zip_path.is_file(), f"Release ZIP is missing: {zip_path}")
         with zipfile.ZipFile(zip_path) as archive:
             required = {
@@ -60,19 +67,45 @@ class ReleaseArtifactTests(unittest.TestCase):
                 "SKSE/Plugins/CosAdaptivePantyhose.pdb",
                 "SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/profile-verification.json",
+                "SKSE/Plugins/CosAdaptivePantyhose/localization/zh-CN.json",
+                "SKSE/Plugins/CosAdaptivePantyhose/localization/en.json",
                 "Documentation/HFA/state.schema.json",
                 "Documentation/HFA/profile-verification.schema.json",
                 "Documentation/HFA/asset-morph-index.json",
                 "Documentation/HFA/profile-verification.json",
+                "Documentation/HFA/cosplay-garter-bunny-support-20261205.json",
                 "Documentation/HFA/rayzar-endpoint-evaluation.json",
+                "Documentation/HFA/RUNTIME-COMPATIBILITY.md",
+                "Documentation/HFA/LOCALIZATION.md",
                 "Documentation/HFA/stage-a-static-gate.json",
-                "Documentation/HFA/LIFECYCLE-TEST-MATRIX.md",
-                "Documentation/HFA/STAGE-A-REPORT.md",
+                "Documentation/HFA/UNINSTALL-SAFETY.md",
+                "Documentation/HFA/USER-MANUAL.md",
+                "Tools/HFAProfileTool/README.md",
+                "README.md",
+                "THIRD-PARTY-NOTICES.md",
                 "LICENSE",
                 "meta.ini",
             }
             names = set(archive.namelist())
             self.assertTrue(required.issubset(names), sorted(required - names))
+            markdown = {name for name in names if name.lower().endswith(".md")}
+            self.assertEqual(
+                markdown,
+                {
+                    "Documentation/HFA/LOCALIZATION.md",
+                    "Documentation/HFA/RUNTIME-COMPATIBILITY.md",
+                    "Documentation/HFA/UNINSTALL-SAFETY.md",
+                    "Documentation/HFA/USER-MANUAL.md",
+                    "README.md",
+                    "THIRD-PARTY-NOTICES.md",
+                    "Tools/HFAProfileTool/README.md",
+                },
+            )
+            release_readme = archive.read("README.md").decode("utf-8")
+            self.assertIn(
+                "https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose",
+                release_readme,
+            )
             meta = archive.read("meta.ini").decode("utf-8")
             self.assertIn(f"version={version}", meta)
             index = json.loads(

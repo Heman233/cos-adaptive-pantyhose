@@ -1,7 +1,7 @@
-# Cos 专属自适应丝袜 v2.4.0 用户操作手册
+# Adjustable Pantyhose v2.5.0 用户操作手册
 
-> 适用版本：`2.4.0`（阶段 A 候选；活动回滚点 `2.3.0`）  
-> 目标运行时：Skyrim Special Edition `1.5.97`  
+> 适用版本：`2.5.0`
+> 目标运行时：Skyrim SE `1.5.97`；已知 Skyrim AE `1.6.317`～`1.6.1179`
 > 适用范围：玩家角色；NPC、随从和生物支持尚未实现
 
 ## 目录
@@ -29,7 +29,8 @@
 
 当前内置的 Cos × Caenarvon profile 包含：
 
-- 179 条已验证 active Cosplay 袜子记录。
+- 186 条已验证 active Cosplay 袜子记录。
+- 43 个 active 袜子资产，对应 43 个 profile AssetKey。
 - 10 条只占 `kModMisc1` 的 Cosplay Bodystocking FormKey。
 - 109 双内置 Cosplay 鞋。
 - 101 双高跟。
@@ -38,14 +39,14 @@
 
 袜子覆盖：
 
-| 来源 | 记录 | Active | Pending |
-|---|---:|---:|---:|
-| `[Caenarvon] Cosplay Pack.esp` | 29 | 26 | 3 |
-| `[Caenarvon] Cosplay Basics.esp` | 142 | 142 | 0 |
-| `[Caenarvon] Cosplay Pack Bunny.esp` | 4 | 2 | 2 |
-| `[Caenarvon] Cosplay Pack Casual.esp` | 6 | 6 | 0 |
-| `[Caenarvon] Sangria.esp` | 2 | 2 | 0 |
-| `[Caenarvon] Phoenix Soul.esp` | 1 | 1 | 0 |
+| 来源 | Active 记录 |
+|---|---:|
+| `[Caenarvon] Cosplay Pack.esp` | 31 |
+| `[Caenarvon] Cosplay Basics.esp` | 142 |
+| `[Caenarvon] Cosplay Pack Bunny.esp` | 4 |
+| `[Caenarvon] Cosplay Pack Casual.esp` | 6 |
+| `[Caenarvon] Sangria.esp` | 2 |
+| `[Caenarvon] Phoenix Soul.esp` | 1 |
 
 鞋履覆盖：Cosplay Pack 25 双、Gala 81 双、Bunny 1 双、Casual 1 双、
 The Thief Master Cosplay 1 双。
@@ -61,7 +62,9 @@ The Thief Master Cosplay 1 双。
 - SKSE Menu Framework
 - 与当前游戏版本匹配的 Address Library
 
-目标游戏版本必须与 DLL 构建匹配。本版以 Skyrim SE `1.5.97` 为首要目标。
+本 DLL 同时包含 SE 1.5.97 与已知 AE 1.6.x 路径。必须使用与精确游戏版本匹配的
+SKSE 和 Address Library。AE 已完成构建适配，但当前本地没有 AE 可执行文件，
+因此 AE 实机加载和外观仍需对应版本用户验证；未知 1.6.x 补丁会被拒绝。
 
 ### 2.2 处理旧提供者
 
@@ -78,8 +81,8 @@ The Thief Master Cosplay 1 双。
 
 1. 关闭游戏和 MO2。
 2. 在 MO2 中选择“从文件安装模组”。
-3. 安装 `Cos专属自适应丝袜-v2.4.0.zip`。
-4. 启用 `Cos 专属自适应丝袜`。
+3. 安装 `Adjustable Pantyhose-v2.5.0.zip`。
+4. 启用 `Adjustable Pantyhose`。
 5. 确保旧 AdeptivePantyhose 两个提供者保持停用。
 6. 启动游戏并读取一个测试存档。
 
@@ -91,7 +94,7 @@ The Thief Master Cosplay 1 双。
 
 1. 穿受支持的 Cos 袜子。
 2. 穿一双内置 Cosplay 鞋。
-3. 打开 `SKSE Menu Framework → Cos 专属自适应丝袜 → 鞋子管理`。
+3. 打开 `SKSE Menu Framework → Adjustable Pantyhose → 鞋子管理 / Shoe Management`。
 4. 检查“适配档案”是否为 `cos-caenarvon`。
 5. 检查“匹配来源”是否为 `formkey`。
 6. 换鞋、换袜或读档后，插件会自动重新求值。
@@ -127,18 +130,20 @@ The Thief Master Cosplay 1 双。
 用于内置 profile 没有识别到的外部鞋，或需要玩家覆盖时：
 
 1. 穿好需要校准的袜子和鞋。
-2. 点击“学习 / 校准当前鞋”。
+2. 点击“学习 / 校准”。
 3. 调整一个或多个 morph 通道，直到袜子脚背、脚趾和后跟贴合。
 4. 点击“保存并关闭”。
 
 插件会把当前鞋的 FormKey、EditorID、名称、ARMA 模型和校准值写入
 `overrides.json`。
 
-如果当前鞋是未知鞋，默认不会自动猜测高跟或平底值。
+如果当前鞋是未知鞋，插件默认进入手动适配：保留当前总体 morph，直接显示已验证
+profile 的通道，不会自动猜成平底或高跟。调整滑块后会建立预览，点击
+“保存并关闭”后形成该鞋的玩家覆盖。
 
 ### 4.3 撤销与关闭
 
-- “撤销未保存调整”恢复保存前的值。
+- “撤销”恢复保存前的值。
 - “保存并关闭”持久化当前校准并关闭菜单。
 - 直接关闭菜单会撤销尚未保存的预览。
 
@@ -147,7 +152,7 @@ The Thief Master Cosplay 1 双。
 这是危险操作区：
 
 - 内置鞋：恢复默认值。若没有玩家覆盖，只继续使用内置值。
-- 外部鞋：删除玩家注册。之后会重新变为“未注册”，默认不写入。
+- 外部鞋：删除玩家注册。之后会重新进入“未注册/手动适配”状态。
 
 该操作会立即删除当前鞋对应的玩家设置。
 
@@ -199,18 +204,20 @@ The Thief Master Cosplay 1 双。
 
 - 数值变化但外观变化很小：当前袜子、鞋子、视角或动画下该 morph 视觉差异较小。
 - 数值完全不变：检查当前 profile、SKEE 日志、模型刷新和当前袜子是否具备对应 shape。
-- 未知鞋完全不写入：这是默认安全行为，需要先“学习 / 校准当前鞋”。
+- 未知鞋进入手动适配但没有滑块：检查当前袜子是否匹配已验证 profile；正常情况下
+  应直接显示该 profile 的全部通道。
 
 ## 6. 外部鞋校准
 
-默认未知鞋策略是“未知鞋不写入 morph”，用于避免把高跟鞋误判为平底，或沿用上一双鞋。
+默认未知鞋策略是“手动适配”。插件保留当前总体 morph，并直接显示已验证 profile
+的通道；它不会把未知鞋猜成平底或高跟。
 
 推荐流程：
 
 1. 穿好受支持袜子。
 2. 穿外部鞋。
 3. 确认菜单显示“未解析”或“未注册”。
-4. 点击“学习 / 校准当前鞋”。
+4. 直接调整已经显示出的 profile 通道；如当前值尚未载入预览，可点击“学习 / 校准”。
 5. 观察袜子脚背、脚趾、后跟和鞋底。
 6. 直接微调“丝袜角度（NoHeel）”或其他 profile 通道，直到外观合适。
 7. 点击“保存并关闭”。
@@ -224,13 +231,13 @@ The Thief Master Cosplay 1 双。
 - **自动选择（推荐）**：按 profile 精确度、优先级和当前袜履匹配。
 - **指定 profile**：优先使用用户选择的档案；不匹配时回退自动选择并记录原因。
 
-“重新载入档案”用于扫描：
+“重新载入”用于扫描：
 
 ```text
 SKSE/Plugins/CosAdaptivePantyhose/profiles/
 ```
 
-下拉框显示当前自动匹配方式；“重新载入档案”按钮位于下拉框下一行，不会被菜单
+下拉框显示当前自动匹配方式；“重新载入”按钮位于下拉框下一行，不会被菜单
 右缘裁切。
 
 档案表显示：
@@ -271,40 +278,57 @@ profile 才会自动写入：
 
 ## 9. 设置页
 
-### 9.1 菜单内实时预览
+### 9.1 菜单语言
+
+菜单默认使用 English，并可切换简体中文。语言选择会写入 `settings.ini` 的
+`Language` 字段。
+
+语言文件位于：
+
+```text
+SKSE/Plugins/CosAdaptivePantyhose/localization/
+```
+
+可以增加 JSON 翻译文件或覆盖内置 `zh-CN.json`、`en.json`。损坏文件、未知语言
+或缺少键时优先回退 English，再回退简体中文，不影响鞋袜适配。
+
+菜单正文和活动记录会自动换行；长名称、FormKey 和警告可以通过可伸缩表格列或
+悬停完整文本查看，不要求横向滚动。
+
+### 9.2 菜单内实时预览
 
 - 开启：拖动滑块后立即尝试刷新模型。
 - 关闭：保留未保存值，但不在菜单内实时刷新。
 
 无论开关状态，点击“保存并关闭”都会保存并应用。
 
-### 9.2 启用玩家覆盖
+### 9.3 启用玩家覆盖
 
 关闭后暂时不使用 `overrides.json` 中的逐鞋玩家设置。
 
 文件不会被删除，重新开启后继续生效。
 
-### 9.3 启用内置数据
+### 9.4 启用内置数据
 
 关闭后暂停受 `builtIn=true` 标记的内置 profile，例如 `cos-caenarvon`。
 
 用户自建 profile 还必须通过 `profile-verification.json` 中的 SHA256 绑定验证。
 
-### 9.4 调试日志
+### 9.5 调试日志
 
 开启后记录更详细的 profile、解析来源、置信度、脚部状态和通道信息。
 
-### 9.5 未知鞋策略
+### 9.6 未知鞋策略
 
 | 策略 | 行为 | 建议 |
 |---|---|---|
-| 未知鞋不写入 | 清除旧贡献，不猜测值 | 默认推荐 |
-| 仅允许手动校准 | 等待玩家学习当前鞋 | 保守使用 |
+| 手动适配 | 保留当前 morph，显示 profile 通道；用户调整并保存 | 默认推荐 |
+| 不自动适配 | 不自动写入，但仍保留手动校准入口 | 明确不需要自动处理时 |
 | 显式按平底 | 所有未知鞋使用平底状态 | 只适用于确认鞋型 |
 | 显式按高跟 | 所有未知鞋使用高跟状态 | 风险较高 |
 | 保留上次状态 | 沿用上一次脚部状态 | 仅用于明确理解后果时 |
 
-### 9.6 配置目录
+### 9.7 配置目录
 
 点击“打开配置目录”可查看：
 
@@ -315,6 +339,7 @@ profile 才会自动写入：
 - `overrides.json`
 - `settings.ini`
 - `profiles/`
+- `localization/`
 - `.bak` 和迁移备份
 
 ## 10. 玩家覆盖和升级迁移
@@ -356,10 +381,10 @@ morph，因此推荐先在菜单中执行安全卸载。
 入口：
 
 ```text
-SKSE Menu Framework → Cos 专属自适应丝袜 → 设置 → 安全卸载
+SKSE Menu Framework → Adjustable Pantyhose → 设置 → 安全卸载
 ```
 
-点击“一键安全卸载（清理并暂停写入）”后会：
+点击“安全卸载”后会：
 
 1. 收集本插件已知的全部 morph 通道。
 2. 对当前玩家逐个执行绝对零值写入和 `ClearMorph`。
@@ -431,7 +456,7 @@ Documentation/HFA/UNINSTALL-SAFETY.md
 - SKSE Menu Framework 是否安装并加载。
 - `SKSE/Plugins/CosAdaptivePantyhose.dll` 是否是当前 profile winner。
 - SKSE 日志是否显示插件加载成功。
-- 游戏版本是否为 DLL 支持的 `1.5.97`。
+- 游戏版本是否为 DLL 支持的 `1.5.97` 或 `1.6.317`～`1.6.1179`。
 
 ### 13.2 显示“SKEE BodyMorph 不可用”
 
@@ -448,7 +473,7 @@ profile 匹配状态。
 
 ### 13.5 当前鞋未注册
 
-这是默认安全状态。使用“学习 / 校准当前鞋”创建玩家设置。
+这是默认安全状态。使用“学习 / 校准”创建玩家设置。
 
 ### 13.6 模型路径已变化
 
@@ -460,9 +485,10 @@ profile 匹配状态。
 
 ### 13.8 换鞋后沿用上一双鞋的值
 
-默认未知鞋策略会清除旧贡献，不应沿用。检查：
+默认未知鞋策略会保留当前总体 morph，等待用户校准。检查：
 
 - 当前策略是否为“保留上次状态”。
+- 是否还未为当前未知鞋保存手动适配。
 - 当前鞋是否意外匹配了 FormKey/资产/关键词规则。
 - 调试日志中的解析来源。
 
@@ -481,8 +507,9 @@ profile 匹配状态。
 
 - 只处理玩家；NPC、随从和生物尚未支持。
 - 不实时解析任意鞋 NIF。
-- 未知鞋默认不猜值。
-- 5 条 Bunny Stocking 因大小写资产冲突保持禁用。
+- 未知鞋默认进入手动适配，不猜平底或高跟；首次使用需要用户调整并保存。
+- `Sailor_Garter_1` 与五条 Bunny Stocking 已在 v2.4.1 按当前 VFS winner
+  重新启用；仍需用户对目标七条记录完成本轮光脚/穿鞋实机复验。
 - 多个第三方插件同时写同一 morph 时只做有限冲突检测。
 - AE/VR 没有作为本版实机验收目标。
 - 静态构建和测试不能替代光脚、鞋型、HDT-SMP、动画和长时间性能验收。
@@ -499,7 +526,6 @@ SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 SKSE/Plugins/CosAdaptivePantyhose/settings.ini
 SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json
 Documentation/HFA/UNINSTALL-SAFETY.md
-Documentation/HFA/V2-RELEASE-REPORT.md
 ```
 
 ### 15.2 日志
@@ -532,8 +558,11 @@ safe-uninstall
 
 ## 验证边界
 
-本手册描述 v2.4.0 阶段 A 候选功能；当前活动回滚点为 v2.3.0。v2.1.0 的一键安全
+本手册描述 v2.5.0 当前功能。v2.1.0 的一键安全
 卸载已由用户实机确认正常；v2.1.1 完成了菜单布局和脚部状态语义修复。v2.2.0
 扩展 Cosplay 数据，v2.3.0 完成版本、通道账本、碰撞索引和生命周期诊断。v2.4.0
-增加外部 profile 验证索引、Bodystocking 槽位和 Rayzar 诊断证据。光脚外观、外部鞋
-校准、玩家覆盖跨进程恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需用户实机验收。
+增加 SE+AE flatrim 构建、外部 profile 验证索引、Bodystocking 槽位和 Rayzar
+诊断证据；v2.4.1 修复 `Sailor_Garter_1` 与五条 Bunny Stocking 的 profile
+缺口。v2.5.0 增加产品更名、中文/English 菜单本地化和长文本防裁切布局。
+AE 实机、v2.5.0 菜单语言切换与长文本显示、外部鞋校准、玩家覆盖
+跨进程恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需对应环境验收。

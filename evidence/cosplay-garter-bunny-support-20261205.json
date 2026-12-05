@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "kind": "cosplayStockingSupportEvidence",
+  "generatedAtUtc": "2026-12-05T07:05:16.958145+00:00",
+  "sourceProfile": "中配着色器 - SexLab P+ 测试",
+  "runtimeTarget": {
+    "game": "Skyrim Special Edition",
+    "version": "1.5.97",
+    "scope": "player"
+  },
+  "channel": {
+    "name": "NoHeel",
+    "direction": "descending",
+    "flatEndpoint": 1.0,
+    "highHeelEndpoint": 0.0,
+    "collision": "none",
+    "bodyImpacts": []
+  },
+  "assets": [
+    {
+      "assetKey": "[Caenarvon] Cosplay Pack.esp|Sailor_Garter_1",
+      "records": [
+        {
+          "key": "[Caenarvon] Cosplay Pack.esp|0008CA",
+          "name": "角色扮演 吊带长筒袜 - 真丝款",
+          "editorId": "aCPSailorGarter2"
+        },
+        {
+          "key": "[Caenarvon] Cosplay Pack.esp|000E0C",
+          "name": "角色扮演 吊袜带长筒袜 - 薄纱款",
+          "editorId": "aCPSailorGarter"
+        }
+      ],
+      "nif": {
+        "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_Garter_1.nif",
+        "bytes": 2163264,
+        "sha256": "B050833DBAFE490C3B22E45AE5D272D10272C1D1AF1C0559A51571C6CF87D3F5"
+      },
+      "tri": {
+        "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Sailor_Garter.tri",
+        "bytes": 4707593,
+        "sha256": "DBDC4D1E1A90678B591CD86BF10D815A7E1AC2BF1AE9EF5DC61CE4269D39EB56"
+      },
+      "eligibleShape": {
+        "name": "acc_stocking",
+        "vertices": 5548,
+        "triangles": 10556,
+        "footVertices": 2506,
+        "hasNoHeel": true
+      },
+      "nonEligibleShapes": [
+        "acc_garter",
+        "acc_garterClip",
+        "acc_garterlace",
+        "Thighs"
+      ],
+      "sliderSet": {
+        "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack - hdt SMP (CBBE 3BA)\\CalienteTools\\BodySlide\\SliderSets\\[Caenarvon] Cosplay Schooldays 3BA.osp",
+        "name": "[Caenarvon] Cosplay Sailor Garter (3BA)",
+        "sliderLine": 570,
+        "target": "acc_stocking",
+        "invert": false
+      },
+      "classification": "verified_static"
+    },
+    {
+      "assetKeys": [
+        "[Caenarvon] Cosplay Pack Bunny.esp|Bunny_Stocking_1",
+        "[Caenarvon] Cosplay Pack.esp|bunny_stocking_1"
+      ],
+      "records": [
+        {
+          "key": "[Caenarvon] Cosplay Pack Bunny.esp|000DB0",
+          "name": "Cosplay Bunny Stocking",
+          "editorId": "aCPBunnyStocking"
+        },
+        {
+          "key": "[Caenarvon] Cosplay Pack Bunny.esp|000DC2",
+          "name": "Cosplay Bunny Stocking Fishnet",
+          "editorId": "aCPBunnyStocking2"
+        },
+        {
+          "key": "[Caenarvon] Cosplay Pack.esp|00088F",
+          "name": "角色扮演 吊带长筒袜 - 渔网款",
+          "editorId": "aCPBunnyStocking2"
+        },
+        {
+          "key": "[Caenarvon] Cosplay Pack.esp|000890",
+          "name": "角色扮演 吊带长筒袜 - 条纹款",
+          "editorId": "aCPBunnyStocking3"
+        },
+        {
+          "key": "[Caenarvon] Cosplay Pack.esp|000DF1",
+          "name": "角色扮演 吊袜带长筒袜 - 蕾丝款",
+          "editorId": "aCPBunnyStocking"
+        }
+      ],
+      "nif": {
+        "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\overwrite\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking_1.nif",
+        "bytes": 979838,
+        "sha256": "E9862ADBA859A373E3FBB836F5CAF5D0155BA28C2E12E923B2FBE38079011F30"
+      },
+      "tri": {
+        "winnerPath": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\meshes\\Caenarvon\\Cosplay\\Bunny_Stocking.tri",
+        "bytes": 1166058,
+        "sha256": "9883B532F89577874CD3ACF21698BD9728ED1FFABF5E31834BD80C49D85AB1A6"
+      },
+      "eligibleShape": {
+        "name": "3_stocking",
+        "vertices": 9742,
+        "triangles": 18596,
+        "footVertices": 3210,
+        "hasNoHeel": true
+      },
+      "sliderSet": {
+        "path": "D:\\iniRePather-Skyrim\\Mod Organizer 2\\mods\\【服装】Cosplay Pack Bunny（兔女郎）\\CalienteTools\\BodySlide\\SliderSets\\[Caenarvon] Cosplay Bunny 3BA.osp",
+        "name": "[Caenarvon] Cosplay Bunny Stocking (3BA)",
+        "sourceFileLine": 5344,
+        "shapeLine": 5489,
+        "noHeelLine": 5493,
+        "target": "3_stocking",
+        "invert": false
+      },
+      "pathCollision": {
+        "status": "resolved_to_current_winner_pair",
+        "reason": "The case-insensitive NIF and TRI winners both resolve to the Bunny provider's 3_stocking asset, and the existing TRI morph indices fit the inspected NIF vertex count."
+      },
+      "classification": "verified_static"
+    }
+  ],
+  "prePatchRuntimeObservation": {
+    "log": "C:\\Users\\HEMAN\\Documents\\My Games\\Skyrim Special Edition\\SKSE\\CosAdaptivePantyhose.log",
+    "examples": [
+      "2026-12-05 14:39:06.559 stocking='[Caenarvon] Cosplay Pack.esp|000E0C' profile='' applicable=false channels=0",
+      "2026-12-05 14:40:04.822 stocking='[Caenarvon] Cosplay Pack.esp|0008CA' profile='' applicable=false channels=0"
+    ]
+  },
+  "limitations": [
+    "No game process was started while creating this evidence.",
+    "The updated profile still requires a separate SE 1.5.97 player barefoot/shoe runtime verification.",
+    "No AE, NPC, or unrelated asset result is implied."
+  ]
+}

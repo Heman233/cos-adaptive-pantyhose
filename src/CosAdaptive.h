@@ -17,8 +17,12 @@ class TESObjectARMO;
 namespace CosAdaptive {
 
 inline constexpr std::string_view kPluginVersion = COS_ADAPTIVE_PANTYHOSE_VERSION;
+inline constexpr std::string_view kPluginRuntimeFamily =
+    COS_ADAPTIVE_PANTYHOSE_RUNTIME_FAMILY;
 inline constexpr std::string_view kPluginVersionMarker =
     "CosAdaptivePantyhose version marker: " COS_ADAPTIVE_PANTYHOSE_VERSION;
+inline constexpr std::string_view kPluginRuntimeMarker =
+    COS_ADAPTIVE_PANTYHOSE_RUNTIME_MARKER;
 inline constexpr std::string_view kNoHeelMorph = "NoHeel"sv;
 inline constexpr std::string_view kProfileVerificationFile = "profile-verification.json"sv;
 
@@ -36,8 +40,9 @@ struct Settings {
     bool builtInData = true;
     bool debugLogging = true;
     bool safeUninstallMode = false;
+    std::string language = "en";
     std::string preferredProfile;
-    UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kUnresolvedNoWrite;
+    UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kManualRequired;
 };
 
 enum class SettingId {
@@ -45,6 +50,7 @@ enum class SettingId {
     kUserOverrides,
     kBuiltInData,
     kDebugLogging,
+    kLanguage,
     kPreferredProfile,
     kUnknownShoeStrategy,
 };
@@ -187,6 +193,7 @@ struct Snapshot {
     std::string conflictProvider;
     bool stockingApplicable = false;
     bool previewActive = false;
+    bool manualCalibrationRequired = false;
     bool profileVerified = false;
     bool currentHasNoheel = false;
     bool currentPathChanged = false;
@@ -245,6 +252,7 @@ public:
     void DeleteOverride();
     void ForceApply();
     void SetSetting(SettingId a_setting, bool a_value);
+    void SetLanguage(std::string_view a_language);
     void SetPreferredProfile(std::string_view a_profileId);
     void SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy);
     void ReloadProfiles();

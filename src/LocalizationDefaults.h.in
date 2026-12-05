@@ -1,0 +1,31 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+namespace CosAdaptive::Localization::Defaults {
+
+inline constexpr std::array<unsigned char, @COS_LOCALIZATION_ZH_BYTES@> kChineseJsonBytes{
+    @COS_LOCALIZATION_ZH_BYTES_DATA@
+};
+inline constexpr std::array<unsigned char, @COS_LOCALIZATION_EN_BYTES@> kEnglishJsonBytes{
+    @COS_LOCALIZATION_EN_BYTES_DATA@
+};
+
+[[nodiscard]] inline auto ChineseJson() noexcept -> std::string_view
+{
+    return {
+        reinterpret_cast<const char*>(kChineseJsonBytes.data()),
+        kChineseJsonBytes.size(),
+    };
+}
+
+[[nodiscard]] inline auto EnglishJson() noexcept -> std::string_view
+{
+    return {
+        reinterpret_cast<const char*>(kEnglishJsonBytes.data()),
+        kEnglishJsonBytes.size(),
+    };
+}
+
+}  // namespace CosAdaptive::Localization::Defaults

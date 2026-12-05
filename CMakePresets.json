@@ -27,7 +27,21 @@
       "displayName": "MSVC Release (Skyrim SE 1.5.97)",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "ENABLE_SKYRIM_SE": "ON",
+        "ENABLE_SKYRIM_AE": "OFF",
+        "ENABLE_SKYRIM_VR": "OFF"
+      }
+    },
+    {
+      "name": "msvc-flatrim-release",
+      "displayName": "MSVC Release (Skyrim SE 1.5.97 + AE 1.6.x)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ENABLE_SKYRIM_SE": "ON",
+        "ENABLE_SKYRIM_AE": "ON",
+        "ENABLE_SKYRIM_VR": "OFF"
       }
     }
   ],
@@ -35,6 +49,10 @@
     {
       "name": "msvc-se-release",
       "configurePreset": "msvc-se-release"
+    },
+    {
+      "name": "msvc-flatrim-release",
+      "configurePreset": "msvc-flatrim-release"
     }
   ]
 }

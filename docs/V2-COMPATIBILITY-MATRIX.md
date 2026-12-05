@@ -1,20 +1,20 @@
 # v2.x 行为兼容矩阵（阶段 A）
 
 > 更新日期：2026-12-05  
-> 当前基线：v2.3.0 活动；v2.4.0 阶段 A 候选  
-> 目标运行时：Skyrim SE 1.5.97  
-> 状态：静态契约已实现；实机验收待用户执行
+> 当前基线：v2.4.1 补丁发布；v2.3.0、v2.2.0 停用保留
+> 目标运行时：Skyrim SE 1.5.97；已知 Skyrim AE 1.6.317～1.6.1179
+> 状态：SE 保留运行时证据；AE 单 DLL 已构建，AE 实机待验证
 
 ## 1. v1 行为必须保持
 
 | 场景 | v1.1.0 | v2.0 契约 | 静态证据 |
 |---|---|---|---|
-| 179 条 active Cosplay 袜子记录 | `NoHeel` 适配 | 内置 `cos-caenarvon` profile 精确 FormKey 匹配 | 数据与资产检查 |
-| 5 条 pending Bunny | 不命中 | 不进入内置 profile 的 active 键 | `test_builtin_profile_preserves_v1_selection_and_shoe_mapping` |
+| 186 条 active Cosplay 袜子记录 | `NoHeel` 适配 | 内置 `cos-caenarvon` profile 精确 FormKey 匹配 | 数据与资产检查 |
+| 2 条 `Sailor_Garter` + 5 条 Bunny | v2.4.1 修复 | 当前 VFS winner 含脚部 `NoHeel`，进入 active profile | `test_cosplay_garter_bunny_support.py` |
 | 101 条内置高跟 | `NoHeel=0.0` | `heelElevation=1.0` → `NoHeel=0.0` | 同上 |
 | 8 条内置平底 | `NoHeel=1.0` | `heelElevation=0.0` → `NoHeel=1.0` | 同上 |
 | 光脚穿受支持袜子 | `NoHeel=1.0` | 光脚使用 profile 的 `heelElevation=0.0` | `test_noheel_channel_preserves_barefoot_and_high_heel_endpoints` |
-| 外部未注册鞋 | 不猜值 | `unresolved_no_write`，清除本插件旧贡献 | 代码契约与日志 |
+| 外部未注册鞋 | 不猜值 | 默认 `manual_required`：保留当前总体 morph，显示 profile 通道，用户调整后保存 | 代码契约与实机日志 |
 | 玩家已注册外部鞋 | v1 `noheel` | 迁移为 `channels.NoHeel`，数值原样保留 | `test_v1_noheel_is_preserved_as_v2_channel` |
 | 换鞋/换袜/读档 | 重新求值 | 保留事件、读档、新游戏和短任务合并 | 代码契约；运行时待验 |
 | 10 条只占 `slot48` 的 Bodystocking | 旧选择器漏配 | `kCalves + kModMisc1` 双槽位匹配 | `test_bodystocking_slot_keys_and_slots_are_present` |
@@ -42,7 +42,8 @@
 | 项目 | v2.0 状态 |
 |---|---|
 | NPC/随从 | 阶段 B；未实现 |
-| AE/VR | 架构保留，未实机构建/验收；不标记 ready |
+| AE 1.6.x | 已构建 SE+AE 单 DLL；本地无 AE 可执行文件，不标记 AE ready |
+| VR | 明确不支持 |
 | 运行期实时解析任意 NIF | 不做 |
 | 离线鞋履几何 | 只读结构检查；无 Feet/鞋壳时 unsupported，不猜高度 |
 | 同 morph 多提供者 | 检测旧 AdeptivePantyhose DLL；不做任意第三方自动仲裁 |
@@ -65,7 +66,7 @@
 
 - 光脚、低跟、中跟、高跟四项视觉检查。
 - 内置高跟/平底至少各一双。
-- 外部未知鞋不写入。
+- 外部未知鞋进入手动适配，显示 profile 通道且不猜平底/高跟；调整后保存覆盖。
 - 学习当前鞋、逐通道预览、撤销、保存并关闭。
 - 退出进程后读档恢复玩家覆盖。
 - 换鞋、换袜、读档、新游戏。
