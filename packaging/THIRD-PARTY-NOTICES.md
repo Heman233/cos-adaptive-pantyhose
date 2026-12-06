@@ -1,27 +1,52 @@
-# Third-party notices
+# Third-Party Notices
+
+## Adjustable Pantyhose
+
+Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
+
+The project is licensed under GNU GPL version 3 or later
+(`GPL-3.0-or-later`). The complete license text is provided as `LICENSE.txt`.
+Corresponding source and build configuration:
+
+```text
+https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+```
+
+## CommonLibSSE-NG
+
+- Version: `7.5.4`
+- Commit: `c5424463bba9af0d75cde8640ba7ddd4cacb9e39`
+- Upstream: `https://github.com/alandtse/CommonLibSSE-NG`
+- License: `GPL-3.0-or-later` with the Modding Exception and the GPL-3.0 Linking
+  Exception (with Corresponding Source).
+- Full text in this package:
+  - `LICENSES/CommonLibSSE-NG/COPYING.txt`
+  - `LICENSES/CommonLibSSE-NG/EXCEPTIONS.md`
+  - `LICENSES/CommonLibSSE-NG/LICENSE-MIT.txt`
+  - `LICENSES/CommonLibSSE-NG/README.md`
+
+CommonLibSSE-NG states that a plugin statically linking it forms a combined work and
+must itself be licensed under GPL-3.0-or-later or another GPL-compatible license.
 
 ## SKSE Menu Framework header
 
-`vendor/SKSEMenuFramework/include/SKSEMenuFramework.h`
-
-- Source: local SKSE Menu Framework 3 example header
+- File: `vendor/SKSEMenuFramework/include/SKSEMenuFramework.h`
 - License: MIT
 - Copyright: 2024 Thiago Kaique
-- SHA256: `27D777446505FCF4D1D4D42C57BEA953962B2C17B9E028E4D55C6F6545AC5E65`
-- Full license: `vendor/SKSEMenuFramework/LICENSE`
+- Header SHA256: `27D777446505FCF4D1D4D42C57BEA953962B2C17B9E028E4D55C6F6545AC5E65`
+- Full license in this package:
+  `LICENSES/SKSEMenuFramework/LICENSE.txt`
 
 ## SKEE BodyMorph interface header
 
-`vendor/SKEE/include/IPluginInterface.h`
-
-- Source: local RaceMenu/SKEE public interface header used by the previously validated
-  AdeptivePantyhose compatibility build
+- File: `vendor/SKEE/include/IPluginInterface.h`
+- Purpose: ABI-compatible SKEE interface exchange.
 - Header SHA256: `8A540CCD921A147D01509388ADB41C3417FEDEE9BF2854AF645AB747BAD73FAA`
-- The header is included for ABI-compatible interface exchange and is not redistributed
-  as a separate runtime DLL.
+- The header is not accompanied by a separate runtime DLL in this package.
 
-## Build dependencies
+## Other build dependencies
 
-CommonLibSSE-NG, nlohmann-json, SimpleIni, spdlog and their transitive dependencies are
-compile-time/link-time dependencies obtained from the pinned workspace toolchain. Their
-license files remain in the corresponding package/tool directories.
+`nlohmann-json`, `SimpleIni`, `spdlog` and their transitive dependencies are obtained
+through the pinned vcpkg baseline recorded in `vcpkg.json`. Their license terms remain
+in effect; this notice does not relicense those components. The stored copyright texts
+for direct dependencies are included under `LICENSES/vcpkg/`.

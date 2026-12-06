@@ -556,6 +556,9 @@ safe-uninstall
 - 是否使用外部 `overrides.json`
 - 是否同时启用了旧 AdeptivePantyhose DLL
 
+可直接复制的问题报告模板，以及版本选择、前置依赖、旧原作版本线和评论区高频问答，
+维护在源码仓库的 `docs/comment-support/` 目录；这些答复资料不依赖游戏运行。
+
 ## 验证边界
 
 本手册描述 v2.5.0 当前功能。v2.1.0 的一键安全
@@ -564,5 +567,6 @@ safe-uninstall
 增加 SE+AE flatrim 构建、外部 profile 验证索引、Bodystocking 槽位和 Rayzar
 诊断证据；v2.4.1 修复 `Sailor_Garter_1` 与五条 Bunny Stocking 的 profile
 缺口。v2.5.0 增加产品更名、中文/English 菜单本地化和长文本防裁切布局。
-AE 实机、v2.5.0 菜单语言切换与长文本显示、外部鞋校准、玩家覆盖
-跨进程恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需对应环境验收。
+用户已在 SE 1.5.97 实机验收菜单语言切换、未知鞋实时预览/保存校准、换鞋恢复和
+实际字体下的长文本布局。AE 实机、玩家覆盖跨进程恢复、HDT-SMP、OAR-IED 和
+完整视觉矩阵仍需对应环境验证。

@@ -10,6 +10,23 @@
 https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
 ```
 
+## 许可证与对应源码
+
+Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
+
+本插件以 **GPL-3.0-or-later** 发布。完整许可证文本位于包内
+`LICENSE.txt`。CommonLibSSE-NG 的 GPL 文本、附加例外、历史 MIT 部分和
+SKSE Menu Framework 的 MIT 许可证位于 `LICENSES/` 目录。
+
+本程序是自由软件：你可以依据 GNU 通用公共许可证重新分发和/或修改它，
+条款版本为第 3 版或任何更高版本。本程序不提供任何担保；详见 `LICENSE.txt`。
+
+对应源码、构建配置和开发历史：
+
+```text
+https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+```
+
 完整用户操作说明：
 
 ```text

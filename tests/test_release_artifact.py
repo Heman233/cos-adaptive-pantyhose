@@ -84,6 +84,21 @@ class ReleaseArtifactTests(unittest.TestCase):
                 "README.md",
                 "THIRD-PARTY-NOTICES.md",
                 "LICENSE",
+                "LICENSE.txt",
+                "LICENSES/CommonLibSSE-NG/COPYING.txt",
+                "LICENSES/CommonLibSSE-NG/EXCEPTIONS.md",
+                "LICENSES/CommonLibSSE-NG/LICENSE-MIT.txt",
+                "LICENSES/CommonLibSSE-NG/README.md",
+                "LICENSES/SKSEMenuFramework/LICENSE.txt",
+                "LICENSES/vcpkg/directxmath.txt",
+                "LICENSES/vcpkg/directxtk.txt",
+                "LICENSES/vcpkg/fmt.txt",
+                "LICENSES/vcpkg/nlohmann-json.txt",
+                "LICENSES/vcpkg/rapidcsv.txt",
+                "LICENSES/vcpkg/simpleini.txt",
+                "LICENSES/vcpkg/spdlog.txt",
+                "LICENSES/vcpkg/toml11.txt",
+                "LICENSES/vcpkg/xbyak.txt",
                 "meta.ini",
             }
             names = set(archive.namelist())
@@ -99,6 +114,8 @@ class ReleaseArtifactTests(unittest.TestCase):
                     "README.md",
                     "THIRD-PARTY-NOTICES.md",
                     "Tools/HFAProfileTool/README.md",
+                    "LICENSES/CommonLibSSE-NG/README.md",
+                    "LICENSES/CommonLibSSE-NG/EXCEPTIONS.md",
                 },
             )
             release_readme = archive.read("README.md").decode("utf-8")
@@ -106,6 +123,15 @@ class ReleaseArtifactTests(unittest.TestCase):
                 "https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose",
                 release_readme,
             )
+            self.assertIn("GPL-3.0-or-later", release_readme)
+            self.assertNotIn("The plugin source is provided under the MIT License", release_readme)
+            license_text = archive.read("LICENSE.txt").decode("utf-8")
+            self.assertIn("GNU GENERAL PUBLIC LICENSE", license_text)
+            self.assertIn("Version 3, 29 June 2007", license_text)
+            self.assertNotIn("MIT License", license_text)
+            third_party = archive.read("THIRD-PARTY-NOTICES.md").decode("utf-8")
+            self.assertIn("c5424463bba9af0d75cde8640ba7ddd4cacb9e39", third_party)
+            self.assertIn("GPL-3.0-or-later", third_party)
             meta = archive.read("meta.ini").decode("utf-8")
             self.assertIn(f"version={version}", meta)
             index = json.loads(

@@ -1,0 +1,206 @@
+[center][size=6][b]Adjustable Pantyhose[/b][/size]
+[size=4]Cos 自适应丝袜 / Skyrim SE/AE[/size]
+[b]版本 2.5.0[/b][/center]
+
+[size=5][b]特别声明与开源信息[/b][/size]
+
+首先感谢原作者 [b]CharleneHoo[/b] 的授权二次创作！
+
+[color=#FFB000][b]授权声明：[/b][/color] 我们已获得原作者 CharleneHoo 的明确许可，制作并发布此二创分支。
+
+本作是 CharleneHoo 原作思路的独立二创分支。核心功能目标与原版接近，主要提供当前版本的数据适配、菜单操作和安全卸载实现。
+
+本模组源码与问题追踪：
+
+[url=https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose]https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose[/url]
+
+[b]Adjustable Pantyhose[/b] 是一个 Skyrim SE/AE 的 SKSE 插件，用于在赤脚、平底鞋和高跟鞋状态下调整受支持的 Cos/Caenarvon 丝袜 morph。它仅通过 RaceMenu/SKEE BodyMorph 写入，不修改源 NIF、TRI、ESP/ESL 或存档文件。
+
+这是一个兼容与适配附加组件，不是服装包，不包含任何丝袜、鞋子、身体网格或服装资产。
+
+[hr]
+
+[size=5][b]1. 前置要求[/b][/size]
+
+[list]
+[*][b]游戏：[/b] Skyrim Special Edition 或 Skyrim Anniversary Edition。
+[*][b]SKSE：[/b] 必须与游戏版本完全匹配。
+[*][b]Address Library：[/b] 必须与游戏版本完全匹配。SE 通常使用 `version-1-5-97-0.bin`；AE 需要对应的 `versionlib-1-6-xxx-0.bin`。
+[*][b]RaceMenu / SKEE：[/b] 启用 RaceMenu，且 SKEE BodyMorph v4 可用。
+[*][b]SKSE Menu Framework：[/b] 游戏内菜单、手动校准、预览和配置控制需要它。
+[*][b]对应服装包的原始资产：[/b] 安装你要使用的丝袜或鞋子所对应的 Cos/Caenarvon 服装包。内置配置覆盖主包、Basics、Bunny、Casual、Gala 和 The Thief Master Cosplay 中已验证的资产，但仍需对应源包。
+[*][b]v2.5.0 不支持：[/b] NPC/随从、AutoProbe、自动兼容数据库和 Skyrim VR。
+[/list]
+
+[color=#FF6666][b]缺少正确的 SKSE、Address Library、RaceMenu/SKEE 或对应服装资产时，插件无法按预期工作。[/b][/color]
+
+[hr]
+
+[size=5][b]2. 重要兼容性警告[/b][/size]
+
+[color=#FF6666][b]请勿与 CharleneHoo 的原版 DLL 同时启用；两者请二选一。[/b][/color]
+
+本模组与原版会写入相同的 Actor morph 通道。安装前请禁用旧版 `AdeptivePantyhose_SE.dll`、旧 OAR-IED 兼容 DLL 或其他使用相同 morph 命名空间的提供者，不要让多个插件重复写入相同通道。
+
+[hr]
+
+[size=5][b]3. 安装[/b][/size]
+
+推荐使用 Mod Organizer 2。
+
+[list=1]
+[*]安装并启用全部前置依赖。
+[*]确认 CharleneHoo 原版 DLL 及其他旧 morph 提供者已停用。
+[*]在 MO2 中选择「从文件安装」，安装 `Adjustable Pantyhose-v2.5.0.zip`。
+[*]启用 `Adjustable Pantyhose`。
+[*]发布包只包含一个 SE+AE flatrim 通用 DLL，不提供单独 SE-only 包。
+[*]包内没有 ESP/ESL，不需要插件排序条目。
+[*]启动游戏并加载存档。确认日志报告插件版本、运行时系列、`DataLoaded`、SKEE BodyMorph 和事件注册。
+[/list]
+
+[b]升级或重装前请备份：[/b]
+
+[code]SKSE/Plugins/CosAdaptivePantyhose/settings.ini
+SKSE/Plugins/CosAdaptivePantyhose/overrides.json
+SKSE/Plugins/CosAdaptivePantyhose/state.json[/code]
+
+MO2 可能将运行时写入重定向到 `Overwrite`。请保留现有玩家数据，不要用压缩包默认文件覆盖。
+
+[hr]
+
+[size=5][b]4. 首次使用建议[/b][/size]
+
+[list=1]
+[*]安装全部前置依赖。
+[*]停用 CharleneHoo 原版 DLL。
+[*]安装并启用本模组。
+[*]装备受支持的丝袜，打开菜单确认检测状态。
+[*]未知鞋请在菜单中手动校准并保存。
+[*]卸载前先执行 Safe Uninstall。
+[/list]
+
+[hr]
+
+[size=5][b]5. 功能与使用[/b][/size]
+
+[size=4][b]5.1 自动适配[/b][/size]
+
+[list]
+[*]装备受支持的 Cos/Caenarvon 丝袜后自动评估。
+[*]赤脚和平底鞋使用配置中的平脚映射；已知高跟鞋使用其 FormKey、资产或关键词规则。
+[*]换鞋、换丝袜、脱鞋、读档或开始新游戏后会重新评估。
+[*]支持多个 morph 通道、范围、方向和分段映射，不假设通道必须叫 `NoHeel`。
+[*]未知鞋默认使用手动适配，不会猜测为平底或高跟。
+[*]手动校准可保存为单鞋覆盖，下次装备同一双鞋时重复使用。
+[*]插件写入的每个 morph 通道都会记录在 `state.json`，便于安全清理。
+[/list]
+
+[size=4][b]5.2 打开菜单[/b][/size]
+
+[code]SKSE Menu Framework -> Adjustable Pantyhose[/code]
+
+菜单提供鞋子管理、脚部状态与 morph 控制、适配配置、状态/日志信息和设置。检测到的脚部状态为只读；需要微调时调整下方的实际 morph 通道。
+
+[size=4][b]5.3 校准未知鞋[/b][/size]
+
+[list=1]
+[*]装备受支持的丝袜和未知鞋。
+[*]打开菜单，选择手动校准。
+[*]调整当前配置的 morph 通道。拖动滑块会启用临时实时预览。
+[*]选择「Save and close」创建单鞋覆盖；下次装备同一双鞋会使用该覆盖。
+[*]使用「Cancel preview」返回而不保存。关闭菜单不会提交未确认的更改。
+[/list]
+
+未知鞋不会被静默猜测为平底或高跟。设置页面也可选择不自动适配、明确平底、明确高跟或保留之前状态。关闭自动适配时，手动校准仍然可用。
+
+[size=4][b]5.4 菜单语言[/b][/size]
+
+新安装默认 English，可在设置中切换简体中文。选择保存在 `settings.ini` 的 `Language` 字段。
+
+额外 UTF-8 JSON 翻译可放入：
+
+[code]SKSE/Plugins/CosAdaptivePantyhose/localization/[/code]
+
+翻译只改变菜单文本，不影响配置、morph 应用或安全卸载。文件格式见包内 `Documentation/HFA/LOCALIZATION.md`。
+
+[hr]
+
+[size=5][b]6. 安全卸载[/b][/size]
+
+移除插件前运行：
+
+[code]SKSE Menu Framework -> Adjustable Pantyhose -> Settings -> Safe Uninstall[/code]
+
+安全卸载会清除本插件记录的 morph 通道，并暂停后续自动写入。等待完成提示，退出游戏，新建存档，然后禁用模组。
+
+如果误选安全卸载，可在同一设置页面使用恢复操作。游戏或 MO2 运行时不要手动编辑活动模组配置、加载顺序或存档。
+
+[hr]
+
+[size=5][b]7. 已知限制[/b][/size]
+
+[list]
+[*][b]SE 1.5.97：[/b] 玩家工作流已完成用户实机验证。该结果不代表所有资产组合均通过，也不能外推到 AE 或 NPC。
+[*][b]AE 1.6.317–1.6.1179：[/b] 已构建运行时门槛和通用 DLL，但尚未进行 AE 游戏内验证。
+[*][b]NPC/随从：[/b] 未实现。
+[*][b]VR：[/b] 不支持。
+[*][b]其他服装包：[/b] 文件名相似不保证兼容。不同插件名、FormID、ARMA 路径、资产名或 morph 通道需要单独验证。
+[*][b]未知鞋：[/b] 需要手动校准，不会把普通高跟鞋数值强加到未知资产上。
+[*][b]共享 morph：[/b] 高风险共享通道会阻止自动写入，并在菜单中显示原因。
+[/list]
+
+如果可见形状没有变化，请检查：
+
+[list=1]
+[*]日志是否对当前丝袜报告 `applicable=true` 和 `channels>0`。
+[*]菜单中是否选择了正确配置。
+[*]安全卸载是否已暂停自动应用。
+[*]SKEE BodyMorph 是否成功加载。
+[*]是否仍有旧版 morph 提供程序处于活动状态。
+[/list]
+
+[hr]
+
+[size=5][b]8. 日志与问题反馈[/b][/size]
+
+日志位置：
+
+[code]Documents/My Games/Skyrim Special Edition/SKSE/CosAdaptivePantyhose.log[/code]
+
+反馈时请附上：
+
+[list]
+[*]游戏运行时和确切版本。
+[*]丝袜名称和 FormKey。
+[*]鞋子名称和 FormKey。
+[*]当前配置名称和 ID。
+[*]相关 `[Apply]`、`[Lifecycle]`、`EquipEvent` 或错误行。
+[*]是否启用了用户 `overrides.json`。
+[*]视觉问题的截图或短视频。
+[/list]
+
+[hr]
+
+[size=5][b]9. 文件与校验[/b][/size]
+
+[code]Adjustable Pantyhose-v2.5.0.zip
+SHA256:
+5FBE2E7384E6030C707EF5E0839B6AB2E98053D0DAC0BB23EC8895A4C909B902[/code]
+
+[hr]
+
+[size=5][b]10. 许可证与对应源码[/b][/size]
+
+Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
+
+本项目使用 GNU General Public License v3.0 or later（`GPL-3.0-or-later`）。完整、未经修改的 GPL 文本位于包内 `LICENSE.txt`；CommonLibSSE-NG 的 GPL 文本、附加例外和历史 MIT 部分，以及 SKSE Menu Framework 的 MIT 许可证位于包内 `LICENSES/` 目录。
+
+本程序是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可证条款重新分发和/或修改它，条款版本为第 3 版或任何更高版本。本程序不提供任何担保；详情见 `LICENSE.txt`。
+
+对应源码、构建配置和开发历史：
+
+[url=https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose]https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose[/url]
+
+Nexus 文件发布时应使用与此版本对应的源码标签或固定提交记录。原始服装、身体、鞋袜和其他第三方资源不包含在本包中，仍受各自作者许可约束。
+
+[center][b]v2.5.0 · Adjustable Pantyhose · SE 1.5.97 已验证 · AE 已构建支持，尚未游戏内验证[/b][/center]

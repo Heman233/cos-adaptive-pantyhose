@@ -130,6 +130,21 @@ Copy-Item -LiteralPath (Join-Path $Source 'packaging\README.md') -Destination (J
 Set-Content -LiteralPath (Join-Path $distDir 'meta.ini') -Value $metaContent -Encoding utf8NoBOM
 Copy-Item -LiteralPath (Join-Path $Source 'packaging\THIRD-PARTY-NOTICES.md') -Destination (Join-Path $distDir 'THIRD-PARTY-NOTICES.md') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'LICENSE') -Destination (Join-Path $distDir 'LICENSE') -Force
+Copy-Item -LiteralPath (Join-Path $Source 'LICENSE.txt') -Destination (Join-Path $distDir 'LICENSE.txt') -Force
+Copy-Item -LiteralPath (Join-Path $Source 'licenses') -Destination (Join-Path $distDir 'LICENSES') -Recurse -Force
+
+$licenseText = Get-Content -LiteralPath (Join-Path $distDir 'LICENSE.txt') -Raw
+if (-not $licenseText.Contains('GNU GENERAL PUBLIC LICENSE', [StringComparison]::Ordinal) -or
+    -not $licenseText.Contains('Version 3, 29 June 2007', [StringComparison]::Ordinal)) {
+    throw 'Release LICENSE.txt is not the complete GNU GPL version 3 text'
+}
+$releaseReadme = Get-Content -LiteralPath (Join-Path $distDir 'README.md') -Raw
+if (-not $releaseReadme.Contains('GPL-3.0-or-later', [StringComparison]::Ordinal) -or
+    -not $releaseReadme.Contains(
+        'https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose',
+        [StringComparison]::Ordinal)) {
+    throw 'Release README is missing the GPL license or corresponding source statement'
+}
 
 $zipName = "$projectName-v$projectVersion.zip"
 $zipPath = Join-Path $distRoot $zipName

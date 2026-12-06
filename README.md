@@ -14,8 +14,42 @@ GitHub 源码、问题反馈与开发文档：
 https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
 ```
 
-本项目源码采用 MIT License；第三方头文件和构建依赖的许可见
-`THIRD-PARTY-NOTICES.md` 与各自目录。仓库不包含活动 MO2 配置、游戏存档或第三方服装资产。
+评论区高频问题与版本答复资料：
+
+- [`docs/README.md`](docs/README.md)（全部文档索引，区分当前与历史）
+- [`docs/comment-support/FAQ.md`](docs/comment-support/FAQ.md)
+- [`docs/comment-support/VERSION-AND-PREREQUISITES.md`](docs/comment-support/VERSION-AND-PREREQUISITES.md)
+- [`docs/comment-support/COMMENT-REPLY-TEMPLATES.md`](docs/comment-support/COMMENT-REPLY-TEMPLATES.md)
+- [`docs/comment-support/ISSUE-REPORT-TEMPLATE.md`](docs/comment-support/ISSUE-REPORT-TEMPLATE.md)
+- [`docs/comment-support/ASSET-LOOKUP.md`](docs/comment-support/ASSET-LOOKUP.md)
+- [`docs/comment-support/NEXT-AGENT-PROMPT.md`](docs/comment-support/NEXT-AGENT-PROMPT.md)
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+
+## 许可证与对应源码
+
+Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
+
+本项目使用 **GNU General Public License v3.0 or later**
+(`GPL-3.0-or-later`) 发布。完整、未经修改的许可证文本见
+[`LICENSE.txt`](LICENSE.txt)；第三方组件及 CommonLibSSE-NG 的附加例外见
+[`packaging/THIRD-PARTY-NOTICES.md`](packaging/THIRD-PARTY-NOTICES.md) 和
+[`licenses/`](licenses/) 目录。
+
+本程序是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可证条款，
+重新分发和/或修改本程序，条款版本为第 3 版或你选择的任何更高版本。
+
+本程序分发时希望它有用，但不提供任何担保；甚至不提供适销性或特定用途适用性的
+默示担保。详情请阅读 GNU 通用公共许可证。
+
+对应源码、构建文件和开发历史公开提供于：
+
+```text
+https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+```
+
+发布时应使用与 Nexus 文件对应的源码标签或固定提交记录。仓库不包含活动 MO2
+配置、游戏存档或第三方服装资产；原服装、身体、鞋袜和其他第三方资源仍受各自
+作者许可约束。
 
 ## 已实现
 
