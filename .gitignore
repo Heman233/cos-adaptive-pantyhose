@@ -14,3 +14,13 @@ __pycache__/
 *.log
 CMakeUserPresets.json
 
+# Local-only development, handoff and support documents.
+# Keep only the core release documentation in the public source repository.
+/HANDOFF.md
+/docs/*
+!/docs/CHANGELOG.md
+!/docs/LOCALIZATION.md
+!/docs/RUNTIME-COMPATIBILITY.md
+!/docs/UNINSTALL-SAFETY.md
+!/docs/USER-MANUAL.md
+

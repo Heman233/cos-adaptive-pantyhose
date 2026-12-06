@@ -14,16 +14,14 @@ GitHub 源码、问题反馈与开发文档：
 https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
 ```
 
-评论区高频问题与版本答复资料：
+核心文档：
 
-- [`docs/README.md`](docs/README.md)（全部文档索引，区分当前与历史）
-- [`docs/comment-support/FAQ.md`](docs/comment-support/FAQ.md)
-- [`docs/comment-support/VERSION-AND-PREREQUISITES.md`](docs/comment-support/VERSION-AND-PREREQUISITES.md)
-- [`docs/comment-support/COMMENT-REPLY-TEMPLATES.md`](docs/comment-support/COMMENT-REPLY-TEMPLATES.md)
-- [`docs/comment-support/ISSUE-REPORT-TEMPLATE.md`](docs/comment-support/ISSUE-REPORT-TEMPLATE.md)
-- [`docs/comment-support/ASSET-LOOKUP.md`](docs/comment-support/ASSET-LOOKUP.md)
-- [`docs/comment-support/NEXT-AGENT-PROMPT.md`](docs/comment-support/NEXT-AGENT-PROMPT.md)
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+- [`docs/USER-MANUAL.md`](docs/USER-MANUAL.md)
+- [`docs/RUNTIME-COMPATIBILITY.md`](docs/RUNTIME-COMPATIBILITY.md)
+- [`docs/UNINSTALL-SAFETY.md`](docs/UNINSTALL-SAFETY.md)
+- [`docs/LOCALIZATION.md`](docs/LOCALIZATION.md)
+- [`packaging/HFA-PROFILE-TOOL.md`](packaging/HFA-PROFILE-TOOL.md)
 
 ## 许可证与对应源码
 
@@ -149,7 +147,7 @@ flatrim clean build 为 `520/520`，静态、数据、本地化、UI 和产物�
 `68/68 PASS`。用户已在 SE 1.5.97 实机验收语言切换、未知鞋实时预览/保存校准、
 换鞋恢复、菜单布局和实际字体下长文本显示；AE 实机仍未验证。
 
-## 更新计划
+## 后续验证
 
 通用袜履适配核心当前为 v2.5.0。后续执行顺序为：
 
@@ -159,23 +157,7 @@ flatrim clean build 为 `520/520`，静态、数据、本地化、UI 和产物�
 → 后续功能另行确认
 ```
 
-详见 [`docs/POST-STAGE-A-DELIVERY-PLAN.md`](docs/POST-STAGE-A-DELIVERY-PLAN.md)。
-下一 Agent 指令见
-[`docs/NEXT-AGENT-HANDOFF-PROMPT.md`](docs/NEXT-AGENT-HANDOFF-PROMPT.md)。
 运行时边界见
 [`docs/RUNTIME-COMPATIBILITY.md`](docs/RUNTIME-COMPATIBILITY.md)。
-
-阶段报告：
-
-- [`docs/STAGE-A-REPORT.md`](docs/STAGE-A-REPORT.md)
-- [`docs/COMMENT-REVIEW-OPTIMIZATION-PLAN.md`](docs/COMMENT-REVIEW-OPTIMIZATION-PLAN.md)
-- [`docs/FIRST-ROUND-REPORT.md`](docs/FIRST-ROUND-REPORT.md)
-- [`docs/STAGE-B-REPORT.md`](docs/STAGE-B-REPORT.md)
-- [`docs/V2-COMPATIBILITY-MATRIX.md`](docs/V2-COMPATIBILITY-MATRIX.md)
-- [`docs/V2.4.1-RELEASE-REPORT.md`](docs/V2.4.1-RELEASE-REPORT.md)
-- [`docs/V2.5.0-RELEASE-REPORT.md`](docs/V2.5.0-RELEASE-REPORT.md)
-- [`docs/LOCALIZATION.md`](docs/LOCALIZATION.md)
-- [`docs/V2-RELEASE-REPORT.md`](docs/V2-RELEASE-REPORT.md)
-- [`docs/UNINSTALL-SAFETY.md`](docs/UNINSTALL-SAFETY.md)
-- [`docs/USER-MANUAL.md`](docs/USER-MANUAL.md)
+用户可见变化见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
 

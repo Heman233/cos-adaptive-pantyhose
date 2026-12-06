@@ -19,7 +19,7 @@ class LifecycleContractTests(unittest.TestCase):
         self.assertNotIn("frameCount", source)
 
     def test_lifecycle_matrix_covers_required_orderings(self) -> None:
-        matrix = (WORKSPACE / "docs" / "LIFECYCLE-TEST-MATRIX.md").read_text(
+        matrix = (WORKSPACE / "tests" / "fixtures" / "lifecycle-matrix.md").read_text(
             encoding="utf-8"
         )
         for scenario in (

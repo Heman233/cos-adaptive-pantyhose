@@ -437,7 +437,7 @@ Documentation/HFA/UNINSTALL-SAFETY.md
 
 ### 12.2 回滚
 
-本版实现前源码和安装包备份路径记录在项目 `HANDOFF.md`。
+回滚时使用已保留的发布 ZIP 和本地维护备份；公开源码仓库不包含内部交接记录。
 
 回滚步骤：
 
@@ -556,8 +556,7 @@ safe-uninstall
 - 是否使用外部 `overrides.json`
 - 是否同时启用了旧 AdeptivePantyhose DLL
 
-可直接复制的问题报告模板，以及版本选择、前置依赖、旧原作版本线和评论区高频问答，
-维护在源码仓库的 `docs/comment-support/` 目录；这些答复资料不依赖游戏运行。
+请附上当前袜子和鞋的名称、FormKey、profile 状态、相关日志片段和外观截图/短视频。
 
 ## 验证边界
 
