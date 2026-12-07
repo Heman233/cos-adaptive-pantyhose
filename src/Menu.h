@@ -20,6 +20,7 @@
 
 namespace CosAdaptive::Menu {
 
+auto ProbeFramework() -> bool;
 auto Register() -> bool;
 [[nodiscard]] auto IsRegistered() -> bool;
 

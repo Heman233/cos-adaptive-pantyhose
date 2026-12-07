@@ -1,13 +1,13 @@
 # Adjustable Pantyhose
 
-版本：2.5.0
+版本：2.5.1
 目标运行时：Skyrim SE 1.5.97；Skyrim AE 1.6.317～1.6.1179
 构建形态：CommonLibSSE-NG `flatrim` 单 DLL
 
 源码、问题反馈与开发文档：
 
 ```text
-https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+https://github.com/Heman233/cos-adaptive-pantyhose
 ```
 
 ## 许可证与对应源码
@@ -18,20 +18,34 @@ Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
 `LICENSE.txt`。CommonLibSSE-NG 的 GPL 文本、附加例外、历史 MIT 部分和
 SKSE Menu Framework 的 MIT 许可证位于 `LICENSES/` 目录。
 
+CommonLibSSE-NG 许可必须完整保留，N 网包会逐文件验证：
+
+```text
+LICENSES/CommonLibSSE-NG/COPYING.txt
+LICENSES/CommonLibSSE-NG/EXCEPTIONS.md
+LICENSES/CommonLibSSE-NG/LICENSE-MIT.txt
+LICENSES/CommonLibSSE-NG/README.md
+```
+
+这四个文件的 SHA256 已固定在打包脚本中；缺失、截断或被替换会阻止生成 ZIP。
+
 本程序是自由软件：你可以依据 GNU 通用公共许可证重新分发和/或修改它，
 条款版本为第 3 版或任何更高版本。本程序不提供任何担保；详见 `LICENSE.txt`。
 
 对应源码、构建配置和开发历史：
 
 ```text
-https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+https://github.com/Heman233/cos-adaptive-pantyhose
 ```
 
-完整用户操作说明：
+完整用户操作说明、功能声明、开发工具和证据报告：
 
 ```text
-Documentation/HFA/USER-MANUAL.md
+https://github.com/Heman233/cos-adaptive-pantyhose
 ```
+
+N 网 ZIP 是纯运行时包，不包含 README、用户手册、开发报告、profile 工具、测试、
+证据副本或 PDB。包内只保留运行文件、`meta.ini`、第三方声明和完整许可证材料。
 
 ## 功能
 
@@ -80,7 +94,6 @@ Documentation/HFA/USER-MANUAL.md
 只替换以下内容：
 
 - `SKSE/Plugins/CosAdaptivePantyhose.dll`
-- `SKSE/Plugins/CosAdaptivePantyhose.pdb`
 - `SKSE/Plugins/CosAdaptivePantyhose/baseline.json`
 - `SKSE/Plugins/CosAdaptivePantyhose/settings.ini`
 - `SKSE/Plugins/CosAdaptivePantyhose/profiles/`
@@ -111,7 +124,6 @@ Documentation/HFA/USER-MANUAL.md
 
 ```text
 SKSE/Plugins/CosAdaptivePantyhose.dll
-SKSE/Plugins/CosAdaptivePantyhose.pdb
 SKSE/Plugins/CosAdaptivePantyhose/baseline.json
 SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json
 SKSE/Plugins/CosAdaptivePantyhose/profile-verification.json
@@ -120,18 +132,6 @@ SKSE/Plugins/CosAdaptivePantyhose/localization/en.json
 SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 SKSE/Plugins/CosAdaptivePantyhose/settings.ini
 SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json
-Tools/HFAProfileTool/hfa_profile_tool.py
-Documentation/HFA/profile.schema.json
-Documentation/HFA/overrides.schema.json
-Documentation/HFA/profile-verification.schema.json
-Documentation/HFA/profile-verification.json
-Documentation/HFA/rayzar-endpoint-evaluation.json
-Documentation/HFA/stage-a-static-gate.json
-Documentation/HFA/RUNTIME-COMPATIBILITY.md
-Documentation/HFA/LOCALIZATION.md
-Documentation/HFA/examples/generic-profile.example.json
-Documentation/HFA/UNINSTALL-SAFETY.md
-Documentation/HFA/USER-MANUAL.md
 ```
 
 MO2 的 VFS 可能把玩家写入的 `overrides.json` 重定向到 Overwrite。重装或更新前请保留
@@ -146,6 +146,9 @@ v2.5.0 将产品名更新为 `Adjustable Pantyhose`，增加简体中文/English
 Skyrim SE 1.5.97 实机验收菜单语言切换、未知鞋实时预览/保存校准、换鞋恢复和
 实际排版。AE 1.6.x 已构建，但本地无 AE 可执行文件，不能标记 AE ready。
 
+v2.5.1 增加 SKSE Menu Framework 能力探测、旧版核心菜单兼容、晚加载重试和可选
+菜单能力降级。它不改变 profile、袜子、鞋履、overrides 或安全卸载数据格式。
+
 ## 回滚
 
 停用本模组，并重新启用原先的 AdeptivePantyhose DLL 和兼容补丁。玩家覆盖位于独立
@@ -155,4 +158,4 @@ JSON 文件，不写入游戏存档。
 
 卸载不会修改基础人物骨骼或存档结构，但当前版本不保证 SKEE Actor morph 跨卸载
 完全无残留。先在“设置 → 安全卸载”执行一键清理、暂停写入并另存新档，再退出游戏。
-详细边界和回滚见 `Documentation/HFA/UNINSTALL-SAFETY.md`。
+详细边界、回滚、用户手册和开发资料见 GitHub 仓库。

@@ -2,7 +2,7 @@
   "$schema": "../schemas/baseline.schema.json",
   "schemaVersion": 1,
   "modName": "Cos 专属自适应丝袜",
-  "modVersion": "2.5.0",
+  "modVersion": "2.5.1",
   "target": {
     "game": "Skyrim Special Edition",
     "runtime": "1.5.97",

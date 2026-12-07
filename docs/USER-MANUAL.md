@@ -1,6 +1,6 @@
-# Adjustable Pantyhose v2.5.0 用户操作手册
+# Adjustable Pantyhose v2.5.1 用户操作手册
 
-> 适用版本：`2.5.0`
+> 适用版本：`2.5.1`
 > 目标运行时：Skyrim SE `1.5.97`；已知 Skyrim AE `1.6.317`～`1.6.1179`
 > 适用范围：玩家角色；NPC、随从和生物支持尚未实现
 
@@ -81,7 +81,7 @@ SKSE 和 Address Library。AE 已完成构建适配，但当前本地没有 AE �
 
 1. 关闭游戏和 MO2。
 2. 在 MO2 中选择“从文件安装模组”。
-3. 安装 `Adjustable Pantyhose-v2.5.0.zip`。
+3. 安装 `Adjustable Pantyhose-v2.5.1.zip`。
 4. 启用 `Adjustable Pantyhose`。
 5. 确保旧 AdeptivePantyhose 两个提供者保持停用。
 6. 启动游戏并读取一个测试存档。
@@ -421,7 +421,7 @@ SKSE Menu Framework → Adjustable Pantyhose → 设置 → 安全卸载
 完整风险、测试和回滚步骤见：
 
 ```text
-Documentation/HFA/UNINSTALL-SAFETY.md
+https://github.com/Heman233/cos-adaptive-pantyhose/blob/main/docs/UNINSTALL-SAFETY.md
 ```
 
 ## 12. 更新与回滚
@@ -430,7 +430,8 @@ Documentation/HFA/UNINSTALL-SAFETY.md
 
 1. 关闭游戏和 MO2。
 2. 备份活动 `overrides.json`。
-3. 替换 DLL、PDB、baseline、settings、profiles 和文档。
+3. 替换 DLL、baseline、settings、profiles 和 localization。N 网包不包含 PDB
+   或用户文档；开发资料见 GitHub。
 4. 保留用户 `overrides.json`。
 5. 启动游戏，检查插件日志。
 6. 打开菜单确认 profile、baseline、SKEE 和通道状态。
@@ -453,7 +454,11 @@ Documentation/HFA/UNINSTALL-SAFETY.md
 
 检查：
 
-- SKSE Menu Framework 是否安装并加载。
+- 插件版本是否为 v2.5.1。
+- `CosAdaptivePantyhose.log` 中 `PostLoad`、`DataLoaded`、`PostLoadGame` 和
+  `SKSE Menu Framework` 行。
+- SKSE Menu Framework 模块是否实际加载，而不只是 DLL 文件存在。
+- 日志是否报告 `lacks required menu exports` 并列出缺少函数。
 - `SKSE/Plugins/CosAdaptivePantyhose.dll` 是否是当前 profile winner。
 - SKSE 日志是否显示插件加载成功。
 - 游戏版本是否为 DLL 支持的 `1.5.97` 或 `1.6.317`～`1.6.1179`。
@@ -520,13 +525,16 @@ profile 匹配状态。
 
 ```text
 SKSE/Plugins/CosAdaptivePantyhose.dll
-SKSE/Plugins/CosAdaptivePantyhose.pdb
 SKSE/Plugins/CosAdaptivePantyhose/baseline.json
 SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 SKSE/Plugins/CosAdaptivePantyhose/settings.ini
 SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json
-Documentation/HFA/UNINSTALL-SAFETY.md
+SKSE/Plugins/CosAdaptivePantyhose/localization/en.json
+SKSE/Plugins/CosAdaptivePantyhose/localization/zh-CN.json
 ```
+
+完整安装、安全卸载、开发工具和兼容说明位于 GitHub 仓库；PDB 仅属于本地/开发
+构建产物。
 
 ### 15.2 日志
 
@@ -541,7 +549,12 @@ C:\Users\<用户名>\Documents\My Games\Skyrim Special Edition\SKSE\skse64.log
 Baseline ready
 SKEE: BodyMorph
 TESEquipEvent
+PostLoad
+DataLoaded
 PostLoadGame
+SKSE Menu Framework
+legacy-compatible
+newer-api-compatible
 [Apply]
 safe-uninstall
 ```
@@ -560,12 +573,13 @@ safe-uninstall
 
 ## 验证边界
 
-本手册描述 v2.5.0 当前功能。v2.1.0 的一键安全
+本手册描述 v2.5.1 当前功能。v2.1.0 的一键安全
 卸载已由用户实机确认正常；v2.1.1 完成了菜单布局和脚部状态语义修复。v2.2.0
 扩展 Cosplay 数据，v2.3.0 完成版本、通道账本、碰撞索引和生命周期诊断。v2.4.0
 增加 SE+AE flatrim 构建、外部 profile 验证索引、Bodystocking 槽位和 Rayzar
 诊断证据；v2.4.1 修复 `Sailor_Garter_1` 与五条 Bunny Stocking 的 profile
 缺口。v2.5.0 增加产品更名、中文/English 菜单本地化和长文本防裁切布局。
-用户已在 SE 1.5.97 实机验收菜单语言切换、未知鞋实时预览/保存校准、换鞋恢复和
-实际字体下的长文本布局。AE 实机、玩家覆盖跨进程恢复、HDT-SMP、OAR-IED 和
-完整视觉矩阵仍需对应环境验证。
+v2.5.1 增加 SKSE Menu Framework 能力探测、旧版核心菜单兼容、晚加载重试和可选
+菜单能力降级。SE 1.5.97 已验收 v2.5.0 核心流程；v2.5.1 在现有框架 `3.14.0`
+路径上的用户实机复测暂未发现问题。旧版/较新 API 降级、AE 实机、玩家覆盖跨进程
+恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需对应环境验证。

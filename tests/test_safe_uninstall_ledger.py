@@ -66,7 +66,8 @@ class AppliedChannelLedgerTests(unittest.TestCase):
         package = (WORKSPACE / "tools" / "package_dist.ps1").read_text(
             encoding="utf-8"
         )
-        self.assertIn("state.schema.json", package)
+        self.assertNotIn("state.schema.json", package)
+        self.assertIn("LICENSES/CommonLibSSE-NG/COPYING.txt", package)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@
 
 #include "CosAdaptive.h"
 #include "Localization.h"
+#include "MenuFrameworkCompatibility.h"
 
 #include <SKSEMenuFramework.h>
 #include <cstdarg>
@@ -35,7 +36,9 @@ using CosAdaptive::Snapshot;
 using CosAdaptive::UnknownShoeStrategy;
 
 bool g_registered = false;
-SKSEMenuFramework::Model::Event* g_menuEvent = nullptr;
+bool g_menuEventRegistered = false;
+CosAdaptive::MenuFrameworkCompatibility::Capabilities g_frameworkCapabilities;
+std::string g_lastFrameworkStatus;
 std::string g_sectionPath;
 std::vector<std::pair<std::string, std::string>> g_tabPaths;
 
@@ -56,6 +59,74 @@ auto FormatFloat(float a_value) -> std::string
 auto L(std::string_view a_key) -> std::string
 {
     return CosAdaptive::Localization::Tr(a_key);
+}
+
+void LogFrameworkStatus()
+{
+    const auto signature = g_frameworkCapabilities.StatusSignature();
+    if (signature == g_lastFrameworkStatus) {
+        return;
+    }
+    g_lastFrameworkStatus = signature;
+
+    using CosAdaptive::MenuFrameworkCompatibility::State;
+    switch (g_frameworkCapabilities.state) {
+        case State::kUnavailable:
+            if (g_frameworkCapabilities.dllFilePresent) {
+                logger::warn(
+                    "SKSE Menu Framework DLL is present but was not loaded; menu "
+                    "registration skipped. Check skse64.log for dependency or runtime "
+                    "load failure");
+            } else {
+                logger::warn(
+                    "SKSE Menu Framework is not loaded; automatic matching remains "
+                    "available, but the menu and unknown-shoe calibration are unavailable");
+            }
+            return;
+        case State::kMissingRequiredExports:
+            logger::warn(
+                "SKSE Menu Framework is loaded but lacks required menu exports: {}; "
+                "registration skipped to avoid calling missing functions",
+                g_frameworkCapabilities.MissingExportsSummary());
+            return;
+        case State::kLegacyCompatible:
+            logger::info(
+                "SKSE Menu Framework legacy compatibility mode enabled "
+                "(API export={}, reported version={}); core menu exports are available",
+                g_frameworkCapabilities.apiVersionExported ? "yes" : "no",
+                g_frameworkCapabilities.reportedFrameworkVersionExported
+                    ? std::format("{:.2f}",
+                                  g_frameworkCapabilities.reportedFrameworkVersion)
+                    : "unknown");
+            break;
+        case State::kApiCompatible:
+            logger::info(
+                "SKSE Menu Framework API {} detected; menu capability probe passed",
+                g_frameworkCapabilities.apiVersion);
+            break;
+        case State::kNewerApiCompatible:
+            logger::warn(
+                "SKSE Menu Framework reports newer API {}; registering through the "
+                "verified backward-compatible capability surface",
+                g_frameworkCapabilities.apiVersion);
+            break;
+        default:
+            logger::warn("SKSE Menu Framework capability state is unknown");
+            return;
+    }
+
+    if (!g_frameworkCapabilities.renameSection ||
+        !g_frameworkCapabilities.getMainWindow ||
+        (!g_frameworkCapabilities.registerEventPriority &&
+         !g_frameworkCapabilities.registerEvent)) {
+        logger::info(
+            "SKSE Menu Framework compatibility degradation: rename={}, "
+            "mainWindow={}, menuEvent={}",
+            g_frameworkCapabilities.renameSection,
+            g_frameworkCapabilities.getMainWindow,
+            g_frameworkCapabilities.registerEventPriority ||
+                g_frameworkCapabilities.registerEvent);
+    }
 }
 
 void TextWrappedUnformatted(std::string_view a_text)
@@ -239,7 +310,8 @@ auto ProfileDisplayName(std::string_view a_id, std::string_view a_name) -> std::
 
 void CloseMainWindow()
 {
-    if (auto* window = SKSEMenuFramework::GetMainWindow(); window != nullptr) {
+    if (auto* window = CosAdaptive::MenuFrameworkCompatibility::GetMainWindow();
+        window != nullptr) {
         window->IsOpen.store(false);
     }
 }
@@ -249,10 +321,13 @@ void RefreshSectionLabels()
     if (g_sectionPath.empty()) {
         return;
     }
+    if (!g_frameworkCapabilities.renameSection) {
+        return;
+    }
 
     for (auto& [path, key] : g_tabPaths) {
         const auto label = L(key);
-        if (!SKSEMenuFramework::RenameSection(path, label)) {
+        if (!CosAdaptive::MenuFrameworkCompatibility::RenameSection(path, label)) {
             logger::warn("Could not rename menu section '{}' to '{}'", path, label);
             continue;
         }
@@ -261,7 +336,8 @@ void RefreshSectionLabels()
 
     const auto rootLabel = L("app.title");
     if (rootLabel != g_sectionPath) {
-        if (SKSEMenuFramework::RenameSection(g_sectionPath, rootLabel)) {
+        if (CosAdaptive::MenuFrameworkCompatibility::RenameSection(
+                g_sectionPath, rootLabel)) {
             const auto oldPrefix = g_sectionPath + "/";
             g_sectionPath = rootLabel;
             const auto newPrefix = g_sectionPath + "/";
@@ -676,9 +752,13 @@ void DrawStatusAndLog()
     }
     ImGuiMCP::TextWrapped(
         L("status.menu_framework_fmt").c_str(),
-        L(SKSEMenuFramework::IsInstalled() ? "common.installed" : "common.not_installed").c_str());
+        L(g_frameworkCapabilities.module != nullptr ? "common.installed"
+                                                   : "common.not_installed")
+            .c_str());
     ImGuiMCP::TextWrapped(L("status.menu_api_fmt").c_str(),
-                          SKSEMenuFramework::GetMenuFrameworkAPIVersion());
+                          g_frameworkCapabilities.apiVersion);
+    ImGuiMCP::TextWrapped(L("status.menu_mode_fmt").c_str(),
+                          g_frameworkCapabilities.StateName().data());
     ImGuiMCP::TextWrapped(
         L("status.skee_fmt").c_str(),
         L(snapshot.skeeAvailable ? "common.available" : "common.unavailable").c_str());
@@ -1071,40 +1151,57 @@ void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType a_eventType)
 
 namespace CosAdaptive::Menu {
 
+auto ProbeFramework() -> bool
+{
+    g_frameworkCapabilities =
+        CosAdaptive::MenuFrameworkCompatibility::Probe();
+    LogFrameworkStatus();
+    return g_frameworkCapabilities.CanRegisterMenu();
+}
+
 auto Register() -> bool
 {
     if (g_registered) {
+        RefreshSectionLabels();
         return true;
     }
-    if (!SKSEMenuFramework::IsInstalled()) {
-        logger::warn("SKSE Menu Framework is not installed; automatic matching remains available");
-        return false;
-    }
-
-    const auto apiVersion = SKSEMenuFramework::GetMenuFrameworkAPIVersion();
-    if (apiVersion == 0) {
-        logger::warn("SKSE Menu Framework API is unavailable; menu registration skipped");
+    if (!ProbeFramework()) {
         return false;
     }
 
     g_sectionPath = L("app.title");
     g_tabPaths.clear();
-    SKSEMenuFramework::SetSection(g_sectionPath);
-    const auto addItem = [](std::string_view a_key,
-                            SKSEMenuFramework::Model::RenderFunction a_renderer) {
+    const auto addItem = [](
+                             std::string_view a_key,
+                             SKSEMenuFramework::Model::RenderFunction a_renderer) {
         const auto label = L(a_key);
-        SKSEMenuFramework::AddSectionItem(label, a_renderer);
-        g_tabPaths.emplace_back(
-            std::format("{}/{}", g_sectionPath, label),
-            std::string{a_key});
+        const auto path = std::format("{}/{}", g_sectionPath, label);
+        if (label.empty() ||
+            !CosAdaptive::MenuFrameworkCompatibility::AddSectionItem(
+                path, a_renderer)) {
+            return false;
+        }
+        g_tabPaths.emplace_back(path, std::string{a_key});
+        return true;
     };
-    addItem("menu.tab.shoes", RenderShoeManagement);
-    addItem("menu.tab.profiles", RenderProfiles);
-    addItem("menu.tab.status", RenderStatusAndLog);
-    addItem("menu.tab.settings", RenderSettings);
-    g_menuEvent = SKSEMenuFramework::AddEvent(OnMenuEvent, 0.0F);
+    if (!addItem("menu.tab.shoes", RenderShoeManagement) ||
+        !addItem("menu.tab.profiles", RenderProfiles) ||
+        !addItem("menu.tab.status", RenderStatusAndLog) ||
+        !addItem("menu.tab.settings", RenderSettings)) {
+        logger::error(
+            "SKSE Menu Framework menu capability probe passed, but section "
+            "registration failed");
+        g_tabPaths.clear();
+        return false;
+    }
+    g_menuEventRegistered =
+        CosAdaptive::MenuFrameworkCompatibility::RegisterMenuEvent(OnMenuEvent);
     g_registered = true;
-    logger::info("SKSE Menu Framework registered (API {})", apiVersion);
+    logger::info(
+        "SKSE Menu Framework registered (mode={}, API={}, menuEvent={})",
+        g_frameworkCapabilities.StateName(),
+        g_frameworkCapabilities.apiVersion,
+        g_menuEventRegistered);
     return true;
 }
 

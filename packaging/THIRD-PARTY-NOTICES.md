@@ -9,8 +9,14 @@ The project is licensed under GNU GPL version 3 or later
 Corresponding source and build configuration:
 
 ```text
-https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+https://github.com/Heman233/cos-adaptive-pantyhose
 ```
+
+The Nexus archive intentionally contains only runtime files, this notice, and
+the complete license material. User documentation, developer tools, tests, and
+evidence reports are maintained in the GitHub repository. Development build
+artifacts such as the PDB are not part of the Nexus archive and are not required
+at runtime.
 
 ## CommonLibSSE-NG
 

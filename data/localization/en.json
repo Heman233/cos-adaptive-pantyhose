@@ -114,6 +114,7 @@
     "status.shared_morph_fmt": "Shared shoe/hosiery morph: %s",
     "status.menu_framework_fmt": "SKSE Menu Framework: %s",
     "status.menu_api_fmt": "Menu Framework API: %u",
+    "status.menu_mode_fmt": "Menu Framework mode: %s",
     "status.skee_fmt": "SKEE BodyMorph: %s",
     "status.baseline_fmt": "baseline: %s",
     "status.provider_conflict_fmt": "Known morph provider conflict: %s",

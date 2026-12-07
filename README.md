@@ -6,7 +6,7 @@ RaceMenu/SKEE BodyMorph 调整脚部角度和袜履贴合状态。
 **Adjustable Pantyhose** 是 **AdeptivePantyhose** 思路的独立二创分支。它不修改源
 NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装资产。
 
-当前版本：`2.5.0`
+当前发布版本为 `2.5.1`
 唯一发布形态：单个 CommonLibSSE-NG `flatrim` DLL，同时面向 SE 与 AE。
 许可证：`GPL-3.0-or-later`。
 
@@ -26,6 +26,8 @@ NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装
 - **一键安全卸载**：先清理本插件记录的 morph，再暂停自动写入并保留恢复入口。
 - **中英双语菜单**：默认 English，可切换简体中文，也支持外置 UTF-8 JSON 翻译。
 - **可验证 profile**：只有通过 schema、SHA256 索引和碰撞检查的 profile 才会自动应用。
+- **菜单框架兼容探测**：实际检查框架模块和导出，在多个 SKSE 消息节点幂等重试；
+  支持旧版核心菜单接口，并在缺少改名、主窗口或事件能力时局部降级。
 
 ## 🎮 支持范围
 
@@ -39,8 +41,9 @@ AE 门禁覆盖 `1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、
 `1.6.629`、`1.6.640`、`1.6.659`、`1.6.678`、`1.6.1130`、`1.6.1170`
 和 `1.6.1179`。不在列表中的补丁会在插件初始化前被拒绝。
 
-“已构建支持”不等于“AE 已完整兼容”。目前只有 SE `1.5.97` 有 v2.5.0 用户
-实机验收结论。
+“已构建支持”不等于“AE 已完整兼容”。SE `1.5.97` 的 v2.5.0 核心流程已有用户
+实机验收结论；v2.5.1 在现有 SKSE Menu Framework `3.14.0` 上的用户实机复测暂未
+发现问题。旧版/较新 API 兼容模式和 AE 仍待对应环境验证。
 
 ## 📦 环境要求
 
@@ -60,10 +63,10 @@ AE 门禁覆盖 `1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、
 1. 安装并启用上述运行依赖与原始服装资产。
 2. 停用旧 `AdeptivePantyhose_SE.dll`、旧 OAR-IED 同名 DLL 及其他同时写同一
    Actor morph 的提供者。
-3. 在 MO2 中安装 `Adjustable Pantyhose-v2.5.0.zip`。
+3. 在 MO2 中安装 `Adjustable Pantyhose-v2.5.1.zip`。
 4. 启用 `Adjustable Pantyhose` 并启动游戏。
 5. 确认日志出现插件版本、`DataLoaded`、`SKEE: BodyMorph v4 ready` 和
-   `SKSE Menu Framework registered (API 1)`。
+   `SKSE Menu Framework registered (mode=api-compatible, API=1, menuEvent=true)`。
 
 不要同时启用旧 AdeptivePantyhose 与当前插件，两者必须二选一。
 
@@ -116,7 +119,7 @@ $env:COMMONLIBSSE_NG_ROOT = 'C:\dev\CommonLibSSE-NG'
 ### 配置与构建
 
 ```powershell
-git clone https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose.git
+git clone https://github.com/Heman233/cos-adaptive-pantyhose.git
 Set-Location cos-adaptive-pantyhose
 
 cmake --preset msvc-flatrim-release
@@ -146,9 +149,14 @@ powershell -ExecutionPolicy Bypass -File .\tools\package_dist.ps1 `
 
 ```text
 dist/Adjustable Pantyhose/
-dist/Adjustable Pantyhose-v2.5.0.zip
-dist/Adjustable Pantyhose-v2.5.0.zip.sha256
+dist/Adjustable Pantyhose-v2.5.1.zip
+dist/Adjustable Pantyhose-v2.5.1.zip.sha256
+dist/Adjustable Pantyhose-v2.5.1.zip.manifest.sha256
 ```
+
+N 网 ZIP 只包含运行文件、`meta.ini`、第三方声明和完整许可证材料。README、用户
+手册、开发工具、测试和证据报告保留在 GitHub；PDB 仅属于本地/开发构建产物，不进入
+N 网包。
 
 ## ⚙️ 运行时数据
 
@@ -191,10 +199,15 @@ manual_required
 
 常见判断：
 
-- **没有菜单**：检查 SKSE Menu Framework、DLL winner 和 `skse64.log`。
+- **没有菜单**：先确认使用 v2.5.1，查看能力探测日志、DLL winner 和 `skse64.log`。
 - **没有 `BodyMorph v4 ready`**：先修 RaceMenu/SKEE，不要先怪 profile。
-- **`SKSE Menu Framework API is unavailable`**：框架文件存在但 API 没有可用；
-  已知鞋仍可能自动匹配，但未知鞋无法手动校准。
+- **`DLL is present but was not loaded`**：文件存在但 SKSE 没有加载模块，检查加载
+  失败、依赖和游戏/SKSE 精确版本。
+- **`lacks required menu exports`**：日志会列出缺少的函数；通常是旧版、翻译包
+  混带 DLL、覆盖链选错或不完整安装。
+- **`legacy compatibility mode enabled`**：旧核心接口已被接受，检查随后是否出现
+  `registered` 以及游戏内菜单是否可见。
+- **旧版 `API is unavailable`**：属于 v2.5.0 门禁；先升级 v2.5.1 再诊断。
 - **未知鞋无自动形变**：默认安全策略就是等待手动校准。
 - **没有效果**：检查袜子是否匹配 profile、`channels>0`、SKEE 和旧 DLL 冲突。
 
@@ -226,7 +239,8 @@ SKSE Menu Framework -> Adjustable Pantyhose -> Settings -> Safe Uninstall
 
 **SE 1.5.97 能用吗？**
 
-能。v2.5.0 玩家流程已完成用户实机验收。
+能。SE `1.5.97` 核心玩家流程已完成用户实机验收；v2.5.1 在当前框架路径上的用户
+实机复测暂未发现问题。
 
 **AE 能用吗？**
 
@@ -235,11 +249,11 @@ SKSE Menu Framework -> Adjustable Pantyhose -> Settings -> Safe Uninstall
 
 **1.7.104 支持吗？**
 
-不在当前 v2.5.0 支持范围内。
+不在当前 v2.5.1 支持范围内。
 
 **支持 NPC、随从或 VR 吗？**
 
-不支持。v2.5.0 只处理玩家。
+不支持。v2.5.1 只处理玩家。
 
 **第一次安装要重刷 BodySlide 吗？**
 
@@ -263,7 +277,7 @@ Copyright (C) 2026 Cos Adaptive Pantyhose contributors.
 对应源码：
 
 ```text
-https://github.com/ljy2141459782-coder/cos-adaptive-pantyhose
+https://github.com/Heman233/cos-adaptive-pantyhose
 ```
 
 原服装、身体、鞋袜和其他第三方资源不包含在本项目中，也不因本项目换证而被重新许可。

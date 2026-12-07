@@ -31,7 +31,7 @@ class UiRegressionTests(unittest.TestCase):
         package = (WORKSPACE / "tools" / "package_dist.ps1").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(version, "2.5.0")
+        self.assertEqual(version, "2.5.1")
         self.assertIn("CMAKE_CXX_SCAN_FOR_MODULES OFF", cmake)
         self.assertIn("configure_file(", cmake)
         self.assertIn("OBJECT_DEPENDS", cmake)
@@ -125,7 +125,9 @@ class UiRegressionTests(unittest.TestCase):
         package_script = (WORKSPACE / "tools" / "package_dist.ps1").read_text(
             encoding="utf-8"
         )
-        self.assertIn("USER-MANUAL.md", package_script)
+        self.assertNotIn("USER-MANUAL.md", package_script)
+        self.assertIn("expectedReleaseFiles", package_script)
+        self.assertIn("LICENSES/CommonLibSSE-NG/COPYING.txt", package_script)
 
     def test_long_text_wraps_without_oversized_button_cells(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")

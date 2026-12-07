@@ -101,6 +101,11 @@ void OnMessage(SKSE::MessagingInterface::Message* a_message)
 
     auto& manager = CosAdaptive::Manager::GetSingleton();
     switch (a_message->type) {
+        case SKSE::MessagingInterface::kPostLoad:
+            logger::info("PostLoad: probing SKSE Menu Framework compatibility");
+            CosAdaptive::Menu::ProbeFramework();
+            break;
+
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DataLoaded: initializing SKEE, data, events and menu");
             CosAdaptive::SKEEIntegration::GetSingleton().Initialize();
@@ -113,12 +118,14 @@ void OnMessage(SKSE::MessagingInterface::Message* a_message)
             const bool success = a_message->data != nullptr;
             logger::info("PostLoadGame: success={}", success);
             manager.OnPostLoadGame(success);
+            CosAdaptive::Menu::Register();
             break;
         }
 
         case SKSE::MessagingInterface::kNewGame:
             logger::info("NewGame: scheduling profile evaluation");
             manager.OnNewGame();
+            CosAdaptive::Menu::Register();
             break;
 
         default:

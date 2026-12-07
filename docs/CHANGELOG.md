@@ -2,7 +2,22 @@
 
 > 本页面向用户和支持人员，只保留版本级摘要。完整构建证据见发布报告和历史台账。
 
-## v2.5.0 — 当前版本
+## v2.5.1 — 当前版本
+
+- 新增 SKSE Menu Framework 运行时能力探测，不再把文件存在或单次 API 查询当作
+  最终结论。
+- 支持当前 API、无 API 版本导出的旧版核心菜单接口，以及核心导出保持兼容的较新
+  API。
+- 在 `PostLoad`、`DataLoaded`、`PostLoadGame` 和 `NewGame` 幂等重试菜单注册。
+- 缺少动态改名、主窗口关闭或菜单事件能力时局部降级；缺少必需的菜单/ImGui 导出时
+  安全跳过并记录具体缺失项。
+- 菜单框架问题不再影响已知鞋的自动适配；未知鞋仍需可用菜单完成手动校准。
+- 构建与产物门禁更新到 v2.5.1；运行时菜单兼容仍需用户实机回归。
+- 完整 Python 回归：`73/73 PASS`。
+- N 网包精简为运行文件、元数据、第三方声明和完整许可证；文档、工具、测试和
+  证据保留在 GitHub，PDB 仅属于本地/开发构建产物。
+
+## v2.5.0 — 上一版本
 
 产品与界面：
 
@@ -63,6 +78,7 @@
 
 ## 相关文档
 
+- [V2.5.1-RELEASE-REPORT.md](V2.5.1-RELEASE-REPORT.md)
 - [V2.5.0-RELEASE-REPORT.md](V2.5.0-RELEASE-REPORT.md)
 - [RUNTIME-COMPATIBILITY.md](RUNTIME-COMPATIBILITY.md)
 - [README.md](README.md)

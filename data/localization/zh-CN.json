@@ -114,6 +114,7 @@
     "status.shared_morph_fmt": "鞋袜共享 morph：%s",
     "status.menu_framework_fmt": "SKSE Menu Framework：%s",
     "status.menu_api_fmt": "菜单框架 API：%u",
+    "status.menu_mode_fmt": "菜单框架模式：%s",
     "status.skee_fmt": "SKEE BodyMorph：%s",
     "status.baseline_fmt": "baseline：%s",
     "status.provider_conflict_fmt": "已知 morph 提供者冲突：%s",

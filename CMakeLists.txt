@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.31)
 # This project does not use C++ modules; keep the ordinary MSVC dependency path.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-project(CosAdaptivePantyhose VERSION 2.5.0 LANGUAGES CXX)
+project(CosAdaptivePantyhose VERSION 2.5.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,12 +34,14 @@ set(COS_PROJECT_CPP_SOURCES
     src/CosAdaptive.cpp
     src/Localization.cpp
     src/Menu.cpp
+    src/MenuFrameworkCompatibility.cpp
     src/SKEEIntegration.cpp
 )
 set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/CosAdaptive.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Localization.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Menu.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/MenuFrameworkCompatibility.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"
 )
 set(COS_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/CosAdaptiveVersion.h")
