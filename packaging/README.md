@@ -1,7 +1,8 @@
 # Adjustable Pantyhose
 
-版本：2.5.1
-目标运行时：Skyrim SE 1.5.97；Skyrim AE 1.6.317～1.6.1179
+版本：2.5.2
+目标运行时：Skyrim SE 1.5.97；显式白名单中的 Skyrim AE 1.6.x；AE 1.7.104
+仅为候选初始化
 构建形态：CommonLibSSE-NG `flatrim` 单 DLL
 
 源码、问题反馈与开发文档：
@@ -9,6 +10,47 @@
 ```text
 https://github.com/Heman233/cos-adaptive-pantyhose
 ```
+
+## 发布产物：用户纯净包与开发调试包
+
+每次正式构建必须保留两个同版本产物。它们必须来自同一次
+`msvc-flatrim-release` 构建，且包含字节完全一致的
+`CosAdaptivePantyhose.dll`；这里的“开发调试包”是指带匹配符号和构建证据的
+Release 产物，不是使用 Debug CRT、关闭优化或改变运行参数的 Debug 构建。
+
+```text
+Adjustable Pantyhose-v<version>.zip
+Adjustable Pantyhose-v<version>-dev.zip
+```
+
+- 用户纯净包用于 Nexus 发布，只包含运行文件、元数据、第三方声明和完整许可证。
+- 开发调试包仅供内部排障和归档，至少包含与用户包相同的 DLL、同次构建的 PDB、
+  源码提交、构建 preset、编译器/SDK 信息、DLL/PDB/ZIP SHA256、测试结果和构建日志。
+- PDB 必须与 DLL 同次生成并通过哈希清单绑定，不得使用其他构建或其他版本的 PDB
+  解析崩溃报告。
+- 开发调试包默认不上传 Nexus，也不公开分发，因为 PDB 可能包含本机构建路径。
+  如确需向外部测试者提供，必须同时满足许可证、对应源码和第三方声明要求。
+- 如需公开符号，应另建经 `/pathmap` 清理源码路径的 optional symbols 包，不得直接
+  公开未经处理的开发 PDB。
+- 如果两个产物的 DLL 不能保持字节一致，说明它们不是同一发布构建，必须使用不同
+  版本号或明确的 build metadata，禁止继续共用同一个版本标识。
+
+## MO2 安装元数据
+
+发布 ZIP 根目录的 `meta.ini` 必须使用 MO2 的游戏插件标识：
+
+```ini
+[General]
+gameName=SkyrimSE
+```
+
+`Skyrim Special Edition` 是面向用户的游戏显示名称，不是 `meta.ini` 中的游戏 ID。
+如果把显示名称写入 `gameName`，MO2 会将该归档标记为“此模组源于其他游戏”。该提示
+只表示归档元数据与当前游戏不匹配，不代表 DLL、配置文件或许可证来自其他游戏。
+
+`tools/package_dist.ps1` 要求 `meta.ini` 中恰好存在一行
+`gameName=SkyrimSE`，缺失、重复或使用错误显示名称都会阻止生成发布 ZIP。用户遇到
+该提示时应重新下载当前发布包，不应继续使用错误元数据生成的旧归档。
 
 ## 许可证与对应源码
 

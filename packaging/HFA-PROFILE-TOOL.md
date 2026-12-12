@@ -53,7 +53,10 @@ python .\hfa_profile_tool.py migrate-overrides `
 
 The command preserves the source through a `.v1.json` backup and writes a
 `.migration.json` report. It does not overwrite an existing output unless `--force` is
-explicitly supplied.
+explicitly supplied. A record with a valid `profileId` keeps that ownership. A record
+without a valid profile is preserved with `legacy=true` and `legacyReason`; the runtime
+does not apply it to any profile until the value is recalibrated and saved under the
+current profile.
 
 ## Inspect shoe geometry without guessing
 

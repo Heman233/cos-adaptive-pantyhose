@@ -31,7 +31,7 @@ class UiRegressionTests(unittest.TestCase):
         package = (WORKSPACE / "tools" / "package_dist.ps1").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(version, "2.5.1")
+        self.assertEqual(version, "2.5.2")
         self.assertIn("CMAKE_CXX_SCAN_FOR_MODULES OFF", cmake)
         self.assertIn("configure_file(", cmake)
         self.assertIn("OBJECT_DEPENDS", cmake)
@@ -102,8 +102,13 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn('GetValue("General", "UnknownShoeStrategy", "manual_required")', source)
         self.assertIn("snapshot.manualCalibrationRequired = manualCalibrationRequired", source)
         self.assertIn("resolution.source == \"manual_required\"", source)
-        self.assertIn("GetBodyMorphValue(a_player, channel.name)", source)
-        self.assertIn("m_bodyMorph->GetBodyMorphs", skee)
+        self.assertIn(
+            "GetNamespacedMorphValue(a_player, channel.name)",
+            source,
+        )
+        self.assertIn("MorphRead::ReadNamespacedValue", skee)
+        self.assertNotIn("GetBodyMorphs", skee)
+        self.assertIn("manualCalibrationReadUnavailable", source)
         self.assertIn(
             "snapshot.manualCalibrationRequired && !snapshot.previewActive",
             source,

@@ -20,6 +20,7 @@
 
 #include "CosAdaptive.h"
 #include "Menu.h"
+#include "RuntimePolicy.h"
 #include "SKEEIntegration.h"
 
 namespace {
@@ -27,13 +28,15 @@ namespace {
 constexpr auto kPluginDisplayName = "Adjustable Pantyhose"sv;
 constexpr auto kPluginLogName = "CosAdaptivePantyhose"sv;
 
-[[nodiscard]] bool IsSupportedRuntime(const REL::Version& a_version) noexcept
+[[nodiscard]] auto EvaluateRuntimePolicy(const REL::Version& a_version) noexcept
+    -> CosAdaptive::RuntimePolicy::Decision
 {
-    const bool supportedSE = a_version == SKSE::RUNTIME_SSE_1_5_97;
-    const bool supportedAE =
-        a_version >= SKSE::RUNTIME_SSE_1_6_317 &&
-        a_version <= SKSE::RUNTIME_SSE_1_6_1179;
-    return supportedSE || supportedAE;
+    return CosAdaptive::RuntimePolicy::Classify({
+        a_version.major(),
+        a_version.minor(),
+        a_version.patch(),
+        a_version.build(),
+    });
 }
 
 void InitializeLog()
@@ -147,11 +150,13 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
         logger::critical("Creation Kit is not supported");
         return false;
     }
-    if (!IsSupportedRuntime(a_skse->RuntimeVersion())) {
+    const auto runtimeDecision = EvaluateRuntimePolicy(a_skse->RuntimeVersion());
+    if (!runtimeDecision.allowLoad) {
         logger::critical(
-            "Runtime {} is unsupported; supported runtimes are SE 1.5.97 and "
-            "AE 1.6.317 through 1.6.1179",
-            a_skse->RuntimeVersion());
+            "Runtime {} is unsupported by the explicit policy: {} ({})",
+            a_skse->RuntimeVersion(),
+            CosAdaptive::RuntimePolicy::TierName(runtimeDecision.tier),
+            runtimeDecision.reason);
         return false;
     }
 
@@ -161,6 +166,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
     logger::info("{}", CosAdaptive::kPluginRuntimeMarker);
     logger::info("Runtime family: {}", CosAdaptive::kPluginRuntimeFamily);
     logger::info("Game version: {}", a_skse->RuntimeVersion());
+    logger::info("Runtime policy: tier={} reason={}",
+                 CosAdaptive::RuntimePolicy::TierName(runtimeDecision.tier),
+                 runtimeDecision.reason);
     logger::info("SKSE version: {}", a_skse->SKSEVersion());
 
     auto* messaging = SKSE::GetMessagingInterface();

@@ -3,15 +3,16 @@ cmake_minimum_required(VERSION 3.31)
 # This project does not use C++ modules; keep the ordinary MSVC dependency path.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-project(CosAdaptivePantyhose VERSION 2.5.1 LANGUAGES CXX)
+project(CosAdaptivePantyhose VERSION 2.5.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 option(ENABLE_SKYRIM_SE "Build support for Skyrim SE 1.5.97" ON)
-option(ENABLE_SKYRIM_AE "Build support for known Skyrim AE 1.6.x runtimes" OFF)
+option(ENABLE_SKYRIM_AE "Build support for explicitly allowed AE 1.6.x and 1.7.104 candidates" OFF)
 option(ENABLE_SKYRIM_VR "Build support for Skyrim VR" OFF)
+option(COS_BUILD_SAFETY_TESTS "Build dependency-light native safety behavior tests" OFF)
 
 if(ENABLE_SKYRIM_VR)
     message(FATAL_ERROR "CosAdaptivePantyhose does not target Skyrim VR")
@@ -39,9 +40,13 @@ set(COS_PROJECT_CPP_SOURCES
 )
 set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/CosAdaptive.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/JsonSupport.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Localization.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Menu.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/MenuFrameworkCompatibility.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/MorphRead.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/OverrideScope.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/RuntimePolicy.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"
 )
 set(COS_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/CosAdaptiveVersion.h")
@@ -116,6 +121,27 @@ add_commonlibsse_plugin(
 
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(SimpleIni CONFIG REQUIRED)
+
+if(COS_BUILD_SAFETY_TESTS)
+    enable_testing()
+    add_executable(cos_adaptive_safety_tests
+        tests/native/safety_contract_tests.cpp
+    )
+    target_compile_features(cos_adaptive_safety_tests PRIVATE cxx_std_23)
+    target_compile_options(cos_adaptive_safety_tests PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_include_directories(cos_adaptive_safety_tests PRIVATE src)
+    target_link_libraries(cos_adaptive_safety_tests PRIVATE
+        nlohmann_json::nlohmann_json
+    )
+    add_test(NAME cos_adaptive_safety_tests COMMAND cos_adaptive_safety_tests)
+endif()
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_options(${PROJECT_NAME} PRIVATE

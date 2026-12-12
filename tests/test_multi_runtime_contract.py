@@ -29,12 +29,20 @@ class MultiRuntimeContractTests(unittest.TestCase):
             "msvc-flatrim-release",
         )
 
-    def test_runtime_gate_accepts_se_and_known_ae_range(self) -> None:
+    def test_runtime_gate_uses_native_explicit_policy_contract(self) -> None:
+        cmake = (WORKSPACE / "CMakeLists.txt").read_text(encoding="utf-8")
         source = (WORKSPACE / "src" / "main.cpp").read_text(encoding="utf-8")
-        self.assertIn("SKSE::RUNTIME_SSE_1_5_97", source)
-        self.assertIn("SKSE::RUNTIME_SSE_1_6_317", source)
-        self.assertIn("SKSE::RUNTIME_SSE_1_6_1179", source)
-        self.assertIn("supportedSE || supportedAE", source)
+        native_tests = (
+            WORKSPACE / "tests" / "native" / "safety_contract_tests.cpp"
+        ).read_text(encoding="utf-8")
+        self.assertIn("COS_BUILD_SAFETY_TESTS", cmake)
+        self.assertIn("cos_adaptive_safety_tests", cmake)
+        self.assertIn("RuntimePolicy::Classify", source)
+        self.assertIn("kEpic_1_6_678", native_tests)
+        self.assertIn("kAE_1_7_99", native_tests)
+        self.assertIn("kAE_1_7_104", native_tests)
+        self.assertNotIn("a_version >=", source)
+        self.assertNotIn("a_version <=", source)
         self.assertIn("kPluginRuntimeMarker", source)
         self.assertNotIn(
             "a_skse->RuntimeVersion() != SKSE::RUNTIME_SSE_1_5_97",

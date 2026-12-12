@@ -379,6 +379,20 @@ def migrate_override_record(record: dict[str, Any]) -> dict[str, Any]:
         channels["NoHeel"] = migrated["noheel"]
     migrated["channels"] = channels
     migrated.setdefault("enabled", True)
+    profile_id = migrated.get("profileId")
+    explicitly_legacy = migrated.get("legacy") is True
+    if not isinstance(profile_id, str) or not PROFILE_ID.fullmatch(profile_id):
+        if isinstance(profile_id, str) and profile_id:
+            migrated["legacyReason"] = f"invalid-profile-id:{profile_id}"
+        else:
+            migrated.setdefault("legacyReason", "missing-profile-id")
+        migrated.pop("profileId", None)
+        migrated["legacy"] = True
+    elif explicitly_legacy:
+        migrated.setdefault("legacyReason", "explicit-legacy-record")
+    else:
+        migrated.pop("legacy", None)
+        migrated.pop("legacyReason", None)
     return migrated
 
 
@@ -412,6 +426,9 @@ def command_migrate_overrides(args: argparse.Namespace) -> dict[str, Any]:
         "inputSchemaVersion": version,
         "outputSchemaVersion": 2,
         "records": len(migrated["shoes"]),
+        "legacyRecords": sum(
+            1 for record in migrated["shoes"] if record.get("legacy") is True
+        ),
         "generatedAtUtc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
     report_path = output.with_name(output.name + ".migration.json")

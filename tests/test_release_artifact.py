@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
 import unittest
 import zipfile
@@ -10,7 +11,7 @@ import zipfile
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 PLUGIN_RELATIVE = Path("SKSE/Plugins/CosAdaptivePantyhose.dll")
-BUILD_PRESET = "msvc-flatrim-release"
+DEFAULT_BUILD_PRESET = "msvc-flatrim-release"
 RUNTIME_MARKER = "CosAdaptivePantyhose runtime family: SE+AE"
 
 
@@ -23,6 +24,13 @@ def project_version() -> str:
     if not match:
         raise AssertionError("Could not read project version from CMakeLists.txt")
     return match.group(1)
+
+
+def project_build_dir() -> Path:
+    override = os.environ.get("COS_ADAPTIVE_BUILD_DIR")
+    if override:
+        return Path(override).resolve()
+    return WORKSPACE / "build" / DEFAULT_BUILD_PRESET
 
 
 def assert_version_marker(test: unittest.TestCase, dll: Path, version: str) -> None:
@@ -52,7 +60,7 @@ def assert_version_marker(test: unittest.TestCase, dll: Path, version: str) -> N
 class ReleaseArtifactTests(unittest.TestCase):
     def test_built_and_packaged_dlls_contain_the_cmake_version_marker(self) -> None:
         version = project_version()
-        build_dll = WORKSPACE / "build" / BUILD_PRESET / PLUGIN_RELATIVE.name
+        build_dll = project_build_dir() / PLUGIN_RELATIVE.name
         dist_dll = WORKSPACE / "dist" / "Adjustable Pantyhose" / PLUGIN_RELATIVE
         assert_version_marker(self, build_dll, version)
         assert_version_marker(self, dist_dll, version)
@@ -160,6 +168,11 @@ class ReleaseArtifactTests(unittest.TestCase):
                         hashlib.sha256(source.read_bytes()).digest(),
                     )
             meta = archive.read("meta.ini").decode("utf-8")
+            meta_lines = [line.strip() for line in meta.splitlines()]
+            game_name_lines = [
+                line for line in meta_lines if line.startswith("gameName=")
+            ]
+            self.assertEqual(game_name_lines, ["gameName=SkyrimSE"])
             self.assertIn(f"version={version}", meta)
             index = json.loads(
                 archive.read(

@@ -20,6 +20,8 @@
 
 #include "CosAdaptiveVersion.h"
 
+#include <nlohmann/json.hpp>
+
 #include <array>
 #include <filesystem>
 #include <optional>
@@ -178,12 +180,14 @@ struct ShoeOverride {
     std::string name;
     std::string mode;
     std::string profileId;
+    std::string legacyReason;
     std::string updatedAt;
     std::vector<std::string> armaModels;
     std::unordered_map<std::string, float> channels;
     std::optional<float> heelElevation;
     float noheel = 0.0F;
     bool enabled = true;
+    bool legacy = false;
 };
 
 struct ShoeRow {
@@ -212,6 +216,7 @@ struct Snapshot {
     bool stockingApplicable = false;
     bool previewActive = false;
     bool manualCalibrationRequired = false;
+    bool manualCalibrationReadUnavailable = false;
     bool profileVerified = false;
     bool currentHasNoheel = false;
     bool currentPathChanged = false;
@@ -322,6 +327,8 @@ private:
     std::unordered_map<std::string, std::string> m_activeStockings;
     std::unordered_map<std::string, ShoeRecord> m_baselineShoes;
     std::unordered_map<std::string, ShoeOverride> m_overrides;
+    std::vector<ShoeOverride> m_legacyOverrides;
+    std::vector<nlohmann::json> m_quarantinedOverrides;
     std::unordered_map<std::string, StockingProfile> m_profiles;
     std::unordered_map<std::string, ProfileVerificationEntry> m_profileVerifications;
 

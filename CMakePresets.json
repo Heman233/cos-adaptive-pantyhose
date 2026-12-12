@@ -35,7 +35,7 @@
     },
     {
       "name": "msvc-flatrim-release",
-      "displayName": "MSVC Release (Skyrim SE 1.5.97 + AE 1.6.x)",
+      "displayName": "MSVC Release (Skyrim SE 1.5.97 + AE 1.6.x/1.7.104 candidates)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",

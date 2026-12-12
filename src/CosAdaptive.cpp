@@ -20,7 +20,9 @@
 
 #include "CosAdaptive.h"
 
+#include "JsonSupport.h"
 #include "Localization.h"
+#include "OverrideScope.h"
 #include "SKEEIntegration.h"
 
 #include <bcrypt.h>
@@ -232,38 +234,22 @@ auto ConfigPath(std::string_view a_fileName) -> fs::path
 
 auto JsonString(const json& a_node, std::string_view a_key, std::string a_default = {}) -> std::string
 {
-    const auto iter = a_node.find(a_key);
-    if (iter == a_node.end() || !iter->is_string()) {
-        return a_default;
-    }
-    return iter->get<std::string>();
+    return CosAdaptive::JsonSupport::StringOr(a_node, a_key, std::move(a_default));
 }
 
 auto JsonBool(const json& a_node, std::string_view a_key, bool a_default) -> bool
 {
-    const auto iter = a_node.find(a_key);
-    if (iter == a_node.end() || !iter->is_boolean()) {
-        return a_default;
-    }
-    return iter->get<bool>();
+    return CosAdaptive::JsonSupport::BoolOr(a_node, a_key, a_default);
 }
 
 auto JsonFloat(const json& a_node, std::string_view a_key, float a_default) -> float
 {
-    const auto iter = a_node.find(a_key);
-    if (iter == a_node.end() || !iter->is_number()) {
-        return a_default;
-    }
-    return iter->get<float>();
+    return CosAdaptive::JsonSupport::FloatOr(a_node, a_key, a_default);
 }
 
 auto JsonInt(const json& a_node, std::string_view a_key, int a_default) -> int
 {
-    const auto iter = a_node.find(a_key);
-    if (iter == a_node.end() || !iter->is_number_integer()) {
-        return a_default;
-    }
-    return iter->get<int>();
+    return CosAdaptive::JsonSupport::IntOr(a_node, a_key, a_default);
 }
 
 auto ParseUnknownShoeStrategy(std::string_view a_value) -> UnknownShoeStrategy
@@ -469,18 +455,19 @@ auto ProfileSpecificity(const StockingProfile& a_profile,
 
 auto ReadJson(const fs::path& a_path, json& a_out) -> bool
 {
-    std::ifstream input{a_path, std::ios::binary};
-    if (!input) {
+    std::string content;
+    std::string error;
+    if (!CosAdaptive::JsonSupport::ReadTextFile(a_path, content, error)) {
         return false;
     }
 
-    try {
-        input >> a_out;
-        return !input.fail();
-    } catch (const std::exception& e) {
-        logger::error("JSON parse failed for '{}': {}", a_path.string(), e.what());
+    auto parsed = CosAdaptive::JsonSupport::Parse(content, error);
+    if (!parsed.has_value()) {
+        logger::error("JSON parse failed for '{}': {}", a_path.string(), error);
         return false;
     }
+    a_out = std::move(*parsed);
+    return true;
 }
 
 auto WriteTextAtomic(const fs::path& a_path, std::string_view a_content, bool a_makeBackup) -> bool
@@ -756,7 +743,7 @@ void Manager::LoadBaseline()
         return;
     }
 
-    const auto schemaVersion = root.value("schemaVersion", 0);
+    const auto schemaVersion = JsonInt(root, "schemaVersion", 0);
     if (schemaVersion != 1) {
         logger::critical("Unsupported baseline schemaVersion {} in '{}'", schemaVersion, path.string());
         m_dataValid = false;
@@ -901,7 +888,7 @@ auto Manager::LoadProfileFile(const fs::path& a_path, StockingProfile& a_out) co
         logger::error("Profile is not a readable JSON object: '{}'", a_path.string());
         return false;
     }
-    if (root.value("schemaVersion", 0) != 2) {
+    if (JsonInt(root, "schemaVersion", 0) != 2) {
         logger::error("Profile schemaVersion must be 2: '{}'", a_path.string());
         return false;
     }
@@ -991,7 +978,10 @@ auto Manager::LoadProfileFile(const fs::path& a_path, StockingProfile& a_out) co
             };
             for (const auto& [name, elevation] : kStateOrder) {
                 if (const auto iter = statesIter->find(name); iter != statesIter->end() && iter->is_number()) {
-                    channel.points.push_back(MorphPoint{elevation, iter->get<float>()});
+                    const auto value = JsonSupport::FloatOr(*statesIter, name, NAN);
+                    if (std::isfinite(value)) {
+                        channel.points.push_back(MorphPoint{elevation, value});
+                    }
                 }
             }
         }
@@ -1073,17 +1063,22 @@ void Manager::LoadProfiles()
     }
     std::ranges::sort(files);
     for (const auto& path : files) {
-        StockingProfile profile;
-        if (!LoadProfileFile(path, profile)) {
+        try {
+            StockingProfile profile;
+            if (!LoadProfileFile(path, profile)) {
+                ++m_profileErrorCount;
+                continue;
+            }
+            ApplyProfileVerification(profile);
+            const auto key = CaseFoldAscii(profile.id);
+            if (m_profiles.contains(key)) {
+                logger::warn("Profile '{}' replaces an earlier profile with the same id", profile.id);
+            }
+            m_profiles[key] = std::move(profile);
+        } catch (const std::exception& e) {
             ++m_profileErrorCount;
-            continue;
+            logger::error("Profile load failed for '{}': {}", path.string(), e.what());
         }
-        ApplyProfileVerification(profile);
-        const auto key = CaseFoldAscii(profile.id);
-        if (m_profiles.contains(key)) {
-            logger::warn("Profile '{}' replaces an earlier profile with the same id", profile.id);
-        }
-        m_profiles[key] = std::move(profile);
     }
     logger::info("Profiles ready: {} loaded, {} invalid", m_profiles.size(), m_profileErrorCount);
 }
@@ -1122,6 +1117,8 @@ void Manager::RecoverCorruptOverridesLocked(std::string_view a_reason)
 void Manager::LoadOverrides()
 {
     m_overrides.clear();
+    m_legacyOverrides.clear();
+    m_quarantinedOverrides.clear();
     const auto path = ConfigPath(kOverridesFile);
     std::error_code ec;
     if (!fs::exists(path, ec)) {
@@ -1150,7 +1147,7 @@ void Manager::LoadOverrides()
         }
     }
 
-    const auto schemaVersion = root.value("schemaVersion", 0);
+    const auto schemaVersion = JsonInt(root, "schemaVersion", 0);
     if (schemaVersion != 1 && schemaVersion != 2) {
         {
             std::scoped_lock lock{m_mutex};
@@ -1159,13 +1156,13 @@ void Manager::LoadOverrides()
         if (!ReadJson(path, root)) {
             return;
         }
-        const auto recoveredVersion = root.value("schemaVersion", 0);
+        const auto recoveredVersion = JsonInt(root, "schemaVersion", 0);
         if (recoveredVersion != 1 && recoveredVersion != 2) {
             return;
         }
     }
 
-    const auto recoveredVersion = root.value("schemaVersion", 0);
+    const auto recoveredVersion = JsonInt(root, "schemaVersion", 0);
     if (recoveredVersion == 1) {
         const auto legacyBackup = fs::path{path.string() + ".v1.json"};
         if (!fs::exists(legacyBackup, ec)) {
@@ -1208,12 +1205,23 @@ void Manager::LoadOverrides()
         record.name = JsonString(shoe, "name");
         record.mode = JsonString(shoe, "mode", "manual_override");
         record.profileId = JsonString(shoe, "profileId");
+        record.legacy = JsonBool(shoe, "legacy", false);
+        record.legacyReason = JsonString(shoe, "legacyReason");
         record.updatedAt = JsonString(shoe, "updatedAt");
         record.noheel = JsonFloat(shoe, "noheel", 0.0F);
+        if (!std::isfinite(record.noheel)) {
+            record.noheel = 0.0F;
+        }
         record.enabled = JsonBool(shoe, "enabled", true);
 
         if (record.key.empty() || record.plugin.empty() || record.localFormId.empty()) {
-            logger::warn("Skipping malformed override entry");
+            json quarantined = shoe;
+            quarantined["legacy"] = true;
+            quarantined["legacyReason"] = "malformed-override-entry";
+            logger::warn(
+                "Preserving malformed override entry as legacy/quarantined data "
+                "without applying it");
+            m_quarantinedOverrides.emplace_back(std::move(quarantined));
             continue;
         }
 
@@ -1228,13 +1236,20 @@ void Manager::LoadOverrides()
             channelsIter != shoe.end() && channelsIter->is_object()) {
             for (auto iter = channelsIter->begin(); iter != channelsIter->end(); ++iter) {
                 if (iter.value().is_number()) {
-                    record.channels[iter.key()] = iter.value().get<float>();
+                    const auto value =
+                        JsonSupport::FloatOr(*channelsIter, iter.key(), 0.0F);
+                    if (std::isfinite(value)) {
+                        record.channels[iter.key()] = value;
+                    }
                 }
             }
         }
         if (const auto elevationIter = shoe.find("heelElevation");
             elevationIter != shoe.end() && elevationIter->is_number()) {
-            record.heelElevation = elevationIter->get<float>();
+            const auto value = JsonSupport::FloatOr(shoe, "heelElevation", 0.0F);
+            if (std::isfinite(value)) {
+                record.heelElevation = value;
+            }
         }
         if (record.channels.empty()) {
             record.channels[std::string{kNoHeelMorph}] = record.noheel;
@@ -1244,10 +1259,52 @@ void Manager::LoadOverrides()
         }
 
         record.normalizedKey = NormalizeFormKey(record.key);
-        m_overrides.emplace(record.normalizedKey, std::move(record));
+        if (!OverrideScope::IsValidProfileId(record.profileId)) {
+            record.legacy = true;
+            if (record.legacyReason.empty()) {
+                record.legacyReason = "missing-or-invalid-profile-id";
+            }
+        }
+        if (record.legacy) {
+            if (record.legacyReason.empty()) {
+                record.legacyReason = "explicit-legacy-record";
+            }
+            logger::warn(
+                "Preserving legacy override for shoe '{}' without applying it: {}",
+                record.key,
+                record.legacyReason);
+            m_legacyOverrides.emplace_back(std::move(record));
+            continue;
+        }
+
+        auto scopedKey = OverrideScope::MakeScopedKey(record.profileId, record.normalizedKey);
+        if (!scopedKey.has_value()) {
+            record.legacy = true;
+            record.legacyReason = "invalid-override-scope";
+            m_legacyOverrides.emplace_back(std::move(record));
+            continue;
+        }
+        if (m_overrides.contains(*scopedKey)) {
+            logger::warn(
+                "Duplicate override scope profile='{}' shoe='{}'; preserving the later "
+                "record as legacy instead of applying it",
+                record.profileId,
+                record.key);
+            record.legacy = true;
+            record.legacyReason = "duplicate-profile-shoe-scope";
+            m_legacyOverrides.emplace_back(std::move(record));
+            continue;
+        }
+        m_overrides.emplace(std::move(*scopedKey), std::move(record));
     }
 
-    logger::info("Loaded {} player shoe override(s) from schema v{}", m_overrides.size(), recoveredVersion);
+    logger::info(
+        "Loaded {} scoped player shoe override(s) and preserved {} legacy record(s) "
+        "and {} quarantined record(s) from schema v{}",
+        m_overrides.size(),
+        m_legacyOverrides.size(),
+        m_quarantinedOverrides.size(),
+        recoveredVersion);
 }
 
 void Manager::LoadAppliedChannelLedger()
@@ -1257,46 +1314,73 @@ void Manager::LoadAppliedChannelLedger()
     m_appliedChannelLedgerRestoredFromBackup = false;
 
     const auto path = ConfigPath(kStateFile);
-    json root;
-    bool loaded = ReadJson(path, root);
+    const auto backupPath = fs::path{path.string() + ".bak"};
+    auto file = JsonSupport::LoadFileWithBackup(path, backupPath);
+    bool loaded = file.status != JsonSupport::FileLoadResult::Status::kFailed;
     fs::path loadedPath = path;
-    if (!loaded) {
-        const auto backupPath = fs::path{path.string() + ".bak"};
-        if (ReadJson(backupPath, root)) {
-            loaded = true;
+    if (file.status == JsonSupport::FileLoadResult::Status::kBackupLoaded) {
+        loadedPath = backupPath;
+        m_appliedChannelLedgerDirty = true;
+        m_appliedChannelLedgerRestoredFromBackup = true;
+        logger::warn(
+            "state.json was invalid or missing; restored channel history from '{}' "
+            "(primary error: {})",
+            backupPath.string(),
+            file.primaryError);
+    } else if (file.status == JsonSupport::FileLoadResult::Status::kFailed) {
+        logger::error(
+            "state.json and its .bak are both unavailable or invalid; "
+            "primary='{}' backup='{}'",
+            file.primaryError,
+            file.backupError);
+    }
+
+    json root = loaded ? std::move(file.value) : json{};
+    const auto hasValidStateShape = [](const json& a_root) {
+        if (!a_root.is_object() || JsonInt(a_root, "schemaVersion", 0) != 1) {
+            return false;
+        }
+        const auto channels = a_root.find("channels");
+        return channels != a_root.end() && channels->is_array();
+    };
+    if (loaded && !hasValidStateShape(root)) {
+        logger::error("state.json has an unsupported or malformed schema in '{}'",
+                      loadedPath.string());
+        json backupRoot;
+        if (ReadJson(backupPath, backupRoot) && hasValidStateShape(backupRoot)) {
+            root = std::move(backupRoot);
             loadedPath = backupPath;
             m_appliedChannelLedgerDirty = true;
             m_appliedChannelLedgerRestoredFromBackup = true;
-            logger::warn("state.json was invalid or missing; restored channel history from '{}'",
-                         backupPath.string());
+            logger::warn(
+                "state.json schema was invalid; restored valid channel history from '{}'",
+                backupPath.string());
+        } else {
+            loaded = false;
+            logger::error(
+                "state.json and its .bak are both invalid or unsupported; "
+                "no history was applied");
         }
     }
 
-    if (loaded && root.is_object() && root.value("schemaVersion", 0) == 1) {
+    if (loaded) {
         const auto channelsIter = root.find("channels");
-        if (channelsIter != root.end() && channelsIter->is_array()) {
-            for (const auto& item : *channelsIter) {
-                if (!item.is_object()) {
-                    continue;
-                }
-                const auto name = JsonString(item, "name");
-                if (name.empty()) {
-                    continue;
-                }
-
-                const auto now = NowUtc();
-                AppliedChannelLedgerEntry entry;
-                entry.name = name;
-                entry.firstUsedAt = JsonString(item, "firstUsedAt", now);
-                entry.lastUsedAt = JsonString(item, "lastUsedAt", entry.firstUsedAt);
-                m_appliedChannelLedger[CaseFoldAscii(name)] = std::move(entry);
+        for (const auto& item : *channelsIter) {
+            if (!item.is_object()) {
+                continue;
             }
-        } else {
-            loaded = false;
+            const auto name = JsonString(item, "name");
+            if (name.empty()) {
+                continue;
+            }
+
+            const auto now = NowUtc();
+            AppliedChannelLedgerEntry entry;
+            entry.name = name;
+            entry.firstUsedAt = JsonString(item, "firstUsedAt", now);
+            entry.lastUsedAt = JsonString(item, "lastUsedAt", entry.firstUsedAt);
+            m_appliedChannelLedger[CaseFoldAscii(name)] = std::move(entry);
         }
-    } else if (loaded) {
-        logger::error("Unsupported or malformed state.json schema in '{}'", loadedPath.string());
-        loaded = false;
     }
 
     const auto now = NowUtc();
@@ -1343,9 +1427,14 @@ void Manager::LoadAssetMorphIndex()
             m_shoeMorphAssetCounts[CaseFoldAscii(iter.key())] = iter.value().size();
         }
     }
+    const auto countsIter = root.find("counts");
+    const auto uniqueAssets =
+        countsIter != root.end() && countsIter->is_object()
+            ? JsonInt(*countsIter, "uniqueAssets", 0)
+            : 0;
     logger::info("Shoe morph index ready: {} morph name(s), {} asset(s)",
                  m_shoeMorphAssetCounts.size(),
-                 root.value("counts", json::object()).value("uniqueAssets", 0));
+                 uniqueAssets);
 }
 
 void Manager::LoadProfileVerification()
@@ -1360,8 +1449,8 @@ void Manager::LoadProfileVerification()
             path.string());
         return;
     }
-    if (root.value("schemaVersion", 0) != 1 ||
-        root.value("kind", std::string{}) != "profileVerificationIndex") {
+    if (JsonInt(root, "schemaVersion", 0) != 1 ||
+        JsonString(root, "kind") != "profileVerificationIndex") {
         logger::warn("Profile verification index has an unsupported schema or kind: '{}'",
                      path.string());
         return;
@@ -1440,28 +1529,61 @@ auto Manager::SaveOverridesLocked() -> bool
         records.push_back(&record);
     }
     std::ranges::sort(records, [](const auto* a_lhs, const auto* a_rhs) {
-        return a_lhs->normalizedKey < a_rhs->normalizedKey;
+        const auto leftProfile = CaseFoldAscii(a_lhs->profileId);
+        const auto rightProfile = CaseFoldAscii(a_rhs->profileId);
+        return leftProfile == rightProfile
+                   ? a_lhs->normalizedKey < a_rhs->normalizedKey
+                   : leftProfile < rightProfile;
     });
 
-    for (const auto* record : records) {
+    const auto appendRecord = [&root](const ShoeOverride& a_record, bool a_forceLegacy) {
         json item;
-        item["key"] = record->key;
-        item["plugin"] = record->plugin;
-        item["localFormId"] = record->localFormId;
-        item["editorId"] = record->editorId;
-        item["name"] = record->name;
-        item["mode"] = record->mode;
-        if (!record->profileId.empty()) {
-            item["profileId"] = record->profileId;
+        item["key"] = a_record.key;
+        item["plugin"] = a_record.plugin;
+        item["localFormId"] = a_record.localFormId;
+        item["editorId"] = a_record.editorId;
+        item["name"] = a_record.name;
+        item["mode"] = a_record.mode;
+        if (!a_record.profileId.empty()) {
+            item["profileId"] = a_record.profileId;
         }
-        item["noheel"] = record->noheel;
-        item["channels"] = record->channels;
-        if (record->heelElevation.has_value()) {
-            item["heelElevation"] = *record->heelElevation;
+        item["noheel"] = a_record.noheel;
+        item["channels"] = a_record.channels;
+        if (a_record.heelElevation.has_value()) {
+            item["heelElevation"] = *a_record.heelElevation;
         }
-        item["armaModels"] = record->armaModels;
-        item["enabled"] = record->enabled;
-        item["updatedAt"] = record->updatedAt;
+        item["armaModels"] = a_record.armaModels;
+        item["enabled"] = a_record.enabled;
+        item["updatedAt"] = a_record.updatedAt;
+        const bool legacy = a_forceLegacy || a_record.legacy;
+        if (legacy) {
+            item["legacy"] = true;
+            item["legacyReason"] = a_record.legacyReason.empty()
+                                       ? "unscoped-legacy-record"
+                                       : a_record.legacyReason;
+        }
+        root["shoes"].push_back(std::move(item));
+    };
+
+    for (const auto* record : records) {
+        appendRecord(*record, false);
+    }
+
+    auto legacyRecords = m_legacyOverrides;
+    std::ranges::sort(legacyRecords, [](const auto& a_lhs, const auto& a_rhs) {
+        if (a_lhs.normalizedKey != a_rhs.normalizedKey) {
+            return a_lhs.normalizedKey < a_rhs.normalizedKey;
+        }
+        return a_lhs.updatedAt < a_rhs.updatedAt;
+    });
+    for (const auto& record : legacyRecords) {
+        appendRecord(record, true);
+    }
+    for (const auto& record : m_quarantinedOverrides) {
+        json item = record;
+        item["legacy"] = true;
+        item["legacyReason"] =
+            JsonString(item, "legacyReason", "malformed-or-unscoped-override-entry");
         root["shoes"].push_back(std::move(item));
     }
 
@@ -1756,6 +1878,7 @@ auto Manager::ResolvePathChanged(const ShoeRecord& a_baseline,
 
 auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow>
 {
+    std::scoped_lock lock{m_mutex};
     std::vector<ShoeRow> rows;
     rows.reserve(m_baselineShoes.size() + m_overrides.size());
 
@@ -1775,8 +1898,8 @@ auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow
         row.current = key == currentKey;
         row.builtIn = true;
 
-        const auto overrideIter = m_overrides.find(key);
-        const ShoeOverride* override = overrideIter != m_overrides.end() ? &overrideIter->second : nullptr;
+        const auto* override =
+            OverrideScope::Find(m_overrides, a_snapshot.profileId, key);
         if (override != nullptr) {
             row.updatedAt = override->updatedAt;
             row.noheel = override->enabled ? override->noheel : baseline.noheel;
@@ -1796,7 +1919,12 @@ auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow
         rows.emplace_back(std::move(row));
     }
 
-    for (const auto& [key, override] : m_overrides) {
+    for (const auto& [_, override] : m_overrides) {
+        if (a_snapshot.profileId.empty() ||
+            CaseFoldAscii(override.profileId) != CaseFoldAscii(a_snapshot.profileId)) {
+            continue;
+        }
+        const auto& key = override.normalizedKey;
         if (seen.contains(key)) {
             continue;
         }
@@ -1874,7 +2002,6 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     std::optional<ShoeOverride> shoeOverride;
     std::optional<ShoeRecord> baseline;
     float priorElevation = 0.0F;
-    std::unordered_map<std::string, float> priorAppliedChannels;
     std::size_t appliedChannelLedgerCount = 0;
     std::unordered_map<std::string, std::size_t> shoeMorphAssetCounts;
     std::unordered_set<std::string> safeCleanupNames;
@@ -1886,7 +2013,6 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             profiles.emplace_back(profile);
         }
         priorElevation = m_snapshot.heelElevation;
-        priorAppliedChannels = m_lastApplied;
         appliedChannelLedgerCount = m_appliedChannelLedger.size();
         shoeMorphAssetCounts = m_shoeMorphAssetCounts;
         if (settings.safeUninstallMode) {
@@ -1915,12 +2041,6 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             }
         }
         if (!shoeIdentity.normalizedKey.empty()) {
-            if (settings.userOverrides) {
-                if (const auto iter = m_overrides.find(shoeIdentity.normalizedKey);
-                    iter != m_overrides.end() && iter->second.enabled) {
-                    shoeOverride = iter->second;
-                }
-            }
             if (settings.builtInData) {
                 if (const auto iter = m_baselineShoes.find(shoeIdentity.normalizedKey);
                     iter != m_baselineShoes.end()) {
@@ -2046,6 +2166,16 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             selectedProfile = nullptr;
             matchedStocking.reset();
             selectedSpecificity = -1;
+        }
+    }
+
+    if (selectedProfile != nullptr && settings.userOverrides &&
+        !shoeIdentity.normalizedKey.empty()) {
+        std::scoped_lock lock{m_mutex};
+        if (const auto* scoped = OverrideScope::Find(
+                m_overrides, selectedProfile->id, shoeIdentity.normalizedKey);
+            scoped != nullptr && scoped->enabled) {
+            shoeOverride = *scoped;
         }
     }
 
@@ -2222,6 +2352,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         !hasResolvedChannelSource &&
         (resolution.source == "manual_required" || resolution.source == "unresolved");
     snapshot.manualCalibrationRequired = manualCalibrationRequired;
+    bool manualCalibrationReadUnavailable = false;
 
     if (selectedProfile != nullptr &&
         selectedProfile->verificationStatus == "verified" &&
@@ -2233,14 +2364,12 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             if (learned != resolution.learnedChannels.end()) {
                 value = learned->second;
             } else if (manualCalibrationRequired) {
-                if (const auto current = skee.GetBodyMorphValue(a_player, channel.name);
+                if (const auto current = skee.GetNamespacedMorphValue(a_player, channel.name);
                     current.has_value()) {
                     value = *current;
-                } else if (const auto prior = priorAppliedChannels.find(channel.name);
-                           prior != priorAppliedChannels.end()) {
-                    value = prior->second;
                 } else {
-                    value = EvaluateChannel(channel, priorElevation);
+                    manualCalibrationReadUnavailable = true;
+                    value = 0.0F;
                 }
             } else {
                 value = EvaluateChannel(channel, resolution.heelElevation.value_or(0.0F));
@@ -2262,6 +2391,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             }
         }
     }
+    snapshot.manualCalibrationReadUnavailable = manualCalibrationReadUnavailable;
     if (preview.has_value()) {
         for (const auto& [name, value] : preview->second) {
             auto iter = std::ranges::find_if(snapshot.channels, [&](const auto& channel) {
@@ -2311,6 +2441,13 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         snapshot.status = Localization::Format(
             "status.apply.profile_blocked",
             snapshot.profileVerificationStatus);
+    } else if (snapshot.manualCalibrationReadUnavailable) {
+        snapshot.channels.clear();
+        snapshot.source = "manual-read-unavailable";
+        snapshot.sourceDetail =
+            Localization::Tr("status.apply.manual_read_unavailable");
+        snapshot.reason = snapshot.sourceDetail;
+        snapshot.status = snapshot.sourceDetail;
     } else if (snapshot.previewActive) {
         snapshot.status = Localization::Tr("status.apply.preview");
     } else if (snapshot.manualCalibrationRequired) {
@@ -2337,11 +2474,11 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     }
 
     if (selectedProfile != nullptr && !shoeIdentity.normalizedKey.empty()) {
+        std::scoped_lock lock{m_mutex};
         if (const auto baselineIter = m_baselineShoes.find(shoeIdentity.normalizedKey);
             baselineIter != m_baselineShoes.end()) {
-            const auto overrideIter = m_overrides.find(shoeIdentity.normalizedKey);
             const auto* overridePtr =
-                overrideIter != m_overrides.end() ? &overrideIter->second : nullptr;
+                OverrideScope::Find(m_overrides, selectedProfile->id, shoeIdentity.normalizedKey);
             snapshot.currentPathChanged =
                 ResolvePathChanged(baselineIter->second, overridePtr, shoeIdentity.models);
             if (snapshot.currentPathChanged) {
@@ -2375,7 +2512,12 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             ApplyChannels(a_player, {}, true);
         }
     } else if (shouldUpdate) {
-        if (snapshot.manualCalibrationRequired && !snapshot.previewActive) {
+        if (snapshot.manualCalibrationReadUnavailable) {
+            logger::warn(
+                "[Apply] Manual calibration is blocked for '{}'; the exact SKEE "
+                "namespace value could not be read",
+                shoeIdentity.key);
+        } else if (snapshot.manualCalibrationRequired && !snapshot.previewActive) {
             logger::debug(
                 "[Apply] Manual calibration is ready for '{}'; keeping current morphs until the user adjusts or saves",
                 shoeIdentity.key);
@@ -2560,6 +2702,10 @@ void Manager::SaveCurrent()
         }
 
         const Snapshot snapshot = GetSnapshot();
+        if (snapshot.profileId.empty()) {
+            AppendActivity(Localization::Tr("activity.save_failed.profile_missing"));
+            return;
+        }
         std::unordered_map<std::string, float> channels;
         std::optional<float> heelElevation;
         {
@@ -2604,24 +2750,30 @@ void Manager::SaveCurrent()
         record.armaModels = identity.models;
         record.enabled = true;
         record.updatedAt = NowUtc();
+        const auto scopedKey =
+            OverrideScope::MakeScopedKey(record.profileId, record.normalizedKey);
+        if (!scopedKey.has_value()) {
+            AppendActivity(Localization::Tr("activity.save_failed.profile_missing"));
+            return;
+        }
 
         bool saved = false;
         {
             std::scoped_lock lock{m_mutex};
             std::optional<ShoeOverride> previous;
-            if (const auto iter = m_overrides.find(identity.normalizedKey); iter != m_overrides.end()) {
+            if (const auto iter = m_overrides.find(*scopedKey); iter != m_overrides.end()) {
                 previous = iter->second;
             }
-            m_overrides[identity.normalizedKey] = record;
+            m_overrides[*scopedKey] = record;
             saved = SaveOverridesLocked();
             if (saved) {
                 m_preview.reset();
                 m_previewFootState.reset();
                 m_snapshot.previewActive = false;
             } else if (previous.has_value()) {
-                m_overrides[identity.normalizedKey] = std::move(*previous);
+                m_overrides[*scopedKey] = std::move(*previous);
             } else {
-                m_overrides.erase(identity.normalizedKey);
+                m_overrides.erase(*scopedKey);
             }
         }
 
@@ -2658,8 +2810,21 @@ void Manager::RestoreOverride(std::string_view a_key)
         AppendActivity(Localization::Tr("activity.restore_failed.formkey_empty"));
         return;
     }
+    const auto profileId = GetSnapshot().profileId;
+    if (profileId.empty()) {
+        AppendActivity(Localization::Tr("activity.save_failed.profile_missing"));
+        return;
+    }
+    const auto scopedKey = OverrideScope::MakeScopedKey(profileId, normalizedKey);
+    if (!scopedKey.has_value()) {
+        AppendActivity(Localization::Tr("activity.restore_failed.formkey_empty"));
+        return;
+    }
 
-    QueueTask([this, normalizedKey, displayKey = std::string{a_key}]() {
+    QueueTask([this,
+               normalizedKey,
+               scopedKey = *scopedKey,
+               displayKey = std::string{a_key}]() {
         bool changed = false;
         bool saved = true;
         bool builtIn = false;
@@ -2667,14 +2832,14 @@ void Manager::RestoreOverride(std::string_view a_key)
         {
             std::scoped_lock lock{m_mutex};
             builtIn = m_baselineShoes.contains(normalizedKey);
-            if (const auto iter = m_overrides.find(normalizedKey); iter != m_overrides.end()) {
+            if (const auto iter = m_overrides.find(scopedKey); iter != m_overrides.end()) {
                 auto previous = iter->second;
                 displayName = previous.name.empty() ? displayKey : previous.name;
                 m_overrides.erase(iter);
                 changed = true;
                 saved = SaveOverridesLocked();
                 if (!saved) {
-                    m_overrides[normalizedKey] = std::move(previous);
+                    m_overrides[scopedKey] = std::move(previous);
                 }
             }
             if (m_preview.has_value() && m_preview->first == normalizedKey) {

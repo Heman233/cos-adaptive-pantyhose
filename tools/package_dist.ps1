@@ -59,6 +59,13 @@ if (-not $metaTemplate.Contains('@PROJECT_VERSION@', [StringComparison]::Ordinal
     throw "meta.ini template is missing the @PROJECT_VERSION@ placeholder: $metaTemplatePath"
 }
 $metaContent = $metaTemplate.Replace('@PROJECT_VERSION@', $projectVersion)
+$gameNameLines = @(
+    [regex]::Matches($metaContent, '(?m)^gameName=.*$') |
+        ForEach-Object { $_.Value.TrimEnd("`r") }
+)
+if ($gameNameLines.Count -ne 1 -or $gameNameLines[0] -ne 'gameName=SkyrimSE') {
+    throw "meta.ini must contain exactly one gameName=SkyrimSE entry: $metaTemplatePath"
+}
 
 $distRoot = Join-Path $Source 'dist'
 $distDir = Join-Path $distRoot $projectName

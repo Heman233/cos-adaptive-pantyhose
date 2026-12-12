@@ -189,8 +189,64 @@ class OverrideMigrationTests(unittest.TestCase):
             migrated = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(migrated["schemaVersion"], 2)
             self.assertEqual(migrated["shoes"][0]["channels"]["NoHeel"], -0.585)
+            self.assertNotIn("profileId", migrated["shoes"][0])
+            self.assertIs(migrated["shoes"][0]["legacy"], True)
+            self.assertEqual(
+                migrated["shoes"][0]["legacyReason"],
+                "missing-profile-id",
+            )
+            self.assertEqual(result["legacyRecords"], 1)
             self.assertTrue((root / "overrides-v2.json.v1.json").exists())
             self.assertTrue((root / "overrides-v2.json.migration.json").exists())
+            schema = json.loads(
+                (WORKSPACE / "schemas" / "overrides.schema.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            jsonschema.validate(migrated, schema)
+
+    def test_v2_profile_ids_are_preserved_for_same_shoe(self) -> None:
+        base = {
+            "key": "[Example] Shoes.esp|000ABC",
+            "plugin": "[Example] Shoes.esp",
+            "localFormId": "000ABC",
+            "editorId": "ExampleShoes",
+            "name": "Example Shoes",
+            "mode": "manual_override",
+            "noheel": 0.2,
+            "channels": {"NoHeel": 0.2},
+            "updatedAt": "2026-12-12T00:00:00Z",
+        }
+        source = {
+            "schemaVersion": 2,
+            "shoes": [
+                {**base, "profileId": "profile-a"},
+                {
+                    **base,
+                    "profileId": "profile-b",
+                    "noheel": 0.5,
+                    "channels": {"NoHeel": 0.5},
+                },
+            ],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            input_path = root / "overrides.json"
+            output_path = root / "overrides-scoped.json"
+            input_path.write_text(json.dumps(source), encoding="utf-8")
+            result = HFA.command_migrate_overrides(
+                SimpleNamespace(input=str(input_path), output=str(output_path), force=False)
+            )
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["legacyRecords"], 0)
+            migrated = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [item["profileId"] for item in migrated["shoes"]],
+                ["profile-a", "profile-b"],
+            )
+            self.assertTrue(
+                all(item.get("legacy") is not True for item in migrated["shoes"])
+            )
             schema = json.loads(
                 (WORKSPACE / "schemas" / "overrides.schema.json").read_text(
                     encoding="utf-8"

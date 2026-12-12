@@ -6,7 +6,7 @@ RaceMenu/SKEE BodyMorph 调整脚部角度和袜履贴合状态。
 **Adjustable Pantyhose** 是 **AdeptivePantyhose** 思路的独立二创分支。它不修改源
 NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装资产。
 
-当前发布版本为 `2.5.1`
+当前发布版本为 `2.5.2`
 唯一发布形态：单个 CommonLibSSE-NG `flatrim` DLL，同时面向 SE 与 AE。
 许可证：`GPL-3.0-or-later`。
 
@@ -14,7 +14,8 @@ NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装
 
 - **未知鞋不再无解**：未知鞋默认进入 `manual_required`，显示可用 morph 通道，
   由玩家校准后保存为逐鞋覆盖；不会把陌生鞋静默猜成平底或高跟。
-- **单 DLL，双运行时**：同一份发布包包含 SE 1.5.97 与已知 AE 1.6.x 运行时路径，
+- **单 DLL，双运行时**：同一份发布包包含 SE 1.5.97 与显式允许的 AE 1.6.x/1.7.104
+  候选初始化路径，
   不再维护容易装错的 SE-only/AE-only 文件。
 - **数据驱动 profile**：内置 `cos-caenarvon` profile 覆盖 186 条 active 袜子记录、
   43 个袜子资产、196 个 FormKey 和 109 双鞋。
@@ -33,17 +34,21 @@ NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装
 
 | 运行时 | 版本 | 当前状态 |
 |---|---|---|
-| Skyrim SE | `1.5.97` | 玩家流程已由用户实机验收 |
-| Skyrim AE | `1.6.317`～`1.6.1179` | 已构建运行时门禁，尚未实机验收 |
+| Skyrim SE | `1.5.97` | 已验证 morph 基线；现有玩家流程已由用户实机验收 |
+| Skyrim AE | 下列明确的 1.6.x 列表 | 仅候选初始化；尚未完成 AE 实机、SKEE 和视觉验收 |
+| Skyrim AE | `1.7.104` | 仅候选初始化；尚未实机验证，不得标为 fully supported |
+| Skyrim AE | `1.7.99` | 拒绝加载：缺少匹配 RaceMenu/SKEE 公开证据 |
 | Skyrim VR | — | 不支持 |
 
-AE 门禁覆盖 `1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、
-`1.6.629`、`1.6.640`、`1.6.659`、`1.6.678`、`1.6.1130`、`1.6.1170`
-和 `1.6.1179`。不在列表中的补丁会在插件初始化前被拒绝。
+允许进入候选初始化的 AE 1.6.x 为 `1.6.317`、`1.6.318`、`1.6.323`、
+`1.6.342`、`1.6.353`、`1.6.629`、`1.6.640`、`1.6.659`、`1.6.1130`、
+`1.6.1170` 和 `1.6.1179`。Epic `1.6.678`、未知 `1.6.x`、未知 `1.7.x`
+和其他未列版本会在插件初始化前被明确拒绝。
 
-“已构建支持”不等于“AE 已完整兼容”。SE `1.5.97` 的 v2.5.0 核心流程已有用户
-实机验收结论；v2.5.1 在现有 SKSE Menu Framework `3.14.0` 上的用户实机复测暂未
-发现问题。旧版/较新 API 兼容模式和 AE 仍待对应环境验证。
+“代码允许初始化”不等于“功能支持”，SKEE 可用也不等于视觉通过。SE `1.5.97`
+的 v2.5.0 核心流程和 v2.5.1 当前菜单框架路径已有用户实机证据；v2.5.2 的源码、
+安全边界和构建仍需在对应环境回归。AE 1.6.x、AE `1.7.104`、旧版/较新菜单 API
+降级均仍待对应环境验证。
 
 ## 📦 环境要求
 
@@ -51,6 +56,8 @@ AE 门禁覆盖 `1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、
 - 与精确游戏版本匹配的 Address Library：
   - SE：`version-1-5-97-0.bin`
   - AE：对应的 `versionlib-1-6-xxx-0.bin`
+  - AE `1.7.104` 候选：Address Library v13，并需要 SKSE 2.3.1；RaceMenu 仅有
+    `0.5.0 beta` 公开候选证据。
 - RaceMenu/SKEE，且 `BodyMorph` 至少为 v4。
 - 与目标运行时兼容的 SKSE Menu Framework。
 - 你准备使用的 Cos/Caenarvon 原始服装资产。
@@ -63,10 +70,16 @@ AE 门禁覆盖 `1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、
 1. 安装并启用上述运行依赖与原始服装资产。
 2. 停用旧 `AdeptivePantyhose_SE.dll`、旧 OAR-IED 同名 DLL 及其他同时写同一
    Actor morph 的提供者。
-3. 在 MO2 中安装 `Adjustable Pantyhose-v2.5.1.zip`。
+3. 在 MO2 中安装 `Adjustable Pantyhose-v2.5.2.zip`。
 4. 启用 `Adjustable Pantyhose` 并启动游戏。
 5. 确认日志出现插件版本、`DataLoaded`、`SKEE: BodyMorph v4 ready` 和
    `SKSE Menu Framework registered (mode=api-compatible, API=1, menuEvent=true)`。
+
+当前包的 `meta.ini` 使用 MO2 游戏插件标识 `gameName=SkyrimSE`，不是显示名称
+`Skyrim Special Edition`。如果 MO2 显示“此模组源于其他游戏”，通常表示正在安装
+旧版或错误重打包的 ZIP；请重新下载当前 `Adjustable Pantyhose-v2.5.2.zip`。该提示
+是归档元数据不匹配，不代表 DLL 内容来自其他游戏。打包规则见
+[`packaging/README.md`](packaging/README.md)。
 
 不要同时启用旧 AdeptivePantyhose 与当前插件，两者必须二选一。
 
@@ -149,9 +162,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\package_dist.ps1 `
 
 ```text
 dist/Adjustable Pantyhose/
-dist/Adjustable Pantyhose-v2.5.1.zip
-dist/Adjustable Pantyhose-v2.5.1.zip.sha256
-dist/Adjustable Pantyhose-v2.5.1.zip.manifest.sha256
+dist/Adjustable Pantyhose-v2.5.2.zip
+dist/Adjustable Pantyhose-v2.5.2.zip.sha256
+dist/Adjustable Pantyhose-v2.5.2.zip.manifest.sha256
 ```
 
 N 网 ZIP 只包含运行文件、`meta.ini`、第三方声明和完整许可证材料。README、用户
@@ -190,6 +203,7 @@ Documents/My Games/Skyrim Special Edition/SKSE/skse64.log
 ```text
 CosAdaptivePantyhose version marker
 Runtime family
+Runtime policy
 DataLoaded
 SKEE: BodyMorph v4 ready
 SKSE Menu Framework
@@ -199,7 +213,7 @@ manual_required
 
 常见判断：
 
-- **没有菜单**：先确认使用 v2.5.1，查看能力探测日志、DLL winner 和 `skse64.log`。
+- **没有菜单**：先确认使用 v2.5.2，查看能力探测日志、DLL winner 和 `skse64.log`。
 - **没有 `BodyMorph v4 ready`**：先修 RaceMenu/SKEE，不要先怪 profile。
 - **`DLL is present but was not loaded`**：文件存在但 SKSE 没有加载模块，检查加载
   失败、依赖和游戏/SKSE 精确版本。
@@ -207,7 +221,7 @@ manual_required
   混带 DLL、覆盖链选错或不完整安装。
 - **`legacy compatibility mode enabled`**：旧核心接口已被接受，检查随后是否出现
   `registered` 以及游戏内菜单是否可见。
-- **旧版 `API is unavailable`**：属于 v2.5.0 门禁；先升级 v2.5.1 再诊断。
+- **旧版 `API is unavailable`**：属于 v2.5.0 门禁；先升级到当前版本再诊断。
 - **未知鞋无自动形变**：默认安全策略就是等待手动校准。
 - **没有效果**：检查袜子是否匹配 profile、`channels>0`、SKEE 和旧 DLL 冲突。
 
@@ -240,20 +254,21 @@ SKSE Menu Framework -> Adjustable Pantyhose -> Settings -> Safe Uninstall
 **SE 1.5.97 能用吗？**
 
 能。SE `1.5.97` 核心玩家流程已完成用户实机验收；v2.5.1 在当前框架路径上的用户
-实机复测暂未发现问题。
+实机复测暂未发现问题。v2.5.2 仍需独立完成运行时回归。
 
 **AE 能用吗？**
 
-已构建并包含已知 AE 1.6.x 门禁，但尚未完成 AE 实机验收。请提供精确版本和日志，
-不要把构建成功写成“所有 AE 已兼容”。
+显式列出的 AE 1.6.x 可进入候选初始化，但尚未完成 AE 实机验收。Epic `1.6.678`
+和未知版本会拒绝加载。请提供精确版本和日志，不要把构建成功写成“所有 AE 已兼容”。
 
 **1.7.104 支持吗？**
 
-不在当前 v2.5.1 支持范围内。
+仅允许候选初始化，不属于功能支持或 fully supported。RaceMenu/SKEE、真实
+morph 写入、换鞋、读档和视觉表现都必须由 1.7.104 实机环境另行验证。
 
 **支持 NPC、随从或 VR 吗？**
 
-不支持。v2.5.1 只处理玩家。
+不支持。v2.5.2 只处理玩家。
 
 **第一次安装要重刷 BodySlide 吗？**
 

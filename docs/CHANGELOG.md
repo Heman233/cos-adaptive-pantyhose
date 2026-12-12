@@ -2,7 +2,31 @@
 
 > 本页面向用户和支持人员，只保留版本级摘要。完整构建证据见发布报告和历史台账。
 
-## v2.5.1 — 当前版本
+## v2.5.2 — 当前版本
+
+- 运行时门禁改为显式、可执行的 RuntimePolicy。只允许 SE `1.5.97`、列出的
+  AE 1.6.x 候选、AE `1.7.104` 候选初始化；Epic `1.6.678`、未知版本和
+  缺少匹配 SKEE 证据的 `1.7.99` 默认拒绝。
+- 明确区分 `verified-morph` 与 `candidate-init-only`。允许初始化不等于
+  RaceMenu/SKEE、写回、换装、读档或视觉表现已经通过实机验收。
+- 未知鞋手动校准改为通过 `GetMorph(..., "CosAdaptivePantyhoseMorphKey")`
+  读取本插件 Namespace；删除以聚合 `GetBodyMorphs` 作为自身值的路径。
+- 精确 Namespace 值无法确认、SKEE 不可用或读取异常时，手动校准安全阻断，
+  不再用历史值或插值结果猜测后写入。
+- 逐鞋 Override 的运行时索引改为 `profileId + shoe FormKey` 作用域。同一双鞋
+  在不同袜子 profile 下不再共享手动值；保存、恢复、删除、路径变化判断和 UI
+  展示统一使用当前 profile。
+- 缺少或包含无效 `profileId` 的旧记录保留为显式 legacy 数据，不自动应用到
+  任意 profile。v1/v2 迁移保留原有 value、channel、时间和可恢复备份。
+- Profile、Override、State 与辅助索引的 JSON 读取改用类型守卫；合法 JSON 中
+  的错误字段类型不再触发未捕获 `nlohmann::json::type_error`。State 主文件与
+  `.bak` 都损坏时会明确记录失败，不伪装成正常空数据。
+- 新增独立原生行为测试，直接验证 RuntimePolicy、Namespaced `GetMorph`、
+  `(profileId, shoeKey)` 隔离和 JSON/`.bak` 恢复；不以源码字符串代替行为。
+- 本地验证：Python `74/74 PASS`，原生安全契约 `1/1 PASS`，2.5.2
+  `flatrim` Release 构建成功；尚未进行游戏实机验证。
+
+## v2.5.1
 
 - 新增 SKSE Menu Framework 运行时能力探测，不再把文件存在或单次 API 查询当作
   最终结论。
@@ -13,6 +37,8 @@
   安全跳过并记录具体缺失项。
 - 菜单框架问题不再影响已知鞋的自动适配；未知鞋仍需可用菜单完成手动校准。
 - 构建与产物门禁更新到 v2.5.1；运行时菜单兼容仍需用户实机回归。
+- 修正发布包 `meta.ini` 的 MO2 游戏标识为 `gameName=SkyrimSE`，并增加打包与产物
+  回归门禁，避免安装时误报“此模组源于其他游戏”。
 - 完整 Python 回归：`73/73 PASS`。
 - N 网包精简为运行文件、元数据、第三方声明和完整许可证；文档、工具、测试和
   证据保留在 GitHub，PDB 仅属于本地/开发构建产物。

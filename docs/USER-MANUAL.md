@@ -1,7 +1,8 @@
-# Adjustable Pantyhose v2.5.1 用户操作手册
+# Adjustable Pantyhose v2.5.2 用户操作手册
 
-> 适用版本：`2.5.1`
-> 目标运行时：Skyrim SE `1.5.97`；已知 Skyrim AE `1.6.317`～`1.6.1179`
+> 适用版本：`2.5.2`
+> 目标运行时：Skyrim SE `1.5.97`；显式白名单中的 Skyrim AE 1.6.x；
+> AE `1.7.104` 仅候选初始化
 > 适用范围：玩家角色；NPC、随从和生物支持尚未实现
 
 ## 目录
@@ -62,9 +63,10 @@ The Thief Master Cosplay 1 双。
 - SKSE Menu Framework
 - 与当前游戏版本匹配的 Address Library
 
-本 DLL 同时包含 SE 1.5.97 与已知 AE 1.6.x 路径。必须使用与精确游戏版本匹配的
-SKSE 和 Address Library。AE 已完成构建适配，但当前本地没有 AE 可执行文件，
-因此 AE 实机加载和外观仍需对应版本用户验证；未知 1.6.x 补丁会被拒绝。
+本 DLL 同时包含 SE 1.5.97、显式白名单 AE 1.6.x 与 AE 1.7.104 候选初始化路径。
+必须使用与精确游戏版本匹配的 SKSE 和 Address Library。AE 实机加载、SKEE 写入
+回读和外观仍需对应版本用户验证；Epic 1.6.678、未知 1.6.x、未知 1.7.x 与
+缺少匹配 SKEE 证据的 1.7.99 会被拒绝。
 
 ### 2.2 处理旧提供者
 
@@ -81,7 +83,7 @@ SKSE 和 Address Library。AE 已完成构建适配，但当前本地没有 AE �
 
 1. 关闭游戏和 MO2。
 2. 在 MO2 中选择“从文件安装模组”。
-3. 安装 `Adjustable Pantyhose-v2.5.1.zip`。
+3. 安装 `Adjustable Pantyhose-v2.5.2.zip`。
 4. 启用 `Adjustable Pantyhose`。
 5. 确保旧 AdeptivePantyhose 两个提供者保持停用。
 6. 启动游戏并读取一个测试存档。
@@ -137,9 +139,11 @@ SKSE 和 Address Library。AE 已完成构建适配，但当前本地没有 AE �
 插件会把当前鞋的 FormKey、EditorID、名称、ARMA 模型和校准值写入
 `overrides.json`。
 
-如果当前鞋是未知鞋，插件默认进入手动适配：保留当前总体 morph，直接显示已验证
-profile 的通道，不会自动猜成平底或高跟。调整滑块后会建立预览，点击
-“保存并关闭”后形成该鞋的玩家覆盖。
+如果当前鞋是未知鞋，插件默认进入手动适配：从本插件 namespace
+`CosAdaptivePantyhoseMorphKey` 精确读取通道当前值，直接显示已验证 profile 的
+通道，不会自动猜成平底或高跟。其他提供者的同名 morph 聚合值不会作为本插件值。
+如果 SKEE 不可用、读取异常或无法确认精确值，手动适配会安全阻断。调整滑块后会
+建立预览，点击“保存并关闭”后形成当前袜子 profile 下该鞋的玩家覆盖。
 
 ### 4.3 撤销与关闭
 
@@ -352,7 +356,7 @@ SKSE/Plugins/CosAdaptivePantyhose/overrides.json
 
 更新模组时必须保留该文件。MO2 可能将它写入 Overwrite。
 
-### 10.1 v1 → v2
+### 10.1 v1 → v2 与 Profile 作用域
 
 v2 可以读取 v1：
 
@@ -360,6 +364,13 @@ v2 可以读取 v1：
 - v1 的 `noheel` 原样迁移为 `channels.NoHeel`。
 - 下一次保存时写为 schema v2。
 - 写入前保留 `.bak`，使用临时文件原子替换。
+- 逐鞋覆盖以 `profileId + 鞋 FormKey` 为作用域。同一双鞋搭配不同袜子时互不共享。
+- 有有效 `profileId` 的记录保留原归属。
+- 缺少或包含无效 `profileId` 的记录标记为 `legacy`，保留原始字段和迁移备份，
+  但不会自动应用到任意 profile。需要重新在当前 profile 校准并保存后才会生成
+  新的有效作用域记录。
+- 结构不完整但能读取的旧条目会以 `legacy/quarantined` 保留，不得通过一次后续
+  保存而被静默丢弃。
 
 ### 10.2 JSON 损坏
 
@@ -454,14 +465,15 @@ https://github.com/Heman233/cos-adaptive-pantyhose/blob/main/docs/UNINSTALL-SAFE
 
 检查：
 
-- 插件版本是否为 v2.5.1。
+- 插件版本是否为 v2.5.2。
 - `CosAdaptivePantyhose.log` 中 `PostLoad`、`DataLoaded`、`PostLoadGame` 和
   `SKSE Menu Framework` 行。
 - SKSE Menu Framework 模块是否实际加载，而不只是 DLL 文件存在。
 - 日志是否报告 `lacks required menu exports` 并列出缺少函数。
 - `SKSE/Plugins/CosAdaptivePantyhose.dll` 是否是当前 profile winner。
 - SKSE 日志是否显示插件加载成功。
-- 游戏版本是否为 DLL 支持的 `1.5.97` 或 `1.6.317`～`1.6.1179`。
+- 游戏版本是否命中 `Runtime policy` 显式白名单：`1.5.97`、列出的 AE 1.6.x
+  或候选 `1.7.104`。Epic `1.6.678`、`1.7.99` 和未知版本会被拒绝。
 
 ### 13.2 显示“SKEE BodyMorph 不可用”
 
@@ -573,13 +585,15 @@ safe-uninstall
 
 ## 验证边界
 
-本手册描述 v2.5.1 当前功能。v2.1.0 的一键安全
+本手册描述 v2.5.2 当前功能。v2.1.0 的一键安全
 卸载已由用户实机确认正常；v2.1.1 完成了菜单布局和脚部状态语义修复。v2.2.0
 扩展 Cosplay 数据，v2.3.0 完成版本、通道账本、碰撞索引和生命周期诊断。v2.4.0
 增加 SE+AE flatrim 构建、外部 profile 验证索引、Bodystocking 槽位和 Rayzar
 诊断证据；v2.4.1 修复 `Sailor_Garter_1` 与五条 Bunny Stocking 的 profile
 缺口。v2.5.0 增加产品更名、中文/English 菜单本地化和长文本防裁切布局。
 v2.5.1 增加 SKSE Menu Framework 能力探测、旧版核心菜单兼容、晚加载重试和可选
-菜单能力降级。SE 1.5.97 已验收 v2.5.0 核心流程；v2.5.1 在现有框架 `3.14.0`
-路径上的用户实机复测暂未发现问题。旧版/较新 API 降级、AE 实机、玩家覆盖跨进程
+菜单能力降级。v2.5.2 增加显式 RuntimePolicy、本插件 namespace 精确 morph 读取、
+Profile 隔离 Override 和 JSON 安全边界。SE 1.5.97 已验收 v2.5.0 核心流程；
+v2.5.1 在现有框架 `3.14.0` 路径上的用户实机复测暂未发现问题。v2.5.2、
+旧版/较新 API 降级、AE 实机、玩家覆盖跨进程
 恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需对应环境验证。

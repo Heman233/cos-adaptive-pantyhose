@@ -1,6 +1,6 @@
-# Adjustable Pantyhose v2.5.1 运行时兼容说明
+# Adjustable Pantyhose v2.5.2 运行时兼容说明
 
-> 发布版本：`2.5.1`
+> 发布版本：`2.5.2`
 > 构建类型：CommonLibSSE-NG `flatrim`，单个 DLL 同时面向 SE 与 AE  
 > 明确不支持：Skyrim VR、NPC、AutoProbe 和兼容数据库
 
@@ -8,16 +8,38 @@
 
 | 运行时 | 版本 | 当前证据 |
 |---|---|---|
-| Skyrim SE | `1.5.97` | v2.5.1 现有 SKSE Menu Framework 3.14.0 路径已由用户实机复测，暂未发现问题 |
-| Skyrim AE | `1.6.317`～`1.6.1179` | 已实现运行时门禁和 SE+AE 单 DLL 构建；本地无 AE 可执行文件，尚未实机加载 |
+| Skyrim SE | `1.5.97` | `verified-morph`；现有核心玩家流程和 v2.5.1 菜单框架路径已由用户实机复测 |
+| Skyrim AE 1.6.x 白名单 | 见下表 | `candidate-init-only`；允许候选初始化，但 AE 实机、SKEE 和视觉尚未验收 |
+| Skyrim AE | `1.7.104` | `candidate-init-only`；不得标记为功能支持或 fully supported |
+| Skyrim AE | `1.7.99` | `blocked-missing-skee-evidence`；当前策略在初始化前拒绝 |
+| Skyrim AE | `1.6.678`（Epic） | 明确拒绝；不因连续版本区间自动放行 |
+| 其他 SE/AE | 未列版本 | 明确拒绝；未知 1.6.x 和未知 1.7.x 均不放行 |
+| Skyrim VR | — | 不支持 |
 
-AE 范围覆盖当前 CommonLibSSE-NG 已知并支持的 1.6.x 版本，包括
-`1.6.317`、`1.6.318`、`1.6.323`、`1.6.342`、`1.6.353`、`1.6.629`、
-`1.6.640`、`1.6.659`、`1.6.678`、`1.6.1130`、`1.6.1170` 和
-`1.6.1179`。范围外或未来未知补丁会在进入 `SKSE::Init` 前被拒绝并写入日志。
+## RuntimePolicy 完整门禁
 
-这不是“所有 1.6.x 已在游戏内验证”的声明。精确 AE 版本必须在
-`CosAdaptivePantyhose.log` 中记录后，才能把对应版本写入已实机验证列表。
+| 版本 | 加载 | 等级 | 说明 |
+|---|---:|---|---|
+| `1.5.97` | 允许 | `verified-morph` | 现有 morph 功能基线 |
+| `1.6.317` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.318` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.323` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.342` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.353` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.629` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.640` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.659` | 允许 | `candidate-init-only` | GOG 候选初始化；非完整功能支持 |
+| `1.6.678` | 拒绝 | `rejected-epic` | Epic/Windows Store 不在支持策略内 |
+| `1.6.1130` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.1170` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
+| `1.6.1179` | 允许 | `candidate-init-only` | GOG 候选初始化；非完整功能支持 |
+| `1.7.99` | 拒绝 | `blocked-missing-skee-evidence` | 缺匹配 RaceMenu/SKEE 公开证据 |
+| `1.7.104` | 允许 | `candidate-init-only` | 仅候选初始化；未实机验证 |
+| 其他版本 | 拒绝 | `rejected-unlisted` | 不在显式白名单 |
+
+“代码允许初始化”不等于功能支持；SKEE 能加载也不等于换鞋、写回、读档和视觉已经
+通过。只有 `CosAdaptivePantyhose.log` 记录精确版本并完成对应实机回归后，才能把该
+精确版本提升为功能支持，不能外推到相邻版本。
 
 ## 必需依赖
 
@@ -28,9 +50,27 @@ AE 范围覆盖当前 CommonLibSSE-NG 已知并支持的 1.6.x 版本，包括
 - RaceMenu / SKEE BodyMorph v4。
 - 与目标运行时兼容的 SKSE Menu Framework。
 
+### 1.7 候选依赖矩阵
+
+| 项目 | `1.7.99` | `1.7.104` |
+|---|---|---|
+| SKSE | `2.3.0` | `2.3.1` |
+| Address Library | v12 | v13 |
+| RaceMenu | 无匹配版本的公开兼容声明 | `0.5.0 beta` |
+| CommonLibSSE-NG 识别 | 固定版本 `7.5.4` 已定义 | 固定版本 `7.5.4` 已定义 |
+| 本插件策略 | 拒绝加载 | 允许候选初始化 |
+| RaceMenu/SKEE 本体 | 无匹配证据 | 公开 beta 候选 |
+| Morph 写入回读 | 未验证 | 未验证 |
+| 换鞋/读档/视觉 | 未验证 | 未验证 |
+| 功能等级 | E：无证据 | D：候选，必须实机 |
+
+CommonLibSSE-NG 能识别运行时只证明地址库/编译层候选存在，不能替代本插件对 SKEE
+接口、写入回读和视觉行为的验证。
+
 ### SKSE Menu Framework 兼容策略
 
-v2.5.1 不再把“`SKSEMenuFramework.dll` 文件存在”当成“框架可用”，也不再仅凭
+v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文件存在”当成
+“框架可用”，也不再仅凭
 `GetMenuFrameworkAPIVersion()` 返回值决定是否永久禁用菜单。
 
 - `API=1`：使用当前验证接口注册。
@@ -54,18 +94,19 @@ v2.5.1 不再把“`SKSEMenuFramework.dll` 文件存在”当成“框架可用�
 - 发布构建必须同时导出 `SKSEPlugin_Load`、`SKSEPlugin_Query` 和
   `SKSEPlugin_Version`。
 - DLL 必须包含版本标记：
-  `CosAdaptivePantyhose version marker: 2.5.1`。
+  `CosAdaptivePantyhose version marker: 2.5.2`。
 - DLL 必须包含运行时标记：
   `CosAdaptivePantyhose runtime family: SE+AE`。
 
 ## AE 实机验证待办
 
-1. 在至少一个精确 AE 1.6.x 环境加载 DLL，并确认日志出现：
-   `Runtime family: SE+AE` 和实际 `Game version`。
+1. 在至少一个精确 AE 1.6.x 环境以及 `1.7.104` 候选环境加载 DLL，并确认日志出现：
+   `Runtime family: SE+AE`、`Runtime policy` 和实际 `Game version`。
 2. 确认 `DataLoaded`、SKEE BodyMorph v4、TESEquipEvent 和菜单注册成功。
 3. 重复已测 Cos 高跟、平底、光脚、换鞋、换袜和读档场景。
 4. 检查新 crash log、HDT-SMP 外观和菜单布局。
 5. 通过后才可把该精确 AE 版本标记为实机通过；不能由构建成功外推。
+6. `1.7.99` 只有出现匹配的 RaceMenu/SKEE 构建和复验证据后才重新评估门禁。
 
 ## 菜单语言边界
 
@@ -84,10 +125,13 @@ v2.5.1 不再把“`SKSEMenuFramework.dll` 文件存在”当成“框架可用�
 
 仍待验证：
 
+- v2.5.2 在 SE `1.5.97` 上对 RuntimePolicy、Namespaced `GetMorph` 和 Profile
+  Override 隔离的运行时回归。
 - 旧版和较新 API 兼容模式下的实际菜单注册。
 - v2.5.1 缺少可选菜单能力时的降级行为。
 - Skyrim AE 任一 1.6.x 精确版本的加载与外观。
-- NPC/随从、AutoProbe、兼容数据库和 VR；这些不属于 v2.5.1 发布范围。
+- AE `1.7.104` 的 SKEE 初始化、写入回读、换鞋、读档和视觉表现。
+- NPC/随从、AutoProbe、兼容数据库和 VR；这些不属于 v2.5.2 发布范围。
 
 ## 数据兼容边界
 

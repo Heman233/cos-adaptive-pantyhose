@@ -35,7 +35,12 @@
           "mode": {
             "enum": ["manual_override", "registered_external"]
           },
-          "profileId": { "type": "string" },
+          "profileId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "legacy": { "type": "boolean" },
+          "legacyReason": { "type": "string" },
           "noheel": { "type": "number" },
           "channels": {
             "type": "object",
