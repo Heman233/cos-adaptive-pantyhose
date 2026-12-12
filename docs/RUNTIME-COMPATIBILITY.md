@@ -9,8 +9,8 @@
 | 运行时 | 版本 | 当前证据 |
 |---|---|---|
 | Skyrim SE | `1.5.97` | `verified-morph`；现有核心玩家流程和 v2.5.1 菜单框架路径已由用户实机复测 |
-| Skyrim AE 1.6.x 白名单 | 见下表 | `candidate-init-only`；允许候选初始化，但 AE 实机、SKEE 和视觉尚未验收 |
-| Skyrim AE | `1.7.104` | `candidate-init-only`；不得标记为功能支持或 fully supported |
+| Skyrim AE 1.6.x 白名单 | 见下表 | `verified-morph`；2.5.1 AE 用户实机兼容证明 + 2.5.2 静态回归 |
+| Skyrim AE | `1.7.104` | `static-compatible`；已构建并静态验证，允许完整功能路径；尚未实机验证，不标为 fully supported |
 | Skyrim AE | `1.7.99` | `blocked-missing-skee-evidence`；当前策略在初始化前拒绝 |
 | Skyrim AE | `1.6.678`（Epic） | 明确拒绝；不因连续版本区间自动放行 |
 | 其他 SE/AE | 未列版本 | 明确拒绝；未知 1.6.x 和未知 1.7.x 均不放行 |
@@ -21,25 +21,46 @@
 | 版本 | 加载 | 等级 | 说明 |
 |---|---:|---|---|
 | `1.5.97` | 允许 | `verified-morph` | 现有 morph 功能基线 |
-| `1.6.317` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.318` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.323` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.342` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.353` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.629` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.640` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.659` | 允许 | `candidate-init-only` | GOG 候选初始化；非完整功能支持 |
+| `1.6.317` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.318` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.323` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.342` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.353` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.629` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.640` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.659` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
 | `1.6.678` | 拒绝 | `rejected-epic` | Epic/Windows Store 不在支持策略内 |
-| `1.6.1130` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.1170` | 允许 | `candidate-init-only` | 候选初始化；非完整功能支持 |
-| `1.6.1179` | 允许 | `candidate-init-only` | GOG 候选初始化；非完整功能支持 |
+| `1.6.1130` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.1170` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.1179` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
 | `1.7.99` | 拒绝 | `blocked-missing-skee-evidence` | 缺匹配 RaceMenu/SKEE 公开证据 |
-| `1.7.104` | 允许 | `candidate-init-only` | 仅候选初始化；未实机验证 |
+| `1.7.104` | 允许 | `static-compatible` | 构建与静态验证通过；允许完整 Morph/Preview 路径；尚未实机验证 |
 | 其他版本 | 拒绝 | `rejected-unlisted` | 不在显式白名单 |
 
-“代码允许初始化”不等于功能支持；SKEE 能加载也不等于换鞋、写回、读档和视觉已经
-通过。只有 `CosAdaptivePantyhose.log` 记录精确版本并完成对应实机回归后，才能把该
-精确版本提升为功能支持，不能外推到相邻版本。
+AE 1.6.x 的完整路径沿用 `2.5.1` 已获得的 AE 用户实机兼容证明；`2.5.2` 的
+RuntimePolicy、Namespaced Morph 读取、Preview 与 Override 隔离增量通过静态和
+原生行为测试后放行。该策略不把支持外推到未列出的 1.6.x、Epic 1.6.678 或 1.7.x。
+
+## `candidate-init-only` 保留语义
+
+当前 2.5.2 发布策略没有使用这个等级，但保留其已完成的行为门禁，供未来新增运行时
+在尚未完成构建/静态放行时使用：
+
+- 允许 DLL 加载、读取配置/profile、探测 SKEE 与菜单框架、打开诊断界面和写日志。
+- 禁止自动 Morph、实时 Preview Morph、手动预览刷新以及其他普通 `SetAbsolute`
+  路径。
+- 禁止通过候选运行时的菜单保存或删除 `overrides.json`；避免生成从未实际写入引擎的
+  伪校准。
+- Safe Uninstall 使用独立的安全清理意图，仍可清除本插件 Namespace 中已经记录的
+  Morph 通道并暂停后续自动写入。
+- 候选运行时状态页会明确显示 Morph 写入已禁用；不得把“能打开菜单”解释为功能支持。
+
+SE `1.5.97` 与明确列出的 AE 1.6.x 使用 `verified-morph`。`1.7.104` 仍保持
+`static-compatible`：发布包允许其执行完整路径，但该等级不代表实机验收通过。
+
+`static-compatible` 只描述发布证据：源码编译、产物门禁、Python 测试和原生行为
+测试通过，因此允许进入普通运行路径。它不声称 SKEE 写入回读、换鞋、读档或视觉
+表现已在 `1.7.104` 实机完成验证。
 
 ## 必需依赖
 
@@ -58,11 +79,11 @@
 | Address Library | v12 | v13 |
 | RaceMenu | 无匹配版本的公开兼容声明 | `0.5.0 beta` |
 | CommonLibSSE-NG 识别 | 固定版本 `7.5.4` 已定义 | 固定版本 `7.5.4` 已定义 |
-| 本插件策略 | 拒绝加载 | 允许候选初始化 |
+| 本插件策略 | 拒绝加载 | `static-compatible`，允许完整路径 |
 | RaceMenu/SKEE 本体 | 无匹配证据 | 公开 beta 候选 |
 | Morph 写入回读 | 未验证 | 未验证 |
 | 换鞋/读档/视觉 | 未验证 | 未验证 |
-| 功能等级 | E：无证据 | D：候选，必须实机 |
+| 功能等级 | E：无证据 | S：已构建静态兼容，实机待验 |
 
 CommonLibSSE-NG 能识别运行时只证明地址库/编译层候选存在，不能替代本插件对 SKEE
 接口、写入回读和视觉行为的验证。
@@ -82,7 +103,9 @@ v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文�
   关闭或菜单开闭事件，不阻止核心菜单。
 
 注册会在 `PostLoad` 探测、`DataLoaded` 注册，并在 `PostLoadGame` 和 `NewGame`
-幂等重试。已知鞋自动适配不依赖菜单是否成功注册。
+幂等重试。已知鞋自动适配不依赖菜单是否成功注册。`1.7.104` 使用
+`static-compatible` 等级，普通 Morph/Preview/Override 路径允许运行，状态页会
+明确提示该精确版本尚未完成实机验证。
 
 缺少精确 Address Library 时，CommonLibSSE-NG 或 SKSE 加载器会在插件逻辑运行前
 拒绝加载。这不是 profile 或鞋袜资产错误。
@@ -98,15 +121,16 @@ v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文�
 - DLL 必须包含运行时标记：
   `CosAdaptivePantyhose runtime family: SE+AE`。
 
-## AE 实机验证待办
+## AE 验证边界
 
-1. 在至少一个精确 AE 1.6.x 环境以及 `1.7.104` 候选环境加载 DLL，并确认日志出现：
-   `Runtime family: SE+AE`、`Runtime policy` 和实际 `Game version`。
-2. 确认 `DataLoaded`、SKEE BodyMorph v4、TESEquipEvent 和菜单注册成功。
-3. 重复已测 Cos 高跟、平底、光脚、换鞋、换袜和读档场景。
-4. 检查新 crash log、HDT-SMP 外观和菜单布局。
-5. 通过后才可把该精确 AE 版本标记为实机通过；不能由构建成功外推。
-6. `1.7.99` 只有出现匹配的 RaceMenu/SKEE 构建和复验证据后才重新评估门禁。
+1. 白名单 AE 1.6.x 已由 `2.5.1` 用户实机使用证明兼容；`2.5.2` 静态回归通过后
+   允许完整 Morph/Preview 路径，不再要求每个小版本重新阻断功能。
+2. `1.7.104` 不要求实机完成后再发布；发布门槛是构建、产物和静态行为测试通过。
+3. 发布后实机验证应确认日志出现 `Runtime family: SE+AE`、`Runtime policy` 和实际
+   `Game version`，并确认 `DataLoaded`、SKEE BodyMorph v4、TESEquipEvent 和菜单注册。
+4. 后续按实际报告验证 `1.7.104` 的 SKEE 读写、换鞋、读档和视觉表现；通过后才可把
+   该精确版本提升为实机验收等级。
+5. `1.7.99` 只有出现匹配的 RaceMenu/SKEE 构建和复验证据后才重新评估门禁。
 
 ## 菜单语言边界
 
@@ -122,15 +146,19 @@ v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文�
 - Skyrim SE `1.5.97` 玩家。
 - v2.5.0 的 English 默认语言、中英文切换、未知鞋手动适配、保存/恢复和长文本布局。
 - v2.5.1 在现有框架 `3.14.0` 和 `api-compatible` 路径上的实机复测。
+- AE 1.6.x 白名单由 `2.5.1` 用户实机兼容证明覆盖，`2.5.2` 增量通过静态回归。
+- AE `1.7.104` 已通过构建、产物和静态行为测试，允许列入发布包；实机表现待志愿者反馈。
 
 仍待验证：
 
 - v2.5.2 在 SE `1.5.97` 上对 RuntimePolicy、Namespaced `GetMorph` 和 Profile
   Override 隔离的运行时回归。
+- v2.5.2 post-review 的 Candidate Runtime 写入门禁、Safe Uninstall 清理路径和
+  `(profileId, shoe FormKey)` Preview 隔离原生行为测试已通过；仍需游戏实机回归。
 - 旧版和较新 API 兼容模式下的实际菜单注册。
 - v2.5.1 缺少可选菜单能力时的降级行为。
-- Skyrim AE 任一 1.6.x 精确版本的加载与外观。
-- AE `1.7.104` 的 SKEE 初始化、写入回读、换鞋、读档和视觉表现。
+- AE `1.7.104` 的实机 SKEE 初始化、写入回读、换鞋、读档和视觉表现；这些不是
+  静态兼容版本的发布前置条件。
 - NPC/随从、AutoProbe、兼容数据库和 VR；这些不属于 v2.5.2 发布范围。
 
 ## 数据兼容边界

@@ -2,7 +2,7 @@
 
 > 适用版本：`2.5.2`
 > 目标运行时：Skyrim SE `1.5.97`；显式白名单中的 Skyrim AE 1.6.x；
-> AE `1.7.104` 仅候选初始化
+> AE `1.7.104` 为已构建静态兼容版本（尚未实机验收）
 > 适用范围：玩家角色；NPC、随从和生物支持尚未实现
 
 ## 目录
@@ -63,10 +63,15 @@ The Thief Master Cosplay 1 双。
 - SKSE Menu Framework
 - 与当前游戏版本匹配的 Address Library
 
-本 DLL 同时包含 SE 1.5.97、显式白名单 AE 1.6.x 与 AE 1.7.104 候选初始化路径。
-必须使用与精确游戏版本匹配的 SKSE 和 Address Library。AE 实机加载、SKEE 写入
-回读和外观仍需对应版本用户验证；Epic 1.6.678、未知 1.6.x、未知 1.7.x 与
-缺少匹配 SKEE 证据的 1.7.99 会被拒绝。
+本 DLL 同时包含 SE 1.5.97、显式白名单 AE 1.6.x 与 AE 1.7.104 静态兼容路径。
+必须使用与精确游戏版本匹配的 SKSE 和 Address Library。白名单 AE 1.6.x 的完整
+功能路径依据 2.5.1 用户实机兼容证明和 2.5.2 静态回归放行；Epic 1.6.678、
+未知 1.6.x、未知 1.7.x 与缺少匹配 SKEE 证据的 1.7.99 会被拒绝。
+
+AE 1.6.x 白名单可执行普通 Morph、实时 Preview 和 Override 路径。AE 1.7.104
+同样允许完整路径，但 tier 显示为 `static-compatible`，表示构建和静态验证通过、
+尚未完成该精确版本的实机验收。Safe Uninstall 使用独立清理路径，仍可用于清除
+本插件已经记录的 Namespace Morph。
 
 ### 2.2 处理旧提供者
 
@@ -144,6 +149,9 @@ The Thief Master Cosplay 1 双。
 通道，不会自动猜成平底或高跟。其他提供者的同名 morph 聚合值不会作为本插件值。
 如果 SKEE 不可用、读取异常或无法确认精确值，手动适配会安全阻断。调整滑块后会
 建立预览，点击“保存并关闭”后形成当前袜子 profile 下该鞋的玩家覆盖。
+
+候选运行时仅显示诊断状态，不会把预览写入 Actor，也不会保存新的 Override。
+只有 `verified-morph` 版本允许完成“保存并关闭”的正常流程。
 
 ### 4.3 撤销与关闭
 
@@ -306,6 +314,9 @@ SKSE/Plugins/CosAdaptivePantyhose/localization/
 
 无论开关状态，点击“保存并关闭”都会保存并应用。
 
+上述行为仅适用于 `verified-morph` 运行时。候选运行时可以显示预览状态，但普通
+Morph/Preview 写入和 Override 保存都会被门禁阻止，状态页会明确标注。
+
 ### 9.3 启用玩家覆盖
 
 关闭后暂时不使用 `overrides.json` 中的逐鞋玩家设置。
@@ -365,6 +376,11 @@ v2 可以读取 v1：
 - 下一次保存时写为 schema v2。
 - 写入前保留 `.bak`，使用临时文件原子替换。
 - 逐鞋覆盖以 `profileId + 鞋 FormKey` 为作用域。同一双鞋搭配不同袜子时互不共享。
+- 未保存 Preview 使用同一 `(profileId, 鞋 FormKey)` 身份。切换 profile、换鞋、
+  读档或新游戏后，旧身份不匹配的 Preview 会清除；切换 profile 后即使鞋未变，
+  也不能把旧 Preview 保存到新 profile。
+- 保存前会重新从当前实际穿戴确认 Profile 与鞋履。若 Profile 尚不能确认，或
+  Preview 正在等待当前状态刷新，菜单会暂时禁用预览操作并拒绝保存。
 - 有有效 `profileId` 的记录保留原归属。
 - 缺少或包含无效 `profileId` 的记录标记为 `legacy`，保留原始字段和迁移备份，
   但不会自动应用到任意 profile。需要重新在当前 profile 校准并保存后才会生成
@@ -402,6 +418,10 @@ SKSE Menu Framework → Adjustable Pantyhose → 设置 → 安全卸载
 3. 延迟刷新模型。
 4. 将 `SafeUninstallPending=true` 写入 `settings.ini`。
 5. 暂停后续自动适配，防止换装事件再次写入。
+
+如果当前运行时属于保留的 `candidate-init-only` 等级，普通 Morph/Preview 门禁
+仍然生效，但本节的 Safe Uninstall 安全清理写入不受普通门禁影响。发布包中的
+`1.7.104` 当前使用 `static-compatible`，允许普通写入。
 
 该操作：
 
@@ -473,7 +493,9 @@ https://github.com/Heman233/cos-adaptive-pantyhose/blob/main/docs/UNINSTALL-SAFE
 - `SKSE/Plugins/CosAdaptivePantyhose.dll` 是否是当前 profile winner。
 - SKSE 日志是否显示插件加载成功。
 - 游戏版本是否命中 `Runtime policy` 显式白名单：`1.5.97`、列出的 AE 1.6.x
-  或候选 `1.7.104`。Epic `1.6.678`、`1.7.99` 和未知版本会被拒绝。
+  或静态兼容的 `1.7.104`。Epic `1.6.678`、`1.7.99` 和未知版本会被拒绝。
+- 如果日志 tier 为 `static-compatible`，普通 Morph/Preview 路径可用，但该精确
+  版本尚未完成实机验收。如果 tier 为 `candidate-init-only`，普通写入会被阻止。
 
 ### 13.2 显示“SKEE BodyMorph 不可用”
 
@@ -593,7 +615,8 @@ safe-uninstall
 缺口。v2.5.0 增加产品更名、中文/English 菜单本地化和长文本防裁切布局。
 v2.5.1 增加 SKSE Menu Framework 能力探测、旧版核心菜单兼容、晚加载重试和可选
 菜单能力降级。v2.5.2 增加显式 RuntimePolicy、本插件 namespace 精确 morph 读取、
-Profile 隔离 Override 和 JSON 安全边界。SE 1.5.97 已验收 v2.5.0 核心流程；
+Profile 隔离 Override、Candidate Runtime 实际写入门禁、Preview 双字段隔离和
+JSON 安全边界。SE 1.5.97 已验收 v2.5.0 核心流程；
 v2.5.1 在现有框架 `3.14.0` 路径上的用户实机复测暂未发现问题。v2.5.2、
 旧版/较新 API 降级、AE 实机、玩家覆盖跨进程
 恢复、HDT-SMP、OAR-IED 和完整视觉矩阵仍需对应环境验证。

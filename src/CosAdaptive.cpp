@@ -23,6 +23,7 @@
 #include "JsonSupport.h"
 #include "Localization.h"
 #include "OverrideScope.h"
+#include "ProfileSelection.h"
 #include "SKEEIntegration.h"
 
 #include <bcrypt.h>
@@ -453,6 +454,80 @@ auto ProfileSpecificity(const StockingProfile& a_profile,
     return a_profile.matchAll ? 1 : 0;
 }
 
+struct ResolvedCurrentProfile {
+    const StockingProfile* profile = nullptr;
+    std::optional<ArmorIdentity> matchedStocking;
+    bool preferredFallback = false;
+    bool ambiguous = false;
+};
+
+auto MakeArmorIdentity(RE::TESObjectARMO* a_armor) -> ArmorIdentity;
+
+auto ResolveCurrentProfile(RE::Actor& a_actor,
+                           const std::vector<StockingProfile>& a_profiles,
+                           const CosAdaptive::Settings& a_settings)
+    -> ResolvedCurrentProfile
+{
+    std::vector<CosAdaptive::ProfileSelection::Candidate> candidates;
+    std::vector<std::optional<ArmorIdentity>> matchedStockings;
+    candidates.reserve(a_profiles.size());
+    matchedStockings.reserve(a_profiles.size());
+
+    for (const auto& profile : a_profiles) {
+        std::optional<ArmorIdentity> matchedStocking;
+        if (!profile.builtIn || a_settings.builtInData) {
+            for (const auto& slotName : profile.slots) {
+                auto* armor = WornArmorForSlot(a_actor, slotName);
+                if (armor == nullptr) {
+                    continue;
+                }
+                auto identity = MakeArmorIdentity(armor);
+                if (ProfileMatches(profile,
+                                   identity.normalizedKey,
+                                   identity.editorId,
+                                   identity.assetKeys)) {
+                    matchedStocking = std::move(identity);
+                    break;
+                }
+            }
+        }
+
+        std::vector<std::string_view> channelNames;
+        channelNames.reserve(profile.channels.size());
+        for (const auto& channel : profile.channels) {
+            channelNames.push_back(channel.name);
+        }
+
+        candidates.push_back(CosAdaptive::ProfileSelection::Candidate{
+            profile.id,
+            matchedStocking.has_value(),
+            matchedStocking.has_value()
+                ? ProfileSpecificity(profile,
+                                     matchedStocking->normalizedKey,
+                                     matchedStocking->editorId,
+                                     matchedStocking->assetKeys)
+                : 0,
+            profile.priority,
+            std::move(channelNames),
+        });
+        matchedStockings.push_back(std::move(matchedStocking));
+    }
+
+    const auto selection =
+        CosAdaptive::ProfileSelection::Select(candidates, a_settings.preferredProfile);
+
+    ResolvedCurrentProfile result;
+    result.preferredFallback = selection.preferredFallback;
+    if (selection.status == CosAdaptive::ProfileSelection::Status::kSelected) {
+        result.profile = &a_profiles[selection.index];
+        result.matchedStocking = std::move(matchedStockings[selection.index]);
+    } else if (selection.status ==
+               CosAdaptive::ProfileSelection::Status::kAmbiguous) {
+        result.ambiguous = true;
+    }
+    return result;
+}
+
 auto ReadJson(const fs::path& a_path, json& a_out) -> bool
 {
     std::string content;
@@ -592,6 +667,19 @@ auto Manager::GetSingleton() -> Manager&
 {
     static Manager s_singleton;
     return s_singleton;
+}
+
+void Manager::ConfigureRuntimePolicy(RuntimePolicy::Decision a_decision)
+{
+    {
+        std::scoped_lock lock{m_mutex};
+        m_runtimePolicy = a_decision;
+    }
+    logger::info(
+        "Manager runtime write policy: tier={} normalMorphWrites={} safeCleanup={}",
+        RuntimePolicy::TierName(a_decision.tier),
+        MorphWritePolicy::Allows(a_decision, MorphWritePolicy::Intent::kNormal),
+        MorphWritePolicy::Allows(a_decision, MorphWritePolicy::Intent::kSafeCleanup));
 }
 
 auto Manager::ConfigDirectory() const -> fs::path
@@ -1726,6 +1814,10 @@ void Manager::RequestApply(std::string_view a_reason)
 
 void Manager::OnPostLoadGame(bool a_success)
 {
+    {
+        std::scoped_lock lock{m_mutex};
+        ClearPreviewLocked();
+    }
     if (!a_success) {
         AppendActivity(Localization::Tr("activity.load_failed"));
         return;
@@ -1735,6 +1827,10 @@ void Manager::OnPostLoadGame(bool a_success)
 
 void Manager::OnNewGame()
 {
+    {
+        std::scoped_lock lock{m_mutex};
+        ClearPreviewLocked();
+    }
     RequestApply("reason.new_game");
 }
 
@@ -1744,6 +1840,10 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
         return;
     }
     if (a_armor == nullptr) {
+        {
+            std::scoped_lock lock{m_mutex};
+            MarkPreviewSnapshotStaleLocked();
+        }
         RequestApply("reason.equip_changed");
         return;
     }
@@ -1768,6 +1868,11 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
         return;
     }
 
+    {
+        std::scoped_lock lock{m_mutex};
+        MarkPreviewSnapshotStaleLocked();
+    }
+
     const auto sequence = m_equipSequence.fetch_add(1, std::memory_order_relaxed) + 1;
     const auto* name = a_armor->GetName();
     logger::info(
@@ -1782,7 +1887,8 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
 
 void Manager::ApplyChannels(RE::Actor& a_player,
                             const std::vector<MorphValue>& a_channels,
-                            bool a_mustUpdate)
+                            bool a_mustUpdate,
+                            MorphWritePolicy::Intent a_intent)
 {
     std::unordered_map<std::string, float> targets;
     for (const auto& channel : a_channels) {
@@ -1818,34 +1924,59 @@ void Manager::ApplyChannels(RE::Actor& a_player,
     if (!skee.IsAvailable()) {
         return;
     }
+
+    RuntimePolicy::Decision runtimePolicy;
     {
         std::scoped_lock lock{m_mutex};
-        if (!RecordAppliedChannelsLocked(names)) {
-            logger::error(
-                "Applied-channel ledger could not be persisted; morph writes were aborted");
-            m_snapshot.status = Localization::Tr("status.ledger_write_failed");
-            return;
-        }
-        m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
+        runtimePolicy = m_runtimePolicy;
     }
-    logger::info("[Lifecycle] ChannelCommit names={} changed={} mustUpdate={}",
-                 names.size(),
-                 changed,
-                 a_mustUpdate);
-    for (const auto& name : names) {
-        const auto targetIter = targets.find(name);
-        const auto previousIter = m_lastApplied.find(name);
-        logger::debug("[Lifecycle] Channel {} previous={} target={}",
-                      name,
-                      previousIter != m_lastApplied.end() ? previousIter->second : 0.0F,
-                      targetIter != targets.end() ? targetIter->second : 0.0F);
-        skee.SetAbsolute(a_player, name, targetIter != targets.end() ? targetIter->second : 0.0F);
+
+    const auto outcome = MorphWritePolicy::ExecuteChannelCommit(
+        runtimePolicy,
+        a_intent,
+        [&]() {
+            {
+                std::scoped_lock lock{m_mutex};
+                if (!RecordAppliedChannelsLocked(names)) {
+                    logger::error(
+                        "Applied-channel ledger could not be persisted; morph writes were aborted");
+                    m_snapshot.status = Localization::Tr("status.ledger_write_failed");
+                    return false;
+                }
+                m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
+            }
+            return true;
+        },
+        [&]() {
+            logger::info("[Lifecycle] ChannelCommit names={} changed={} mustUpdate={}",
+                         names.size(),
+                         changed,
+                         a_mustUpdate);
+            for (const auto& name : names) {
+                const auto targetIter = targets.find(name);
+                const auto previousIter = m_lastApplied.find(name);
+                logger::debug("[Lifecycle] Channel {} previous={} target={}",
+                              name,
+                              previousIter != m_lastApplied.end() ? previousIter->second : 0.0F,
+                              targetIter != targets.end() ? targetIter->second : 0.0F);
+                skee.SetAbsolute(
+                    a_player,
+                    name,
+                    targetIter != targets.end() ? targetIter->second : 0.0F);
+            }
+            if (!names.empty()) {
+                skee.QueueModelUpdate(a_player);
+                logger::info("[Lifecycle] ChannelCommit complete names={}", names.size());
+            }
+            m_lastApplied = std::move(targets);
+        });
+    if (outcome == MorphWritePolicy::CommitOutcome::kBlocked) {
+        logger::debug(
+            "[RuntimePolicy] Morph write blocked tier={} intent={} names={}",
+            RuntimePolicy::TierName(runtimePolicy.tier),
+            a_intent == MorphWritePolicy::Intent::kSafeCleanup ? "safe-cleanup" : "normal",
+            names.size());
     }
-    if (!names.empty()) {
-        skee.QueueModelUpdate(a_player);
-        logger::info("[Lifecycle] ChannelCommit complete names={}", names.size());
-    }
-    m_lastApplied = std::move(targets);
 }
 
 auto Manager::ResolvePathChanged(const ShoeRecord& a_baseline,
@@ -1996,9 +2127,9 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         a_player.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet));
 
     Settings settings;
+    RuntimePolicy::Decision runtimePolicy;
     std::vector<StockingProfile> profiles;
-    std::optional<std::pair<std::string, std::unordered_map<std::string, float>>> preview;
-    std::optional<float> previewFootState;
+    std::optional<PreviewScope::State> preview;
     std::optional<ShoeOverride> shoeOverride;
     std::optional<ShoeRecord> baseline;
     float priorElevation = 0.0F;
@@ -2008,6 +2139,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     {
         std::scoped_lock lock{m_mutex};
         settings = m_settings;
+        runtimePolicy = m_runtimePolicy;
         profiles.reserve(m_profiles.size());
         for (const auto& [_, profile] : m_profiles) {
             profiles.emplace_back(profile);
@@ -2030,16 +2162,6 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             }
         }
 
-        if (m_preview.has_value()) {
-            if (!shoeIdentity.normalizedKey.empty() &&
-                m_preview->first == shoeIdentity.normalizedKey) {
-                preview = m_preview;
-                previewFootState = m_previewFootState;
-            } else {
-                m_preview.reset();
-                m_previewFootState.reset();
-            }
-        }
         if (!shoeIdentity.normalizedKey.empty()) {
             if (settings.builtInData) {
                 if (const auto iter = m_baselineShoes.find(shoeIdentity.normalizedKey);
@@ -2058,114 +2180,33 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         }
         profiles.clear();
         preview.reset();
-        previewFootState.reset();
     }
 
-    const auto matchProfile = [&](const StockingProfile& a_profile,
-                                  ArmorIdentity& a_identity) -> bool {
-        if (a_profile.builtIn && !settings.builtInData) {
-            return false;
-        }
-        for (const auto& slotName : a_profile.slots) {
-            auto* armor = WornArmorForSlot(a_player, slotName);
-            if (armor == nullptr) {
-                continue;
-            }
-            auto identity = MakeArmorIdentity(armor);
-            if (ProfileMatches(a_profile,
-                               identity.normalizedKey,
-                               identity.editorId,
-                               identity.assetKeys)) {
-                a_identity = std::move(identity);
-                return true;
-            }
-        }
-        return false;
-    };
-
-    const StockingProfile* selectedProfile = nullptr;
-    std::optional<ArmorIdentity> matchedStocking;
-    int selectedSpecificity = -1;
     std::vector<std::string> runtimeWarnings;
-
-    if (!settings.preferredProfile.empty()) {
-        const auto preferred = CaseFoldAscii(settings.preferredProfile);
-        for (const auto& profile : profiles) {
-            if (CaseFoldAscii(profile.id) != preferred) {
-                continue;
-            }
-            ArmorIdentity identity;
-            if (matchProfile(profile, identity)) {
-                selectedProfile = &profile;
-                matchedStocking = std::move(identity);
-            }
-            break;
-        }
-        if (selectedProfile == nullptr) {
-            runtimeWarnings.emplace_back(
-                Localization::Tr("warning.preferred_profile_fallback"));
-        }
+    const auto currentProfile = ResolveCurrentProfile(a_player, profiles, settings);
+    const auto* selectedProfile = currentProfile.profile;
+    auto matchedStocking = currentProfile.matchedStocking;
+    if (currentProfile.preferredFallback) {
+        runtimeWarnings.emplace_back(
+            Localization::Tr("warning.preferred_profile_fallback"));
+    }
+    if (currentProfile.ambiguous) {
+        runtimeWarnings.emplace_back(
+            Localization::Tr("warning.ambiguous_profile"));
     }
 
-    if (selectedProfile == nullptr) {
-        for (const auto& profile : profiles) {
-            ArmorIdentity identity;
-            if (!matchProfile(profile, identity)) {
-                continue;
-            }
-            const auto specificity = ProfileSpecificity(profile,
-                                                        identity.normalizedKey,
-                                                        identity.editorId,
-                                                        identity.assetKeys);
-            const bool better =
-                selectedProfile == nullptr ||
-                specificity > selectedSpecificity ||
-                (specificity == selectedSpecificity && profile.priority > selectedProfile->priority) ||
-                (specificity == selectedSpecificity && profile.priority == selectedProfile->priority &&
-                 CaseFoldAscii(profile.id) < CaseFoldAscii(selectedProfile->id));
-            if (better) {
-                selectedProfile = &profile;
-                matchedStocking = std::move(identity);
-                selectedSpecificity = specificity;
-            }
-        }
-    }
-
-    if (selectedProfile != nullptr && settings.preferredProfile.empty()) {
-        bool ambiguousChannelWrite = false;
-        const auto selectedPriority = selectedProfile->priority;
-        for (const auto& profile : profiles) {
-            if (CaseFoldAscii(profile.id) == CaseFoldAscii(selectedProfile->id) ||
-                profile.priority != selectedPriority) {
-                continue;
-            }
-            ArmorIdentity identity;
-            if (!matchProfile(profile, identity) ||
-                ProfileSpecificity(profile,
-                                   identity.normalizedKey,
-                                   identity.editorId,
-                                   identity.assetKeys) != selectedSpecificity) {
-                continue;
-            }
-            for (const auto& left : selectedProfile->channels) {
-                const bool overlaps = std::ranges::any_of(profile.channels, [&](const auto& right) {
-                    return CaseFoldAscii(right.name) == CaseFoldAscii(left.name);
-                });
-                if (overlaps) {
-                    ambiguousChannelWrite = true;
-                    break;
-                }
-            }
-            if (ambiguousChannelWrite) {
-                break;
-            }
-        }
-        if (ambiguousChannelWrite) {
-            runtimeWarnings.emplace_back(
-                Localization::Tr("warning.ambiguous_profile"));
-            selectedProfile = nullptr;
-            matchedStocking.reset();
-            selectedSpecificity = -1;
+    {
+        std::scoped_lock lock{m_mutex};
+        const auto* matchingPreview =
+            selectedProfile != nullptr
+                ? m_preview.ResolveForEvaluation(
+                      selectedProfile->id,
+                      shoeIdentity.normalizedKey)
+                : nullptr;
+        if (matchingPreview != nullptr) {
+            preview = *matchingPreview;
+        } else {
+            ClearPreviewLocked();
         }
     }
 
@@ -2303,8 +2344,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         resolution.reason = Localization::Tr("resolution.reason.barefoot");
         resolution.confidence = 1.0F;
     }
-    if (previewFootState.has_value()) {
-        resolution.heelElevation = previewFootState;
+    if (preview.has_value() && preview->heelElevation.has_value()) {
+        resolution.heelElevation = preview->heelElevation;
         resolution.source = "preview";
         resolution.detail = Localization::Tr("resolution.detail.preview");
         resolution.reason = Localization::Tr("resolution.reason.preview");
@@ -2393,7 +2434,7 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     }
     snapshot.manualCalibrationReadUnavailable = manualCalibrationReadUnavailable;
     if (preview.has_value()) {
-        for (const auto& [name, value] : preview->second) {
+        for (const auto& [name, value] : preview->channels) {
             auto iter = std::ranges::find_if(snapshot.channels, [&](const auto& channel) {
                 return CaseFoldAscii(channel.name) == CaseFoldAscii(name);
             });
@@ -2464,6 +2505,13 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
             resolution.reason,
             resolution.confidence);
     }
+    if (!settings.safeUninstallMode &&
+        runtimePolicy.tier == RuntimePolicy::SupportTier::kCandidateInitOnly) {
+        snapshot.status += Localization::Tr("status.append.candidate_runtime");
+    } else if (!settings.safeUninstallMode &&
+               runtimePolicy.tier == RuntimePolicy::SupportTier::kStaticCompatible) {
+        snapshot.status += Localization::Tr("status.append.static_compatible_runtime");
+    }
 
     const auto noheelIter = std::ranges::find_if(snapshot.channels, [](const auto& channel) {
         return CaseFoldAscii(channel.name) == "noheel";
@@ -2506,10 +2554,18 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
 
     const bool shouldUpdate = selectedProfile != nullptr || !m_lastApplied.empty();
     if (settings.safeUninstallMode) {
-        ApplyChannels(a_player, safeCleanupChannels, false);
+        ApplyChannels(
+            a_player,
+            safeCleanupChannels,
+            false,
+            MorphWritePolicy::Intent::kSafeCleanup);
     } else if (!m_dataValid || m_legacyConflict) {
         if (!m_lastApplied.empty()) {
-            ApplyChannels(a_player, {}, true);
+            ApplyChannels(
+                a_player,
+                {},
+                true,
+                MorphWritePolicy::Intent::kNormal);
         }
     } else if (shouldUpdate) {
         if (snapshot.manualCalibrationReadUnavailable) {
@@ -2522,7 +2578,11 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 "[Apply] Manual calibration is ready for '{}'; keeping current morphs until the user adjusts or saves",
                 shoeIdentity.key);
         } else {
-            ApplyChannels(a_player, snapshot.channels, selectedProfile != nullptr);
+            ApplyChannels(
+                a_player,
+                snapshot.channels,
+                selectedProfile != nullptr,
+                MorphWritePolicy::Intent::kNormal);
         }
     }
 
@@ -2536,10 +2596,12 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                                          snapshot.stockingKey,
                                          snapshot.stockingEditorId,
                                          snapshot.stockingAssetKeys);
+    snapshot.previewStateStale = false;
 
     {
         std::scoped_lock lock{m_mutex};
         snapshot.activity = m_activity;
+        m_preview.MarkSnapshotFresh();
         m_snapshot = std::move(snapshot);
     }
     const auto finalSnapshot = GetSnapshot();
@@ -2590,6 +2652,28 @@ void Manager::AppendActivity(std::string a_message)
     logger::info("{}", line);
 }
 
+auto Manager::NormalMorphWritesAllowed() const -> bool
+{
+    std::scoped_lock lock{m_mutex};
+    return MorphWritePolicy::Allows(
+        m_runtimePolicy,
+        MorphWritePolicy::Intent::kNormal);
+}
+
+void Manager::ClearPreviewLocked()
+{
+    m_preview.Clear();
+    m_snapshot.previewActive = false;
+    m_snapshot.previewStateStale = true;
+    m_snapshot.previewValue = 0.0F;
+}
+
+void Manager::MarkPreviewSnapshotStaleLocked()
+{
+    m_preview.MarkSnapshotStale();
+    m_snapshot.previewStateStale = true;
+}
+
 void Manager::PreviewChannel(std::string_view a_channel, float a_value)
 {
     bool previewEnabled = false;
@@ -2598,11 +2682,25 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
         if (m_snapshot.shoeKey.empty()) {
             return;
         }
-        const auto shoeKey = NormalizeFormKey(m_snapshot.shoeKey);
-        if (!m_preview.has_value() || m_preview->first != shoeKey) {
-            m_preview = std::make_pair(shoeKey, std::unordered_map<std::string, float>{});
+        const auto identity = PreviewScope::MakeIdentity(
+            m_snapshot.profileId,
+            NormalizeFormKey(m_snapshot.shoeKey));
+        if (!identity.has_value()) {
+            return;
         }
-        m_preview->second[std::string{a_channel}] = a_value;
+        if (!m_preview.SnapshotFresh()) {
+            return;
+        }
+        auto* currentPreview = m_preview.GetMutable();
+        if (currentPreview == nullptr ||
+            !currentPreview->Matches(identity->profileId, identity->normalizedShoeKey)) {
+            m_preview.Set(PreviewScope::State{*identity, {}, std::nullopt});
+            currentPreview = m_preview.GetMutable();
+        }
+        if (currentPreview == nullptr) {
+            return;
+        }
+        currentPreview->channels[std::string{a_channel}] = a_value;
 
         auto iter = std::ranges::find_if(m_snapshot.channels, [&](const auto& item) {
             return CaseFoldAscii(item.name) == CaseFoldAscii(a_channel);
@@ -2631,10 +2729,10 @@ void Manager::CancelPreview()
     bool hadPreview = false;
     {
         std::scoped_lock lock{m_mutex};
-        hadPreview = m_preview.has_value() || m_previewFootState.has_value();
-        m_preview.reset();
-        m_previewFootState.reset();
-        m_snapshot.previewActive = false;
+        hadPreview = m_preview.HasState();
+        if (hadPreview) {
+            ClearPreviewLocked();
+        }
     }
     if (hadPreview) {
         AppendActivity(Localization::Tr("activity.preview_cancelled"));
@@ -2654,11 +2752,22 @@ void Manager::RegisterCurrent()
         AppendActivity(Localization::Tr("activity.register_failed.profile_unverified"));
         return;
     }
+    if (snapshot.profileId.empty()) {
+        AppendActivity(Localization::Tr("activity.save_failed.profile_missing"));
+        return;
+    }
+    if (snapshot.previewStateStale) {
+        AppendActivity(Localization::Tr("activity.preview_state_stale"));
+        return;
+    }
 
     bool previewEnabled = false;
     bool hasChannels = false;
     {
         std::scoped_lock lock{m_mutex};
+        if (!m_preview.SnapshotFresh()) {
+            return;
+        }
         std::unordered_map<std::string, float> values;
         for (const auto& channel : m_snapshot.channels) {
             if (channel.managed) {
@@ -2666,10 +2775,21 @@ void Manager::RegisterCurrent()
             }
         }
         if (!values.empty()) {
-            m_preview = std::make_pair(NormalizeFormKey(m_snapshot.shoeKey), std::move(values));
-            if (m_snapshot.stockingApplicable) {
-                m_previewFootState = m_snapshot.heelElevation;
+            const auto identity = PreviewScope::MakeIdentity(
+                m_snapshot.profileId,
+                NormalizeFormKey(m_snapshot.shoeKey));
+            if (!identity.has_value()) {
+                return;
             }
+            std::optional<float> heelElevation;
+            if (m_snapshot.stockingApplicable) {
+                heelElevation = m_snapshot.heelElevation;
+            }
+            m_preview.Set(PreviewScope::State{
+                *identity,
+                std::move(values),
+                heelElevation,
+            });
             m_snapshot.previewActive = true;
             previewEnabled = m_settings.realTimePreview;
             hasChannels = true;
@@ -2688,6 +2808,10 @@ void Manager::RegisterCurrent()
 void Manager::SaveCurrent()
 {
     QueueTask([this]() {
+        if (!NormalMorphWritesAllowed()) {
+            AppendActivity(Localization::Tr("activity.feature_blocked.candidate_runtime"));
+            return;
+        }
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (player == nullptr) {
             AppendActivity(Localization::Tr("activity.save_failed.player_missing"));
@@ -2701,27 +2825,62 @@ void Manager::SaveCurrent()
             return;
         }
 
+        CosAdaptive::Settings settings;
+        std::vector<StockingProfile> profiles;
+        {
+            std::scoped_lock lock{m_mutex};
+            settings = m_settings;
+            profiles.reserve(m_profiles.size());
+            for (const auto& [_, profile] : m_profiles) {
+                profiles.push_back(profile);
+            }
+        }
+
+        const auto currentProfile =
+            ResolveCurrentProfile(*player, profiles, settings);
+        if (settings.safeUninstallMode ||
+            currentProfile.profile == nullptr ||
+            currentProfile.ambiguous ||
+            currentProfile.profile->verificationStatus != "verified") {
+            AppendActivity(Localization::Tr("activity.save_failed.profile_unconfirmed"));
+            return;
+        }
+        const auto currentProfileId = currentProfile.profile->id;
+
         const Snapshot snapshot = GetSnapshot();
         if (snapshot.profileId.empty()) {
             AppendActivity(Localization::Tr("activity.save_failed.profile_missing"));
             return;
         }
+        if (snapshot.previewStateStale) {
+            AppendActivity(Localization::Tr("activity.preview_state_stale"));
+            return;
+        }
+        if (CaseFoldAscii(snapshot.profileId) != CaseFoldAscii(currentProfileId) ||
+            NormalizeFormKey(snapshot.shoeKey) != identity.normalizedKey) {
+            AppendActivity(Localization::Tr("activity.save_failed.preview_scope_changed"));
+            return;
+        }
+
         std::unordered_map<std::string, float> channels;
         std::optional<float> heelElevation;
+        bool previewMatches = false;
         {
             std::scoped_lock lock{m_mutex};
-            if (m_preview.has_value() && m_preview->first == identity.normalizedKey) {
-                channels = m_preview->second;
-            } else {
-                for (const auto& channel : m_snapshot.channels) {
-                    if (channel.managed) {
-                        channels[channel.name] = channel.value;
-                    }
-                }
+            const auto* matchingPreview = m_preview.ResolveForSave(
+                currentProfileId,
+                identity.normalizedKey,
+                snapshot.profileId,
+                snapshot.shoeKey);
+            if (matchingPreview != nullptr) {
+                channels = matchingPreview->channels;
+                heelElevation = matchingPreview->heelElevation;
+                previewMatches = true;
             }
-            heelElevation = m_previewFootState.has_value()
-                                ? m_previewFootState
-                                : std::optional<float>{m_snapshot.heelElevation};
+        }
+        if (!previewMatches) {
+            AppendActivity(Localization::Tr("activity.save_failed.preview_scope_changed"));
+            return;
         }
         if (channels.empty()) {
             AppendActivity(Localization::Tr("activity.save_failed.no_channels"));
@@ -2741,7 +2900,7 @@ void Manager::SaveCurrent()
                               ? "manual_override"
                               : "registered_external";
         }
-        record.profileId = snapshot.profileId;
+        record.profileId = currentProfileId;
         record.channels = channels;
         if (const auto noheel = channels.find(std::string{kNoHeelMorph}); noheel != channels.end()) {
             record.noheel = noheel->second;
@@ -2767,9 +2926,7 @@ void Manager::SaveCurrent()
             m_overrides[*scopedKey] = record;
             saved = SaveOverridesLocked();
             if (saved) {
-                m_preview.reset();
-                m_previewFootState.reset();
-                m_snapshot.previewActive = false;
+                ClearPreviewLocked();
             } else if (previous.has_value()) {
                 m_overrides[*scopedKey] = std::move(*previous);
             } else {
@@ -2805,6 +2962,10 @@ void Manager::RestoreBuiltin()
 
 void Manager::RestoreOverride(std::string_view a_key)
 {
+    if (!NormalMorphWritesAllowed()) {
+        AppendActivity(Localization::Tr("activity.feature_blocked.candidate_runtime"));
+        return;
+    }
     const auto normalizedKey = NormalizeFormKey(a_key);
     if (normalizedKey.empty()) {
         AppendActivity(Localization::Tr("activity.restore_failed.formkey_empty"));
@@ -2822,6 +2983,7 @@ void Manager::RestoreOverride(std::string_view a_key)
     }
 
     QueueTask([this,
+               profileId,
                normalizedKey,
                scopedKey = *scopedKey,
                displayKey = std::string{a_key}]() {
@@ -2842,10 +3004,10 @@ void Manager::RestoreOverride(std::string_view a_key)
                     m_overrides[scopedKey] = std::move(previous);
                 }
             }
-            if (m_preview.has_value() && m_preview->first == normalizedKey) {
-                m_preview.reset();
-                m_previewFootState.reset();
-                m_snapshot.previewActive = false;
+            const auto* currentPreview = m_preview.Get();
+            if (currentPreview != nullptr &&
+                currentPreview->Matches(profileId, normalizedKey)) {
+                ClearPreviewLocked();
             }
         }
 
@@ -2931,13 +3093,16 @@ void Manager::SetLanguage(std::string_view a_language)
 void Manager::SetPreferredProfile(std::string_view a_profileId)
 {
     const std::string preferred{a_profileId};
+    {
+        std::scoped_lock lock{m_mutex};
+        ClearPreviewLocked();
+    }
     QueueTask([this, preferred]() {
         bool saved = false;
         {
             std::scoped_lock lock{m_mutex};
             m_settings.preferredProfile = preferred;
-            m_preview.reset();
-            m_previewFootState.reset();
+            ClearPreviewLocked();
             saved = SaveSettingsLocked();
         }
         const auto selection = preferred.empty() ? Localization::Tr("common.auto")
@@ -2992,9 +3157,10 @@ void Manager::SafeUninstall()
         }
 
         std::unordered_set<std::string> morphNames{std::string{kNoHeelMorph}};
-        bool settingsSaved = false;
+        RuntimePolicy::Decision runtimePolicy;
         {
             std::scoped_lock lock{m_mutex};
+            runtimePolicy = m_runtimePolicy;
             for (const auto& [name, _] : m_lastApplied) {
                 morphNames.insert(name);
             }
@@ -3006,26 +3172,39 @@ void Manager::SafeUninstall()
                     morphNames.insert(channel.name);
                 }
             }
-
-            m_settings.safeUninstallMode = true;
-            m_preview.reset();
-            m_previewFootState.reset();
-            settingsSaved = SaveSettingsLocked();
-        }
-
-        if (!settingsSaved) {
-            logger::error(
-                "Safe uninstall aborted before morph cleanup because settings.ini could not be persisted");
-            AppendActivity(Localization::Tr("activity.safe_uninstall_aborted"));
-            return;
         }
 
         auto& skee = SKEEIntegration::GetSingleton();
-        if (skee.IsAvailable()) {
-            for (const auto& name : morphNames) {
-                skee.SetAbsolute(*player, name, 0.0F);
+        const bool skeeAvailable = skee.IsAvailable();
+        const auto cleanupOutcome = MorphWritePolicy::ExecuteSafeCleanup(
+            runtimePolicy,
+            [&]() {
+                std::scoped_lock lock{m_mutex};
+                m_settings.safeUninstallMode = true;
+                ClearPreviewLocked();
+                return SaveSettingsLocked();
+            },
+            [&]() {
+                if (!skeeAvailable) {
+                    return;
+                }
+                for (const auto& name : morphNames) {
+                    skee.SetAbsolute(*player, name, 0.0F);
+                }
+                skee.QueueModelUpdate(*player);
+            });
+
+        if (cleanupOutcome != MorphWritePolicy::SafeCleanupOutcome::kExecuted) {
+            if (cleanupOutcome ==
+                MorphWritePolicy::SafeCleanupOutcome::kPersistenceFailed) {
+                logger::error(
+                    "Safe uninstall aborted before morph cleanup because settings.ini could not be persisted");
+            } else {
+                logger::error(
+                    "Safe uninstall morph cleanup was blocked by the runtime policy");
             }
-            skee.QueueModelUpdate(*player);
+            AppendActivity(Localization::Tr("activity.safe_uninstall_aborted"));
+            return;
         }
 
         {
@@ -3038,12 +3217,14 @@ void Manager::SafeUninstall()
             m_snapshot.stockingApplicable = false;
             m_snapshot.profileId.clear();
             m_snapshot.profileName.clear();
+            m_preview.MarkSnapshotFresh();
+            m_snapshot.previewStateStale = false;
             m_snapshot.source = "safe-uninstall";
             m_snapshot.sourceDetail = Localization::Tr("common.paused");
             m_snapshot.reason = Localization::Tr("resolution.reason.safe_cleaned");
             m_snapshot.appliedChannelLedgerCount = m_appliedChannelLedger.size();
             m_snapshot.status =
-                skee.IsAvailable()
+                skeeAvailable
                     ? Localization::Tr("status.safe_uninstall.complete")
                     : Localization::Tr("status.safe_uninstall.skee_unavailable");
         }
@@ -3052,9 +3233,8 @@ void Manager::SafeUninstall()
             "activity.safe_uninstall_result",
             morphNames.size(),
             Localization::Tr(
-                skee.IsAvailable() ? "common.available" : "common.unavailable"),
-            Localization::Tr(
-                settingsSaved ? "common.saved" : "common.write_failed")));
+                skeeAvailable ? "common.available" : "common.unavailable"),
+            Localization::Tr("common.saved")));
     });
 }
 

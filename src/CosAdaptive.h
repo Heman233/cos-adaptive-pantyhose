@@ -19,6 +19,9 @@
 #pragma once
 
 #include "CosAdaptiveVersion.h"
+#include "MorphWritePolicy.h"
+#include "PreviewScope.h"
+#include "RuntimePolicy.h"
 
 #include <nlohmann/json.hpp>
 
@@ -27,6 +30,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace RE {
@@ -215,6 +219,7 @@ struct Snapshot {
     std::string conflictProvider;
     bool stockingApplicable = false;
     bool previewActive = false;
+    bool previewStateStale = false;
     bool manualCalibrationRequired = false;
     bool manualCalibrationReadUnavailable = false;
     bool profileVerified = false;
@@ -256,6 +261,7 @@ class Manager {
 public:
     static auto GetSingleton() -> Manager&;
 
+    void ConfigureRuntimePolicy(RuntimePolicy::Decision a_decision);
     void Load();
     void RequestApply(std::string_view a_reason);
     void OnPostLoadGame(bool a_success);
@@ -318,7 +324,13 @@ private:
 
     void QueueTask(std::function<void()> a_task);
     void AppendActivity(std::string a_message);
-    void ApplyChannels(RE::Actor& a_player, const std::vector<MorphValue>& a_channels, bool a_mustUpdate);
+    [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
+    void ClearPreviewLocked();
+    void MarkPreviewSnapshotStaleLocked();
+    void ApplyChannels(RE::Actor& a_player,
+                       const std::vector<MorphValue>& a_channels,
+                       bool a_mustUpdate,
+                       MorphWritePolicy::Intent a_intent = MorphWritePolicy::Intent::kNormal);
 
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;
@@ -332,8 +344,8 @@ private:
     std::unordered_map<std::string, StockingProfile> m_profiles;
     std::unordered_map<std::string, ProfileVerificationEntry> m_profileVerifications;
 
-    std::optional<std::pair<std::string, std::unordered_map<std::string, float>>> m_preview;
-    std::optional<float> m_previewFootState;
+    RuntimePolicy::Decision m_runtimePolicy;
+    PreviewScope::Slot m_preview;
     std::unordered_map<std::string, float> m_lastApplied;
     std::unordered_map<std::string, AppliedChannelLedgerEntry> m_appliedChannelLedger;
     std::unordered_map<std::string, std::size_t> m_shoeMorphAssetCounts;

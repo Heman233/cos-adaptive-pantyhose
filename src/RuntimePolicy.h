@@ -27,6 +27,7 @@ struct Version {
 
 enum class SupportTier {
     kVerifiedMorph,
+    kStaticCompatible,
     kCandidateInitOnly,
     kBlockedMissingSkeeEvidence,
     kRejectedEpic,
@@ -60,11 +61,18 @@ inline constexpr Version kAE_1_6_1179{1, 6, 1179, 0};
 inline constexpr Version kAE_1_7_99{1, 7, 99, 0};
 inline constexpr Version kAE_1_7_104{1, 7, 104, 0};
 
-inline constexpr Decision kCandidateDecision{
+inline constexpr Decision kAEVerifiedDecision{
     true,
-    SupportTier::kCandidateInitOnly,
-    "candidate initialization only; no 1.6.x runtime has completed this plugin's "
-    "in-game visual and SKEE regression",
+    SupportTier::kVerifiedMorph,
+    "existing 2.5.1 AE user-verified compatible baseline with 2.5.2 static "
+    "compatibility validation",
+};
+
+inline constexpr Decision kAEStaticCompatibleDecision{
+    true,
+    SupportTier::kStaticCompatible,
+    "built and statically validated; full path enabled, in-game behavior remains "
+    "unverified",
 };
 
 inline constexpr std::array kEntries{
@@ -76,14 +84,14 @@ inline constexpr std::array kEntries{
             "existing verified Skyrim SE runtime baseline",
         },
     },
-    Entry{kAE_1_6_317, kCandidateDecision},
-    Entry{kAE_1_6_318, kCandidateDecision},
-    Entry{kAE_1_6_323, kCandidateDecision},
-    Entry{kAE_1_6_342, kCandidateDecision},
-    Entry{kAE_1_6_353, kCandidateDecision},
-    Entry{kAE_1_6_629, kCandidateDecision},
-    Entry{kAE_1_6_640, kCandidateDecision},
-    Entry{kAE_1_6_659, kCandidateDecision},
+    Entry{kAE_1_6_317, kAEVerifiedDecision},
+    Entry{kAE_1_6_318, kAEVerifiedDecision},
+    Entry{kAE_1_6_323, kAEVerifiedDecision},
+    Entry{kAE_1_6_342, kAEVerifiedDecision},
+    Entry{kAE_1_6_353, kAEVerifiedDecision},
+    Entry{kAE_1_6_629, kAEVerifiedDecision},
+    Entry{kAE_1_6_640, kAEVerifiedDecision},
+    Entry{kAE_1_6_659, kAEVerifiedDecision},
     Entry{
         kEpic_1_6_678,
         Decision{
@@ -92,9 +100,9 @@ inline constexpr std::array kEntries{
             "Epic/Windows Store runtime is outside the supported plugin policy",
         },
     },
-    Entry{kAE_1_6_1130, kCandidateDecision},
-    Entry{kAE_1_6_1170, kCandidateDecision},
-    Entry{kAE_1_6_1179, kCandidateDecision},
+    Entry{kAE_1_6_1130, kAEVerifiedDecision},
+    Entry{kAE_1_6_1170, kAEVerifiedDecision},
+    Entry{kAE_1_6_1179, kAEVerifiedDecision},
     Entry{
         kAE_1_7_99,
         Decision{
@@ -105,12 +113,7 @@ inline constexpr std::array kEntries{
     },
     Entry{
         kAE_1_7_104,
-        Decision{
-            true,
-            SupportTier::kCandidateInitOnly,
-            "candidate initialization only; RaceMenu/SKEE, morphing, and visuals "
-            "remain unverified in game",
-        },
+        kAEStaticCompatibleDecision,
     },
 };
 
@@ -133,6 +136,8 @@ inline constexpr std::array kEntries{
     switch (a_tier) {
         case SupportTier::kVerifiedMorph:
             return "verified-morph";
+        case SupportTier::kStaticCompatible:
+            return "static-compatible";
         case SupportTier::kCandidateInitOnly:
             return "candidate-init-only";
         case SupportTier::kBlockedMissingSkeeEvidence:

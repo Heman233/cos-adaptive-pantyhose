@@ -161,6 +161,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
     }
 
     SKSE::Init(a_skse, false);
+    CosAdaptive::Manager::GetSingleton().ConfigureRuntimePolicy(runtimeDecision);
     logger::info("{} v{} loading", kPluginDisplayName, CosAdaptive::kPluginVersion);
     logger::info("{}", CosAdaptive::kPluginVersionMarker);
     logger::info("{}", CosAdaptive::kPluginRuntimeMarker);

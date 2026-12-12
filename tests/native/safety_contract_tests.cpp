@@ -1,6 +1,9 @@
 #include "JsonSupport.h"
 #include "MorphRead.h"
+#include "MorphWritePolicy.h"
 #include "OverrideScope.h"
+#include "PreviewScope.h"
+#include "ProfileSelection.h"
 #include "RuntimePolicy.h"
 
 #include <array>
@@ -10,10 +13,12 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace {
 
@@ -85,9 +90,17 @@ void TestRuntimePolicy()
     Check(Policy::Classify(Policy::kSE_1_5_97).allowLoad,
           "SE 1.5.97 must remain allowed");
     Check(Policy::Classify(Policy::kAE_1_6_317).allowLoad,
-          "AE 1.6.317 must be a candidate");
+          "AE 1.6.317 must be allowed");
     Check(Policy::Classify(Policy::kAE_1_6_1179).allowLoad,
-          "AE 1.6.1179 must be a candidate");
+          "AE 1.6.1179 must be allowed");
+    CheckEqual(
+        Policy::Classify(Policy::kAE_1_6_317).tier,
+        Policy::SupportTier::kVerifiedMorph,
+        "whitelisted 1.6.x versions must use the full Morph path");
+    CheckEqual(
+        Policy::Classify(Policy::kAE_1_6_1179).tier,
+        Policy::SupportTier::kVerifiedMorph,
+        "the newest whitelisted 1.6.x version must use the full Morph path");
 
     const auto epic = Policy::Classify(Policy::kEpic_1_6_678);
     Check(!epic.allowLoad, "Epic 1.6.678 must be rejected");
@@ -103,12 +116,12 @@ void TestRuntimePolicy()
         Policy::SupportTier::kBlockedMissingSkeeEvidence,
         "1.7.99 must report the missing SKEE evidence tier");
 
-    const auto candidate = Policy::Classify(Policy::kAE_1_7_104);
-    Check(candidate.allowLoad, "1.7.104 must remain a candidate initialization runtime");
+    const auto staticCompatible = Policy::Classify(Policy::kAE_1_7_104);
+    Check(staticCompatible.allowLoad, "1.7.104 must be included in the release policy");
     CheckEqual(
-        candidate.tier,
-        Policy::SupportTier::kCandidateInitOnly,
-        "1.7.104 must not be promoted to verified support");
+        staticCompatible.tier,
+        Policy::SupportTier::kStaticCompatible,
+        "1.7.104 must use the built-but-not-runtime-verified support tier");
 
     Check(!Policy::Classify(Policy::Version{1, 6, 999, 0}).allowLoad,
           "unknown 1.6.x must be rejected");
@@ -169,6 +182,175 @@ void TestNamespacedMorphRead()
           "non-finite SKEE values must fail safely");
 }
 
+void TestMorphWritePolicy()
+{
+    namespace Policy = CosAdaptive::RuntimePolicy;
+    namespace WritePolicy = CosAdaptive::MorphWritePolicy;
+
+    std::vector<std::string_view> commitOrder;
+    Check(
+        WritePolicy::Allows(
+            Policy::Classify(Policy::kAE_1_6_1170),
+            WritePolicy::Intent::kNormal),
+        "whitelisted 1.6.x normal Morph commits must remain enabled");
+
+    Check(
+        WritePolicy::Allows(
+            Policy::Classify(Policy::kAE_1_7_104),
+            WritePolicy::Intent::kNormal),
+        "1.7.104 static-compatible normal Morph commits must be enabled");
+
+    const auto staticCommit = WritePolicy::ExecuteChannelCommit(
+        Policy::Classify(Policy::kAE_1_7_104),
+        WritePolicy::Intent::kNormal,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("morph");
+        });
+    CheckEqual(
+        staticCommit,
+        WritePolicy::CommitOutcome::kCommitted,
+        "1.7.104 static-compatible runtime must commit the full Morph path");
+    Check(
+        commitOrder == std::vector<std::string_view>{"ledger", "morph"},
+        "1.7.104 static-compatible commit must persist the ledger before Morph writes");
+
+    commitOrder.clear();
+    const Policy::Decision candidateDecision{
+        true,
+        Policy::SupportTier::kCandidateInitOnly,
+        "test candidate runtime",
+    };
+    const auto candidateCommit = WritePolicy::ExecuteChannelCommit(
+        candidateDecision,
+        WritePolicy::Intent::kNormal,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("morph");
+        });
+    CheckEqual(
+        candidateCommit,
+        WritePolicy::CommitOutcome::kBlocked,
+        "candidate production channel commit must be blocked before the ledger");
+    Check(commitOrder.empty(),
+          "candidate production channel commit must not call ledger or Morph writer");
+
+    const auto verifiedCommit = WritePolicy::ExecuteChannelCommit(
+        Policy::Classify(Policy::kSE_1_5_97),
+        WritePolicy::Intent::kNormal,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("morph");
+        });
+    CheckEqual(
+        verifiedCommit,
+        WritePolicy::CommitOutcome::kCommitted,
+        "verified runtime must commit the production channel transaction");
+    Check(
+        commitOrder == std::vector<std::string_view>{"ledger", "morph"},
+        "verified production channel commit must persist the ledger before Morph writes");
+
+    commitOrder.clear();
+    const auto failedLedgerCommit = WritePolicy::ExecuteChannelCommit(
+        Policy::Classify(Policy::kSE_1_5_97),
+        WritePolicy::Intent::kNormal,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return false;
+        },
+        [&]() {
+            commitOrder.push_back("morph");
+        });
+    CheckEqual(
+        failedLedgerCommit,
+        WritePolicy::CommitOutcome::kLedgerFailed,
+        "ledger failure must abort the production channel transaction");
+    Check(
+        commitOrder == std::vector<std::string_view>{"ledger"},
+        "ledger failure must occur before any Morph writer call");
+
+    commitOrder.clear();
+    const auto candidateSafeCommit = WritePolicy::ExecuteChannelCommit(
+        candidateDecision,
+        WritePolicy::Intent::kSafeCleanup,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("cleanup");
+        });
+    CheckEqual(
+        candidateSafeCommit,
+        WritePolicy::CommitOutcome::kCommitted,
+        "candidate SafeUninstall channel commit must execute cleanup");
+    Check(
+        commitOrder == std::vector<std::string_view>{"ledger", "cleanup"},
+        "candidate SafeUninstall channel commit must persist its ledger first");
+
+    commitOrder.clear();
+    const auto persistedCleanup = WritePolicy::ExecuteSafeCleanup(
+        Policy::Classify(Policy::kAE_1_7_104),
+        [&]() {
+            commitOrder.push_back("pending");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("cleanup");
+        });
+    CheckEqual(
+        persistedCleanup,
+        WritePolicy::SafeCleanupOutcome::kExecuted,
+        "candidate SafeUninstall must execute after pending state is persisted");
+    Check(
+        commitOrder == std::vector<std::string_view>{"pending", "cleanup"},
+        "SafeUninstall must persist Pending before cleanup writes");
+
+    commitOrder.clear();
+    const auto failedPending = WritePolicy::ExecuteSafeCleanup(
+        Policy::Classify(Policy::kAE_1_7_104),
+        [&]() {
+            commitOrder.push_back("pending");
+            return false;
+        },
+        [&]() {
+            commitOrder.push_back("cleanup");
+        });
+    CheckEqual(
+        failedPending,
+        WritePolicy::SafeCleanupOutcome::kPersistenceFailed,
+        "failed Pending persistence must abort SafeUninstall cleanup");
+    Check(
+        commitOrder == std::vector<std::string_view>{"pending"},
+        "failed Pending persistence must never reach the cleanup writer");
+
+    commitOrder.clear();
+    const auto blockedCleanup = WritePolicy::ExecuteSafeCleanup(
+        Policy::Classify(Policy::kAE_1_7_99),
+        [&]() {
+            commitOrder.push_back("pending");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("cleanup");
+        });
+    CheckEqual(
+        blockedCleanup,
+        WritePolicy::SafeCleanupOutcome::kBlocked,
+        "a runtime rejected by policy must not execute SafeUninstall");
+    Check(commitOrder.empty(),
+          "blocked runtime cleanup must not persist Pending or call the cleanup writer");
+}
+
 void TestOverrideScopes()
 {
     namespace Scope = CosAdaptive::OverrideScope;
@@ -196,6 +378,181 @@ void TestOverrideScopes()
           "invalid profileId must be classified as legacy/invalid");
     Check(!Scope::MakeScopedKey("", "plugin.esp|000ABC").has_value(),
           "legacy override must not produce an applicable scoped key");
+}
+
+void TestProfileSelection()
+{
+    namespace Selection = CosAdaptive::ProfileSelection;
+
+    std::vector<Selection::Candidate> candidates{
+        Selection::Candidate{
+            "profile-a",
+            true,
+            4,
+            10,
+            {"NoHeel"},
+        },
+        Selection::Candidate{
+            "profile-b",
+            false,
+            0,
+            5,
+            {"NoHeel"},
+        },
+    };
+    auto result = Selection::Select(candidates, "");
+    CheckEqual(
+        result.status,
+        Selection::Status::kSelected,
+        "automatic Profile selection must choose the matching Profile");
+    CheckEqual(
+        candidates[result.index].id,
+        std::string_view{"profile-a"},
+        "automatic Profile selection must preserve the current matching identity");
+
+    candidates[0].matches = false;
+    candidates[1].matches = true;
+    result = Selection::Select(candidates, "");
+    CheckEqual(
+        candidates[result.index].id,
+        std::string_view{"profile-b"},
+        "automatic Profile selection must follow the newly equipped Profile");
+
+    result = Selection::Select(candidates, "profile-b");
+    CheckEqual(
+        candidates[result.index].id,
+        std::string_view{"profile-b"},
+        "preferred matching Profile must be selected explicitly");
+
+    result = Selection::Select(candidates, "profile-a");
+    Check(result.preferredFallback,
+          "an unmatched preferred Profile must report fallback");
+    CheckEqual(
+        candidates[result.index].id,
+        std::string_view{"profile-b"},
+        "an unmatched preferred Profile must fall back to an actual match");
+
+    result = Selection::Select(candidates, "profile-missing");
+    Check(result.preferredFallback,
+          "a missing preferred Profile must report fallback");
+    CheckEqual(
+        candidates[result.index].id,
+        std::string_view{"profile-b"},
+        "a missing preferred Profile must fall back to an actual match");
+
+    candidates[1].matches = true;
+    candidates[0].matches = true;
+    candidates[1].priority = candidates[0].priority;
+    candidates[1].specificity = candidates[0].specificity;
+    result = Selection::Select(candidates, "");
+    CheckEqual(
+        result.status,
+        Selection::Status::kAmbiguous,
+        "overlapping equal-rank Profiles must not provide a confirmed save identity");
+}
+
+auto SelectProfileIndex(
+    std::string_view a_matchingProfileId,
+    std::string_view a_preferredProfileId = {}) -> std::size_t
+{
+    namespace Selection = CosAdaptive::ProfileSelection;
+    std::vector<Selection::Candidate> candidates{
+        Selection::Candidate{
+            "profile-a",
+            a_matchingProfileId == "profile-a",
+            4,
+            10,
+            {"NoHeel"},
+        },
+        Selection::Candidate{
+            "profile-b",
+            a_matchingProfileId == "profile-b",
+            4,
+            5,
+            {"NoHeel"},
+        },
+    };
+    return Selection::Select(candidates, a_preferredProfileId).index;
+}
+
+void TestPreviewScopes()
+{
+    namespace Preview = CosAdaptive::PreviewScope;
+
+    const auto shoeX = std::string_view{"plugin.esp|000ABC"};
+    const auto shoeY = std::string_view{"plugin.esp|000DEF"};
+    const auto profileAShoeX = Preview::MakeIdentity("profile-a", shoeX);
+    const auto profileBShoeX = Preview::MakeIdentity("profile-b", shoeX);
+    const auto profileAShoeY = Preview::MakeIdentity("profile-a", shoeY);
+    if (!profileAShoeX.has_value() || !profileBShoeX.has_value() ||
+        !profileAShoeY.has_value()) {
+        Check(false, "preview lifecycle fixtures must form valid identities");
+        return;
+    }
+
+    Preview::Slot slot;
+    slot.Set(Preview::State{
+        *profileAShoeX,
+        {{"NoHeel", 0.2F}},
+        0.25F,
+    });
+
+    const auto* sameScope = slot.ResolveForEvaluation("PROFILE-A", "PLUGIN.ESP|000abc");
+    Check(sameScope != nullptr,
+          "the original profile and shoe must resolve the preview");
+    if (sameScope != nullptr) {
+        Check(
+            std::abs(sameScope->channels.at("NoHeel") - 0.2F) < 0.0001F,
+            "same-scope preview must keep its own channel value");
+    }
+
+    Check(slot.ResolveForEvaluation("profile-b", shoeX) == nullptr,
+          "profile B must not see profile A's preview using the same shoe");
+    Check(!slot.HasState(),
+          "automatic Profile B must clear profile A's preview");
+    slot.MarkSnapshotFresh();
+    CheckEqual(
+        SelectProfileIndex("profile-a"),
+        0,
+        "returning equipment to Profile A must re-select Profile A");
+    Check(slot.ResolveForEvaluation("profile-a", shoeX) == nullptr,
+          "returning to profile A must not restore a preview invalidated by profile B");
+
+    slot.Set(Preview::State{
+        *profileAShoeX,
+        {{"NoHeel", 0.2F}},
+        0.25F,
+    });
+    Check(slot.ResolveForEvaluation("profile-a", shoeY) == nullptr,
+          "changing shoes must invalidate the previous preview");
+
+    slot.Set(Preview::State{
+        *profileAShoeY,
+        {{"NoHeel", 0.8F}},
+        0.75F,
+    });
+    const auto* freshShoeY = slot.ResolveForEvaluation("profile-a", shoeY);
+    Check(freshShoeY != nullptr,
+          "a fresh same profile + shoe preview must remain usable");
+    Check(freshShoeY != nullptr &&
+              std::abs(freshShoeY->channels.at("NoHeel") - 0.8F) < 0.0001F,
+          "fresh same-scope preview must retain its independent value");
+
+    slot.MarkSnapshotFresh();
+    Check(slot.ResolveForSave("profile-b", shoeY, "profile-a", shoeY) == nullptr,
+          "SaveCurrent must reject a preview when the actual Profile differs from the snapshot");
+    const auto* exactSave = slot.ResolveForSave("profile-a", shoeY, "profile-a", shoeY);
+    Check(exactSave != nullptr,
+          "SaveCurrent must accept only an exact actual/snapshot Profile and shoe match");
+
+    slot.MarkSnapshotStale();
+    Check(slot.ResolveForSave("profile-a", shoeY, "profile-a", shoeY) == nullptr,
+          "SaveCurrent must reject a preview while the snapshot is known stale");
+
+    CheckEqual(
+        SelectProfileIndex("profile-b"),
+        1,
+        "the production selection boundary must select Profile B after the gear switch");
 }
 
 class TempDirectory {
@@ -299,7 +656,10 @@ int main()
 {
     TestRuntimePolicy();
     TestNamespacedMorphRead();
+    TestMorphWritePolicy();
     TestOverrideScopes();
+    TestProfileSelection();
+    TestPreviewScopes();
     TestJsonSafety();
 
     if (g_failures != 0) {

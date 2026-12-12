@@ -78,7 +78,43 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("skee.SetAbsolute(*player, name, 0.0F)", block)
         self.assertIn("skee.QueueModelUpdate(*player)", block)
         self.assertIn('Localization::Tr("activity.safe_uninstall_aborted")', block)
-        self.assertIn("ApplyChannels(a_player, safeCleanupChannels, false)", source)
+        self.assertIn("MorphWritePolicy::Intent::kSafeCleanup", source)
+        self.assertIn("MorphWritePolicy::ExecuteChannelCommit", source)
+        self.assertIn("MorphWritePolicy::ExecuteSafeCleanup", block)
+        self.assertLess(
+            block.index("SaveSettingsLocked()"),
+            block.index("skee.SetAbsolute(*player, name, 0.0F)"),
+        )
+
+    def test_save_current_reconfirms_actual_profile_and_preview_scope(self) -> None:
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
+        start = source.index("void Manager::SaveCurrent")
+        end = source.index("void Manager::RestoreBuiltin", start)
+        block = source[start:end]
+        self.assertIn("ResolveCurrentProfile(*player, profiles, settings)", block)
+        self.assertIn("snapshot.previewStateStale", block)
+        self.assertIn(
+            "m_preview.ResolveForSave(\n"
+            "                currentProfileId,\n"
+            "                identity.normalizedKey,\n"
+            "                snapshot.profileId,\n"
+            "                snapshot.shoeKey)",
+            block,
+        )
+        self.assertIn("record.profileId = currentProfileId", block)
+        self.assertNotIn("record.profileId = snapshot.profileId", block)
+
+    def test_stale_preview_snapshot_blocks_relearning_old_channels(self) -> None:
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        register_start = source.index("void Manager::RegisterCurrent")
+        register_end = source.index("void Manager::SaveCurrent", register_start)
+        register_block = source[register_start:register_end]
+
+        self.assertIn("MarkPreviewSnapshotStaleLocked()", source)
+        self.assertIn("snapshot.previewStateStale", register_block)
+        self.assertIn("if (!m_preview.SnapshotFresh())", register_block)
+        self.assertIn("snapshot.previewStateStale", menu)
 
     def test_settings_exposes_safe_uninstall_and_resume(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")

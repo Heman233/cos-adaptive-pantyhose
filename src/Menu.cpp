@@ -478,7 +478,11 @@ void DrawShoeManagement()
         !snapshot.legacyConflict &&
         snapshot.stockingApplicable &&
         snapshot.profileVerified &&
-        !snapshot.shoeKey.empty();
+        !snapshot.shoeKey.empty() &&
+        !snapshot.previewStateStale;
+    if (snapshot.previewStateStale) {
+        TextDisabledWrapped("%s", L("shoes.preview_state_stale").c_str());
+    }
     ImGuiMCP::BeginDisabled(!canAdjust);
 
     std::vector<CosAdaptive::MorphValue> editChannels = snapshot.channels;
@@ -512,7 +516,8 @@ void DrawShoeManagement()
     ImGuiMCP::EndDisabled();
 
     const auto canLearn = !snapshot.shoeKey.empty() && snapshot.dataValid &&
-                          !snapshot.legacyConflict && snapshot.profileVerified;
+                          !snapshot.legacyConflict && snapshot.profileVerified &&
+                          !snapshot.previewStateStale;
     if (DrawCompactButton(morphActions,
                           L("shoes.learn"),
                           L("shoes.learn_help"),
