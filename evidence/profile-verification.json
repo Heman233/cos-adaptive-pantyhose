@@ -2,7 +2,7 @@
   "ok": true,
   "schemaVersion": 1,
   "kind": "profileVerificationIndex",
-  "generatedAtUtc": "2026-12-05T07:06:22.426673+00:00",
+  "generatedAtUtc": "2026-12-18T05:53:58.709363+00:00",
   "profiles": [
     {
       "id": "cos-caenarvon",
@@ -42,6 +42,31 @@
             "evidence/cosplay-garter-bunny-support-20261205.json: Sailor_Garter_1 and Bunny_Stocking_1 winners contain foot-weighted NoHeel shapes",
             "evidence/asset-morph-index.json: two shoe assets contain NoHeel; reachable shoe rules write 0.0",
             "evidence/body-morph-impact.json: current female body TRI has no NoHeel, Heel or HighHeel channel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cos-caenarvon-paired",
+      "profilePath": "data/profiles/cos-caenarvon-paired.json",
+      "profileSha256": "EBE23A60443C830B57BDDD44214D9385597A6C72F5E229EAF15E0A3E77218576",
+      "status": "verified",
+      "reasons": [],
+      "channels": [
+        {
+          "name": "NoHeel",
+          "status": "verified",
+          "direction": "descending",
+          "collision": "none",
+          "targetCount": 30,
+          "targetAssets": [],
+          "shoeImpacts": [],
+          "bodyImpacts": [],
+          "reasons": [],
+          "evidence": [
+            "evidence/cos-caenarvon-paired-endpoints.json: all 48 paired shapes in the selected profile flatten when NoHeel increases from 0 to 1",
+            "evidence/cos-caenarvon-paired-endpoints.json: flat endpoint uses NoHeel=1 and high-heel endpoint uses NoHeel=0",
+            "Heel is not exposed or saved; setting NoHeel also clears hidden Heel keys left by legacy providers"
           ]
         }
       ]

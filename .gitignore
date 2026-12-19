@@ -1,8 +1,10 @@
 /build/
 /build-*/
 /dist/
+/experimental-dist/
 /vcpkg_installed/
 /evidence/generated/
+/evidence/unknown-shoe-clipping/
 /work/
 /patches/
 /.vs/
@@ -13,6 +15,8 @@ __pycache__/
 *.suo
 *.log
 CMakeUserPresets.json
+/tools/export_clipping_case_geometry.py
+/tools/unknown_shoe_clipping_probe.py
 
 # Local-only development, handoff and support documents.
 # Keep only the core release documentation in the public source repository.

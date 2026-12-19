@@ -95,6 +95,7 @@ class ReleaseArtifactTests(unittest.TestCase):
                 "SKSE/Plugins/CosAdaptivePantyhose/overrides.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/profile-verification.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json",
+                "SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon-paired.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/settings.ini",
                 "THIRD-PARTY-NOTICES.md",
                 "meta.ini",

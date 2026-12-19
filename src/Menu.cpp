@@ -457,6 +457,180 @@ void DrawStatusHeader(const Snapshot& a_snapshot)
     }
 }
 
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+void DrawCurrentShoeClippingControls(Manager& a_manager,
+                                     const Snapshot& a_snapshot)
+{
+    const auto settings = a_manager.GetSettings();
+    ImGuiMCP::SeparatorText(L("settings.clipping_section").c_str());
+    bool enabled = settings.clippingExperiment;
+    const auto enabledLabel = std::format(
+        "{}##clipping-experiment",
+        L("settings.clipping_experiment"));
+    if (ImGuiMCP::Checkbox(enabledLabel.c_str(), &enabled)) {
+        a_manager.SetSetting(SettingId::kClippingExperiment, enabled);
+    }
+    if (ImGuiMCP::IsItemHovered()) {
+        ShowWrappedTooltip(L("settings.clipping_experiment_help"));
+    }
+    TextDisabledWrapped(
+        "%s",
+        L("settings.clipping_experiment_help").c_str());
+    if (!settings.clippingExperiment) {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.clipping_default_off").c_str());
+        return;
+    }
+    if (a_snapshot.shoeKey.empty()) {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.clipping_no_current_shoe").c_str());
+        return;
+    }
+
+    static std::string committedShoeKey;
+    static int committedSurfaceStrength = -1;
+    static int committedToeStrength = -1;
+    static bool committedIslandCleanup = true;
+    static float pendingSurfaceStrength =
+        static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
+    static float pendingToeStrength =
+        static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
+    static bool pendingIslandCleanup = true;
+    if (committedShoeKey != a_snapshot.shoeKey ||
+        committedSurfaceStrength != a_snapshot.clippingSurfaceStrength ||
+        committedToeStrength != a_snapshot.clippingToeStrength ||
+        committedIslandCleanup != a_snapshot.clippingIslandCleanup) {
+        committedShoeKey = a_snapshot.shoeKey;
+        committedSurfaceStrength = a_snapshot.clippingSurfaceStrength;
+        committedToeStrength = a_snapshot.clippingToeStrength;
+        committedIslandCleanup = a_snapshot.clippingIslandCleanup;
+        pendingSurfaceStrength = static_cast<float>(committedSurfaceStrength);
+        pendingToeStrength = static_cast<float>(committedToeStrength);
+        pendingIslandCleanup = committedIslandCleanup;
+    }
+
+    if (a_snapshot.clippingTuningSaved) {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.clipping_tuning_current_saved").c_str());
+    } else {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.clipping_tuning_current_default").c_str());
+    }
+
+    constexpr auto tuningTableFlags =
+        ImGuiMCP::ImGuiTableFlags_SizingStretchProp |
+        ImGuiMCP::ImGuiTableFlags_PadOuterX;
+    if (ImGuiMCP::BeginTable("current-shoe-clipping-tuning",
+                             2,
+                             tuningTableFlags)) {
+        ImGuiMCP::TableSetupColumn(
+            "##current-shoe-clipping-label",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.2F);
+        ImGuiMCP::TableSetupColumn(
+            "##current-shoe-clipping-control",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.8F);
+
+        ImGuiMCP::TableNextRow();
+        ImGuiMCP::TableSetColumnIndex(0);
+        TextWrappedWithTooltip(
+            L("settings.clipping_island_cleanup"),
+            L("settings.clipping_island_cleanup_help"));
+        ImGuiMCP::TableSetColumnIndex(1);
+        ImGuiMCP::Checkbox(
+            "##clipping-island-cleanup",
+            &pendingIslandCleanup);
+
+        ImGuiMCP::TableNextRow();
+        ImGuiMCP::TableSetColumnIndex(0);
+        TextWrappedWithTooltip(
+            L("settings.clipping_surface_strength"),
+            L("settings.clipping_surface_strength_help"));
+        ImGuiMCP::TableSetColumnIndex(1);
+        ImGuiMCP::SetNextItemWidth(
+            std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        ImGuiMCP::SliderFloat(
+            "##clipping-surface-strength",
+            &pendingSurfaceStrength,
+            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMin),
+            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMax),
+            "%.0f%%");
+
+        ImGuiMCP::TableNextRow();
+        ImGuiMCP::TableSetColumnIndex(0);
+        TextWrappedWithTooltip(
+            L("settings.clipping_toe_strength"),
+            L("settings.clipping_toe_strength_help"));
+        ImGuiMCP::TableSetColumnIndex(1);
+        ImGuiMCP::SetNextItemWidth(
+            std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        ImGuiMCP::SliderFloat(
+            "##clipping-toe-strength",
+            &pendingToeStrength,
+            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMin),
+            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMax),
+            "%.0f%%");
+        ImGuiMCP::EndTable();
+    }
+
+    const auto roundedSurface =
+        static_cast<int>(pendingSurfaceStrength + 0.5F);
+    const auto roundedToe =
+        static_cast<int>(pendingToeStrength + 0.5F);
+    const bool tuningDirty =
+        roundedSurface != committedSurfaceStrength ||
+        roundedToe != committedToeStrength ||
+        pendingIslandCleanup != committedIslandCleanup;
+    if (tuningDirty) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+            "%s",
+            L("settings.clipping_tuning_pending").c_str());
+    } else {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.clipping_tuning_shoe_help").c_str());
+    }
+    ImGuiMCP::BeginDisabled(!tuningDirty);
+    const auto applyLabel = std::format(
+        "{}##clipping-tuning-apply",
+        L("settings.clipping_tuning_apply"));
+    if (ImGuiMCP::Button(
+            applyLabel.c_str(),
+            ImGuiMCP::ImVec2(130.0F, 0.0F))) {
+        a_manager.SetClippingTuning(
+            a_snapshot.shoeKey,
+            roundedSurface,
+            roundedToe,
+            pendingIslandCleanup);
+    }
+    ImGuiMCP::EndDisabled();
+    ImGuiMCP::SameLine();
+    const auto resetLabel = std::format(
+        "{}##clipping-tuning-reset",
+        L("settings.clipping_tuning_reset"));
+    if (ImGuiMCP::Button(
+            resetLabel.c_str(),
+            ImGuiMCP::ImVec2(190.0F, 0.0F))) {
+        const auto defaultStrength =
+            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
+        pendingSurfaceStrength = defaultStrength;
+        pendingToeStrength = defaultStrength;
+        pendingIslandCleanup = true;
+        a_manager.SetClippingTuning(
+            a_snapshot.shoeKey,
+            CosAdaptive::kUnknownShoeClippingStrengthDefault,
+            CosAdaptive::kUnknownShoeClippingStrengthDefault,
+            true);
+    }
+}
+#endif
+
 void DrawShoeManagement()
 {
     auto& manager = Manager::GetSingleton();
@@ -473,12 +647,29 @@ void DrawShoeManagement()
                           snapshot.heelElevation,
                           currentFootState.c_str());
     TextDisabledWrapped("%s", L("shoes.foot_auto_help").c_str());
+    const bool canRefreshFootAngle =
+        snapshot.dataValid &&
+        !snapshot.legacyConflict &&
+        snapshot.stockingApplicable &&
+        snapshot.profileVerified &&
+        !snapshot.previewStateStale &&
+        !snapshot.previewActive &&
+        !snapshot.manualCalibrationRequired &&
+        snapshot.source != "safe-uninstall";
+    ActionFlow refreshFootAngleActions;
+    if (DrawCompactButton(
+            refreshFootAngleActions,
+            L("shoes.refresh_foot_angle"),
+            L("shoes.refresh_foot_angle_help"),
+            canRefreshFootAngle)) {
+        manager.ForceApply();
+    }
+    ImGuiMCP::Spacing();
     const bool canAdjust =
         snapshot.dataValid &&
         !snapshot.legacyConflict &&
         snapshot.stockingApplicable &&
         snapshot.profileVerified &&
-        !snapshot.shoeKey.empty() &&
         !snapshot.previewStateStale;
     if (snapshot.previewStateStale) {
         TextDisabledWrapped("%s", L("shoes.preview_state_stale").c_str());
@@ -505,6 +696,11 @@ void DrawShoeManagement()
             channel.max,
             value);
     }
+    if (snapshot.shoeKey.empty() && snapshot.barefootTuningSaved) {
+        TextDisabledWrapped(
+            "%s",
+            L("shoes.barefoot_angle_saved").c_str());
+    }
     ImGuiMCP::Spacing();
     ActionFlow morphActions;
     if (DrawCompactButton(morphActions,
@@ -524,7 +720,14 @@ void DrawShoeManagement()
                           canLearn)) {
         manager.RegisterCurrent();
     }
-    const auto canSave = snapshot.previewActive && canLearn;
+    const bool canSaveBarefoot =
+        snapshot.shoeKey.empty() &&
+        snapshot.previewActive &&
+        snapshot.stockingApplicable &&
+        snapshot.profileVerified &&
+        !snapshot.previewStateStale;
+    const auto canSave =
+        snapshot.previewActive && (canLearn || canSaveBarefoot);
     if (DrawCompactButton(morphActions,
                           L("shoes.save_close"),
                           L("shoes.save_close_help"),
@@ -532,6 +735,10 @@ void DrawShoeManagement()
         manager.SaveCurrent();
         CloseMainWindow();
     }
+
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    DrawCurrentShoeClippingControls(manager, snapshot);
+#endif
 
     ImGuiMCP::SeparatorText(L("shoes.current_data").c_str());
     const auto currentRow = std::ranges::find_if(snapshot.rows, [](const auto& a_row) {

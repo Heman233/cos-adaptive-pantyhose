@@ -105,6 +105,7 @@ Copy-Item -LiteralPath (Join-Path $Source 'data\settings.ini') -Destination (Joi
 Copy-Item -LiteralPath (Join-Path $Source 'evidence\asset-morph-index.json') -Destination (Join-Path $configDir 'asset-morph-index.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'evidence\profile-verification.json') -Destination (Join-Path $configDir 'profile-verification.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'data\profiles\cos-caenarvon.json') -Destination (Join-Path $profilesDir 'cos-caenarvon.json') -Force
+Copy-Item -LiteralPath (Join-Path $Source 'data\profiles\cos-caenarvon-paired.json') -Destination (Join-Path $profilesDir 'cos-caenarvon-paired.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'data\localization\zh-CN.json') -Destination (Join-Path $localizationDir 'zh-CN.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'data\localization\en.json') -Destination (Join-Path $localizationDir 'en.json') -Force
 Set-Content -LiteralPath (Join-Path $distDir 'meta.ini') -Value $metaContent -Encoding utf8NoBOM
@@ -138,6 +139,7 @@ $expectedReleaseFiles = @(
     'SKSE/Plugins/CosAdaptivePantyhose/overrides.json',
     'SKSE/Plugins/CosAdaptivePantyhose/profile-verification.json',
     'SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon.json',
+    'SKSE/Plugins/CosAdaptivePantyhose/profiles/cos-caenarvon-paired.json',
     'SKSE/Plugins/CosAdaptivePantyhose/settings.ini',
     'THIRD-PARTY-NOTICES.md',
     'meta.ini'

@@ -233,6 +233,52 @@ class UiRegressionTests(unittest.TestCase):
             ):
                 self.assertNotEqual(strings[key], strings[key.split("_help")[0]])
 
+    def test_clipping_controls_are_on_the_first_equipment_page(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        clipping = menu.index("void DrawCurrentShoeClippingControls")
+        shoes = menu.index("void DrawShoeManagement", clipping)
+        block = menu[clipping:shoes]
+        for required in (
+            "clipping-experiment",
+            "clipping-island-cleanup",
+            "clipping-surface-strength",
+            "clipping-toe-strength",
+            "clipping-tuning-apply",
+            "clipping-tuning-reset",
+        ):
+            self.assertIn(required, block)
+        self.assertIn('BeginTable("current-shoe-clipping-tuning"', block)
+        settings = menu.index("void DrawSettings()", shoes)
+        self.assertNotIn("current-shoe-clipping-tuning", menu[settings:])
+
+    def test_barefoot_stockings_are_adjustable_and_persisted(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        start = menu.index("const bool canAdjust =", menu.index("void DrawShoeManagement()"))
+        can_adjust = menu[start : menu.index("if (snapshot.previewStateStale)", start)]
+        self.assertNotIn("!snapshot.shoeKey.empty()", can_adjust)
+        self.assertIn("const bool canSaveBarefoot", menu)
+        for required in (
+            'kBarefootScopeKey',
+            "BarefootAngleRecordKey",
+            "SaveBarefootAngleLocked",
+            "m_barefootAngles",
+            "barefootTuningSaved",
+        ):
+            self.assertIn(required, source)
+
+    def test_current_equipment_has_a_foot_angle_refresh_action(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('L("shoes.refresh_foot_angle")', menu)
+        self.assertIn('L("shoes.refresh_foot_angle_help")', menu)
+        self.assertIn("manager.ForceApply()", menu)
+        self.assertIn('RequestApply("reason.refresh_foot_angle")', source)
+
 
 if __name__ == "__main__":
     unittest.main()

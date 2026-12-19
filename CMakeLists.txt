@@ -13,6 +13,10 @@ option(ENABLE_SKYRIM_SE "Build support for Skyrim SE 1.5.97" ON)
 option(ENABLE_SKYRIM_AE "Build support for explicitly allowed AE 1.6.x and 1.7.104 candidates" OFF)
 option(ENABLE_SKYRIM_VR "Build support for Skyrim VR" OFF)
 option(COS_BUILD_SAFETY_TESTS "Build dependency-light native safety behavior tests" OFF)
+option(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS
+    "Build the offline unknown-shoe clipping planner, tests, and JSON probe" OFF)
+option(COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME
+    "Build the isolated SE+AE runtime clipping experiment into the plugin" OFF)
 
 if(ENABLE_SKYRIM_VR)
     message(FATAL_ERROR "CosAdaptivePantyhose does not target Skyrim VR")
@@ -143,6 +147,76 @@ if(COS_BUILD_SAFETY_TESTS)
     add_test(NAME cos_adaptive_safety_tests COMMAND cos_adaptive_safety_tests)
 endif()
 
+if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS OR COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
+    add_library(cos_unknown_shoe_clipping_core STATIC
+        src/UnknownShoeClipping/ClipPlanner.cpp
+    )
+    target_compile_features(cos_unknown_shoe_clipping_core PUBLIC cxx_std_23)
+    target_compile_options(cos_unknown_shoe_clipping_core PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_include_directories(cos_unknown_shoe_clipping_core PUBLIC src)
+endif()
+
+if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS)
+    enable_testing()
+    add_executable(cos_unknown_shoe_clipping_tests
+        tests/native/unknown_shoe_clipping_tests.cpp
+    )
+    target_compile_features(cos_unknown_shoe_clipping_tests PRIVATE cxx_std_23)
+    target_compile_options(cos_unknown_shoe_clipping_tests PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_link_libraries(cos_unknown_shoe_clipping_tests PRIVATE
+        cos_unknown_shoe_clipping_core
+    )
+    add_test(
+        NAME cos_unknown_shoe_clipping_tests
+        COMMAND cos_unknown_shoe_clipping_tests
+    )
+
+    add_executable(cos_clipping_planner_probe
+        tools/clipping_planner_probe_main.cpp
+    )
+    target_compile_features(cos_clipping_planner_probe PRIVATE cxx_std_23)
+    target_compile_options(cos_clipping_planner_probe PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_link_libraries(cos_clipping_planner_probe PRIVATE
+        cos_unknown_shoe_clipping_core
+        nlohmann_json::nlohmann_json
+    )
+endif()
+
+if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
+    target_sources(${PROJECT_NAME} PRIVATE
+        src/UnknownShoeClipping/ClippingRuntime.cpp
+        src/UnknownShoeClipping/ClippingRuntime.h
+    )
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT=1
+    )
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+        cos_unknown_shoe_clipping_core
+        d3d11
+    )
+endif()
+
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_options(${PROJECT_NAME} PRIVATE
     /Zc:preprocessor
@@ -192,6 +266,7 @@ install(FILES
 )
 install(FILES
     data/profiles/cos-caenarvon.json
+    data/profiles/cos-caenarvon-paired.json
     DESTINATION "SKSE/Plugins/CosAdaptivePantyhose/profiles"
 )
 install(DIRECTORY

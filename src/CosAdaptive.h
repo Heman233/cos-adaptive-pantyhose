@@ -58,12 +58,32 @@ enum class UnknownShoeStrategy {
     kPreserveLast,
 };
 
+inline constexpr int kUnknownShoeClippingStrengthMin = 0;
+inline constexpr int kUnknownShoeClippingStrengthDefault = 50;
+inline constexpr int kUnknownShoeClippingStrengthMax = 100;
+
+struct ClippingTuning {
+    int surfaceStrength = kUnknownShoeClippingStrengthDefault;
+    int toeStrength = kUnknownShoeClippingStrengthDefault;
+    bool islandCleanup = true;
+};
+
+struct BarefootAngle {
+    std::string profileId;
+    std::string stockingKey;
+    std::unordered_map<std::string, float> channels;
+};
+
 struct Settings {
     bool realTimePreview = true;
     bool userOverrides = true;
     bool builtInData = true;
     bool debugLogging = true;
     bool safeUninstallMode = false;
+    bool clippingExperiment = false;
+    int clippingSurfaceStrength = kUnknownShoeClippingStrengthDefault;
+    int clippingToeStrength = kUnknownShoeClippingStrengthDefault;
+    bool clippingIslandCleanup = true;
     std::string language = "en";
     std::string preferredProfile;
     UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kManualRequired;
@@ -74,6 +94,7 @@ enum class SettingId {
     kUserOverrides,
     kBuiltInData,
     kDebugLogging,
+    kClippingExperiment,
     kLanguage,
     kPreferredProfile,
     kUnknownShoeStrategy,
@@ -229,6 +250,11 @@ struct Snapshot {
     float previewValue = 0.0F;
     float heelElevation = 0.0F;
     float confidence = 0.0F;
+    int clippingSurfaceStrength = kUnknownShoeClippingStrengthDefault;
+    int clippingToeStrength = kUnknownShoeClippingStrengthDefault;
+    bool clippingIslandCleanup = true;
+    bool clippingTuningSaved = false;
+    bool barefootTuningSaved = false;
     std::string stockingKey;
     std::string stockingName;
     std::string stockingEditorId;
@@ -281,6 +307,11 @@ public:
     void DeleteOverride();
     void ForceApply();
     void SetSetting(SettingId a_setting, bool a_value);
+    void SetClippingTuning(
+        std::string_view a_shoeKey,
+        int a_surfaceStrength,
+        int a_toeStrength,
+        bool a_islandCleanup);
     void SetLanguage(std::string_view a_language);
     void SetPreferredProfile(std::string_view a_profileId);
     void SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy);
@@ -306,6 +337,8 @@ private:
                                           const std::vector<std::string>& a_currentModels) const -> bool;
 
     void LoadSettings();
+    void LoadClippingTuning();
+    void LoadBarefootAngle();
     void LoadBaseline();
     void LoadLegacyCosProfile();
     void LoadProfiles();
@@ -318,6 +351,8 @@ private:
     [[nodiscard]] auto SaveOverridesLocked() -> bool;
     [[nodiscard]] auto SaveAppliedChannelLedgerLocked() -> bool;
     [[nodiscard]] auto SaveSettingsLocked() -> bool;
+    [[nodiscard]] auto SaveClippingTuningLocked() -> bool;
+    [[nodiscard]] auto SaveBarefootAngleLocked() -> bool;
     void RecoverCorruptOverridesLocked(std::string_view a_reason);
     [[nodiscard]] auto RecordAppliedChannelsLocked(
         const std::unordered_set<std::string>& a_names) -> bool;
@@ -335,6 +370,8 @@ private:
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;
     Settings m_settings;
+    std::unordered_map<std::string, ClippingTuning> m_clippingTuning;
+    std::unordered_map<std::string, BarefootAngle> m_barefootAngles;
     std::vector<std::string> m_activity;
     std::unordered_map<std::string, std::string> m_activeStockings;
     std::unordered_map<std::string, ShoeRecord> m_baselineShoes;

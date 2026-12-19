@@ -31,8 +31,24 @@ constexpr const char* kSKEEPluginName = "SKEE";
 constexpr const char* kBodyMorphInterfaceName = "BodyMorph";
 constexpr skee_u32 kBodyMorphMinVersion = 4;
 constexpr const char* kNamespaceKey = "CosAdaptivePantyhoseMorphKey";
+constexpr const char* kLegacyNamespaceKeys[] = {
+    "AdeptivePantyhoseMorphKey",
+    "CH_AdeptivePantyhoseMorphKey",
+};
 
 std::unordered_set<RE::FormID> g_pendingModelUpdates;
+
+void ClearKnownMorphKeys(IBodyMorphInterface* a_bodyMorph,
+                         RE::Actor& a_actor,
+                         const std::string& a_morphName)
+{
+    const std::string originalPluginKey = a_morphName + "Key";
+    a_bodyMorph->ClearMorph(&a_actor, a_morphName.c_str(), originalPluginKey.c_str());
+    for (const auto* legacyKey : kLegacyNamespaceKeys) {
+        a_bodyMorph->ClearMorph(&a_actor, a_morphName.c_str(), legacyKey);
+    }
+    a_bodyMorph->ClearMorph(&a_actor, a_morphName.c_str(), kNamespaceKey);
+}
 
 }  // namespace
 
@@ -93,10 +109,22 @@ void SKEEIntegration::SetAbsolute(RE::Actor& a_actor, std::string_view a_morphNa
     }
 
     const std::string morphName{a_morphName};
-    m_bodyMorph->ClearMorph(&a_actor, morphName.c_str(), kNamespaceKey);
+    // Owned morph values replace known legacy providers. NoHeel also cleans
+    // the hidden Heel cleanup channel left by AutomaticStockingHeel or older
+    // experimental profiles.
+    ClearKnownMorphKeys(m_bodyMorph, a_actor, morphName);
+    if (morphName == "NoHeel") {
+        ClearKnownMorphKeys(m_bodyMorph, a_actor, "Heel");
+    }
     if (a_value != 0.0F) {
         m_bodyMorph->SetMorph(&a_actor, morphName.c_str(), kNamespaceKey, a_value);
     }
+    logger::debug(
+        "[SKEE] Morph '{}' target={} legacyKeysCleared={}",
+        morphName,
+        a_value,
+        (std::size(kLegacyNamespaceKeys) + 2U) *
+            (morphName == "NoHeel" ? 2U : 1U));
 }
 
 auto SKEEIntegration::GetNamespacedMorphValue(RE::Actor& a_actor,
@@ -133,7 +161,15 @@ void SKEEIntegration::QueueModelUpdate(RE::Actor& a_actor)
             return;
         }
 
-        SKEEIntegration::GetSingleton().m_bodyMorph->UpdateModelWeight(actor);
+        auto* bodyMorph = SKEEIntegration::GetSingleton().m_bodyMorph;
+        bodyMorph->UpdateModelWeight(actor);
+        if (actor->Is3DLoaded()) {
+            // UpdateModelWeight is not sufficient for keyed RaceMenu morphs in
+            // this load order. Re-apply the vertex diffs directly after the
+            // original event/task has unwound.
+            bodyMorph->ApplyBodyMorphs(actor, false);
+            logger::debug("[SKEE] ApplyBodyMorphs actor={:08X}", actorID);
+        }
     });
 }
 
