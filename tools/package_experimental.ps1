@@ -8,7 +8,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$PreserveConfigFrom,
 
-    [string]$ExperimentLabel = 'shoeclipping-exp2'
+    [string]$ExperimentLabel = 'shapefit-cleanup-exp6'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,7 +52,8 @@ $dllText =
 foreach ($marker in @(
     "CosAdaptivePantyhose version marker: $projectVersion",
     'CosAdaptivePantyhose runtime family: SE+AE',
-    '[UnknownShoeClipping] experiment runtime registered'
+    '[UnknownShoeClipping] experiment runtime registered',
+    '[UnknownShoeShapeFit]'
 )) {
     if (-not $dllText.Contains($marker, [StringComparison]::Ordinal)) {
         throw "Experimental DLL is missing required marker '$marker': $dll"
@@ -83,43 +84,59 @@ Copy-Item -LiteralPath (Join-Path $Source 'data\localization\zh-CN.json') -Desti
 Copy-Item -LiteralPath (Join-Path $Source 'data\localization\en.json') -Destination (Join-Path $localizationDir 'en.json') -Force
 
 $settings = Get-Content -LiteralPath (Join-Path $PreserveConfigFrom 'settings.ini') -Raw
-if ($settings -notmatch '(?m)^EnableUnknownShoeClipping\s*=') {
-    if ($settings -notmatch '(?m)^\[Experimental\]\s*$') {
-        $settings = $settings.TrimEnd() + "`r`n`r`n[Experimental]`r`n"
+$settings = [regex]::Replace($settings, '\r?\n', "`r`n")
+foreach ($key in @(
+    'EnableUnknownShoeShapeFit',
+    'EnableUnknownShoeClipping'
+)) {
+    if ($settings -notmatch "(?m)^[ \t]*$key[ \t]*=") {
+        if ($settings -notmatch '(?m)^[ \t]*\[Experimental\][ \t]*\r?$') {
+            $settings = $settings.TrimEnd() + "`r`n`r`n[Experimental]`r`n"
+        }
+        $settings += "$key = false`r`n"
     }
-    $settings += "EnableUnknownShoeClipping = false`r`n"
+    else {
+        $settings = [regex]::Replace(
+            $settings,
+            "(?m)^([ \t]*$key[ \t]*=[ \t]*)[^\r\n]*",
+            '${1}false')
+    }
 }
-else {
-    $settings = [regex]::Replace(
-        $settings,
-        '(?m)^(EnableUnknownShoeClipping\s*=\s*).*$',
-        '${1}false')
+$surfaceCurveVersion = if (
+    $settings -match '(?m)^[ \t]*UnknownShoeClippingSurfaceStrength[ \t]*=' -and
+    $settings -notmatch '(?m)^[ \t]*UnknownShoeClippingSurfaceCurveVersion[ \t]*='
+) { '1' } else { '2' }
+if ($settings -notmatch '(?m)^[ \t]*\[Experimental\][ \t]*\r?$') {
+    $settings = $settings.TrimEnd() + "`r`n`r`n[Experimental]`r`n"
 }
 foreach ($entry in @(
-    @{ Key = 'UnknownShoeClippingSurfaceStrength'; Value = '50' },
+    @{ Key = 'UnknownShoeClippingSurfaceStrength'; Value = '0' },
     @{ Key = 'UnknownShoeClippingToeStrength'; Value = '50' },
-    @{ Key = 'CleanUnknownShoeIslands'; Value = 'true' }
+    @{ Key = 'UnknownShoeClippingSurfaceCurveVersion'; Value = $surfaceCurveVersion },
+    @{ Key = 'CleanUnknownShoeIslands'; Value = 'false' },
+    @{ Key = 'FitUnknownShoeShape'; Value = 'true' },
+    @{ Key = 'UnknownShoeShapeFitStrength'; Value = '50' }
 )) {
-    if ($settings -notmatch "(?m)^$($entry.Key)\s*=") {
+    if ($settings -notmatch "(?m)^[ \t]*$($entry.Key)[ \t]*=") {
         $settings = $settings.TrimEnd() +
             "`r`n$($entry.Key) = $($entry.Value)`r`n"
     }
 }
 $settings = [regex]::Replace(
     $settings,
-    '(?m)^(SafeUninstallPending\s*=\s*).*$',
+    '(?m)^([ \t]*SafeUninstallPending[ \t]*=[ \t]*)[^\r\n]*',
     '${1}false')
 $settings = [regex]::Replace(
     $settings,
-    '(?m)^(DebugLogging\s*=\s*).*$',
+    '(?m)^([ \t]*DebugLogging[ \t]*=[ \t]*)[^\r\n]*',
     '${1}true')
 $settings = [regex]::Replace(
     $settings,
-    '(?m)^(Language\s*=\s*).*$',
+    '(?m)^([ \t]*Language[ \t]*=[ \t]*)[^\r\n]*',
     '${1}en')
 $settings = [regex]::Replace(
     $settings,
-    '(?m)^(PreferredProfile\s*=\s*).*$',
+    '(?m)^([ \t]*PreferredProfile[ \t]*=[ \t]*)[^\r\n]*',
     '${1}')
 [IO.File]::WriteAllText(
     (Join-Path $configDir 'settings.ini'),
@@ -145,7 +162,7 @@ Copy-Item -LiteralPath (Join-Path $Source 'LICENSE.txt') -Destination (Join-Path
 Copy-Item -LiteralPath (Join-Path $Source 'licenses') -Destination (Join-Path $distDir 'LICENSES') -Recurse -Force
 
 $readme = @'
-Adjustable Pantyhose - Unknown Shoe Runtime Clipping Experiment
+Adjustable Pantyhose - Unknown Shoe Runtime Shape Fit and Clipping Experiment
 
 This is a local experimental package. It is not a public release.
 
@@ -159,24 +176,38 @@ Scope:
   kCalves and kModMisc1 Bodystocking slots
 - Opaque solid skinned shoe shapes attached to the current Feet item are
   auto-detected; no FormKey allowlist or shoe-type classification is used
+- The embedded Feet target, when available as a skinned single partition, is
+  captured separately without shoe-material requirements
 
 Runtime behavior:
-- Runtime clipping is disabled by default in this package's settings.ini.
-- Its module is on the first equipment page next to the heel controls; enable
-  it there before tuning the current shoe.
+- Runtime shape fitting and mesh clipping are disabled by default in this package's settings.ini.
+- Its module is on the first equipment page next to the heel controls.
 - The clipping runtime follows the already loaded SE/AE runtime policy
   instead of stopping on AE. AE is build- and static-validated; its
   in-game clipping behavior remains unverified until tested on AE.
-- The runtime clipping section groups the enable toggle, isolated
-  foot-sole hosiery cleanup, shoe-surface and toe cleanup strength, Apply,
-  and Reset in one workflow.
-- Each shoe stores its own clipping settings in clipping-tuning.json. New
-  shoes start from the 50% / 50% / island-cleanup-on defaults.
-- Surface and toe cleanup strengths range from 0% to 100%. 50% matches the
-  previous exp8 behavior.
-- Isolated foot-sole hosiery cleanup is enabled by default and removes small
-  visible components detached from the main stocking near the shoe,
-  independently of the two strength sliders.
+- The runtime section has separate cards for automatic foot-shape fitting and
+  manual mesh clipping.
+- Shape fitting moves only nearby foot-area stocking vertices toward or away
+  from the current shoe's real Feet surface. Displacement is bounded, fades
+  above the foot, never crosses left/right sides, and rejects flipped or
+  excessively stretched triangles. It is triggered only by its own explicit
+  Apply action.
+- Mesh clipping is manual-only. The game never classifies or hides hosiery
+  triangles on its own. Open the 3D manual canvas and save a mask per
+  stocking/shoe pair in clipping-masks.json.
+- The manual canvas uses red hide and green restore brushes, undo, reset view,
+  and a collapsible display section. Every edit remains a draft until Save and
+  apply is clicked.
+- "Calculate clipping hints" is an optional explicit button. Its orange result
+  is only a suggestion and never hides, saves, or applies mesh. "Adopt hints"
+  copies the current Shape's orange suggestions into the red manual draft
+  without saving or overwriting green restored triangles.
+- Legacy clipping-tuning.json values remain on disk for compatibility but no
+  longer affect runtime clipping.
+- The canvas explicitly remains in whole-triangle mode. Runtime midpoint
+  subdivision was not enabled because the current NiSkinPartition interface
+  exposes fixed-size buffers and no supported safe vertex/index reallocation
+  path; the experimental build does not present it as a polished brush.
 - Verified paired Caenarvon stockings use a higher-priority profile with only
   the user-facing NoHeel channel. Heel is no longer shown or saved; it is
   cleared internally as legacy contamination before NoHeel is applied.
@@ -186,11 +217,12 @@ Runtime behavior:
 - Barefoot stocking angles can be edited on the same page and are saved per
   stocking/profile in barefoot-angle.json.
 - Slider changes are saved and recalculated only after clicking Apply.
-- Maximum-hidden, normal-alignment, connected-cleanup, and index safety
-  guards remain fixed.
-- It creates a private NiSkinPartition copy and changes only index data in
-  that runtime copy.
-- Disabling "Runtime hosiery clipping fix (experimental)" in the mod menu
+- Normal-alignment, stretch, partition-identity, and index safety guards
+  remain fixed.
+- It creates one private NiSkinPartition copy and changes vertex positions and
+  index data only in that runtime copy. Both are restored by swapping back
+  the original partition.
+- Disabling "Runtime foot-shape fit and clipping (experimental)" in the mod menu
   restores the original partition for the current player immediately.
 - Safe Uninstall also restores the partition before morph cleanup.
 - No NIF, TRI, OSD, ESP/ESL, save, or MO2 configuration is edited by the
@@ -250,6 +282,7 @@ $hashPath = "$zipPath.sha256"
     zip_sha256 = $zipHash
     manifest = $manifestPath
     runtime_enabled_in_packaged_settings = $false
+    manual_only_clipping = $true
     default_language = 'en'
     preserved_overrides_from = $PreserveConfigFrom
 } | ConvertTo-Json -Depth 4

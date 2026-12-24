@@ -26,6 +26,8 @@
 #include <nlohmann/json.hpp>
 
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -61,11 +63,26 @@ enum class UnknownShoeStrategy {
 inline constexpr int kUnknownShoeClippingStrengthMin = 0;
 inline constexpr int kUnknownShoeClippingStrengthDefault = 50;
 inline constexpr int kUnknownShoeClippingStrengthMax = 100;
+inline constexpr int kUnknownShoeClippingSurfaceStrengthDefault = 0;
+inline constexpr int kUnknownShoeClippingToeStrengthDefault = 50;
+inline constexpr std::uint32_t kUnknownShoeClippingSurfaceCurveVersion = 2;
+inline constexpr int kUnknownShoeShapeFitStrengthMin = 0;
+inline constexpr int kUnknownShoeShapeFitStrengthDefault = 50;
+inline constexpr int kUnknownShoeShapeFitStrengthMax = 100;
 
 struct ClippingTuning {
-    int surfaceStrength = kUnknownShoeClippingStrengthDefault;
-    int toeStrength = kUnknownShoeClippingStrengthDefault;
-    bool islandCleanup = true;
+    int surfaceStrength = kUnknownShoeClippingSurfaceStrengthDefault;
+    int toeStrength = kUnknownShoeClippingToeStrengthDefault;
+    bool islandCleanup = false;
+    bool fitShape = true;
+    int fitStrength = kUnknownShoeShapeFitStrengthDefault;
+    std::uint32_t surfaceCurveVersion =
+        kUnknownShoeClippingSurfaceCurveVersion;
+};
+
+struct ShapeFitTuning {
+    bool enabled = true;
+    int strength = kUnknownShoeShapeFitStrengthDefault;
 };
 
 struct BarefootAngle {
@@ -80,10 +97,15 @@ struct Settings {
     bool builtInData = true;
     bool debugLogging = true;
     bool safeUninstallMode = false;
+    bool shapeFitExperiment = false;
     bool clippingExperiment = false;
-    int clippingSurfaceStrength = kUnknownShoeClippingStrengthDefault;
-    int clippingToeStrength = kUnknownShoeClippingStrengthDefault;
-    bool clippingIslandCleanup = true;
+    int clippingSurfaceStrength = kUnknownShoeClippingSurfaceStrengthDefault;
+    int clippingToeStrength = kUnknownShoeClippingToeStrengthDefault;
+    bool clippingIslandCleanup = false;
+    std::uint32_t clippingSurfaceCurveVersion =
+        kUnknownShoeClippingSurfaceCurveVersion;
+    bool clippingShapeFit = true;
+    int clippingShapeFitStrength = kUnknownShoeShapeFitStrengthDefault;
     std::string language = "en";
     std::string preferredProfile;
     UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kManualRequired;
@@ -94,6 +116,7 @@ enum class SettingId {
     kUserOverrides,
     kBuiltInData,
     kDebugLogging,
+    kShapeFitExperiment,
     kClippingExperiment,
     kLanguage,
     kPreferredProfile,
@@ -250,10 +273,15 @@ struct Snapshot {
     float previewValue = 0.0F;
     float heelElevation = 0.0F;
     float confidence = 0.0F;
-    int clippingSurfaceStrength = kUnknownShoeClippingStrengthDefault;
-    int clippingToeStrength = kUnknownShoeClippingStrengthDefault;
-    bool clippingIslandCleanup = true;
+    int clippingSurfaceStrength = kUnknownShoeClippingSurfaceStrengthDefault;
+    int clippingToeStrength = kUnknownShoeClippingToeStrengthDefault;
+    bool clippingIslandCleanup = false;
+    std::uint32_t clippingSurfaceCurveVersion =
+        kUnknownShoeClippingSurfaceCurveVersion;
+    bool clippingShapeFit = true;
+    int clippingShapeFitStrength = kUnknownShoeShapeFitStrengthDefault;
     bool clippingTuningSaved = false;
+    bool shapeFitTuningSaved = false;
     bool barefootTuningSaved = false;
     std::string stockingKey;
     std::string stockingName;
@@ -301,7 +329,11 @@ public:
     void PreviewChannel(std::string_view a_channel, float a_value);
     void CancelPreview();
     void RegisterCurrent();
-    void SaveCurrent();
+    void AutoFitCurrent(int a_strength);
+    [[nodiscard]] auto SaveCurrent() -> std::uint64_t;
+    [[nodiscard]] auto GetSaveResult(
+        std::uint64_t a_requestId,
+        bool& a_succeeded) const -> bool;
     void RestoreBuiltin();
     void RestoreOverride(std::string_view a_key);
     void DeleteOverride();
@@ -312,6 +344,10 @@ public:
         int a_surfaceStrength,
         int a_toeStrength,
         bool a_islandCleanup);
+    void SetShapeFitTuning(
+        std::string_view a_shoeKey,
+        bool a_enabled,
+        int a_strength);
     void SetLanguage(std::string_view a_language);
     void SetPreferredProfile(std::string_view a_profileId);
     void SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy);
@@ -338,6 +374,7 @@ private:
 
     void LoadSettings();
     void LoadClippingTuning();
+    void LoadShapeFitTuning();
     void LoadBarefootAngle();
     void LoadBaseline();
     void LoadLegacyCosProfile();
@@ -352,6 +389,7 @@ private:
     [[nodiscard]] auto SaveAppliedChannelLedgerLocked() -> bool;
     [[nodiscard]] auto SaveSettingsLocked() -> bool;
     [[nodiscard]] auto SaveClippingTuningLocked() -> bool;
+    [[nodiscard]] auto SaveShapeFitTuningLocked() -> bool;
     [[nodiscard]] auto SaveBarefootAngleLocked() -> bool;
     void RecoverCorruptOverridesLocked(std::string_view a_reason);
     [[nodiscard]] auto RecordAppliedChannelsLocked(
@@ -371,6 +409,7 @@ private:
     Snapshot m_snapshot;
     Settings m_settings;
     std::unordered_map<std::string, ClippingTuning> m_clippingTuning;
+    std::unordered_map<std::string, ShapeFitTuning> m_shapeFitTuning;
     std::unordered_map<std::string, BarefootAngle> m_barefootAngles;
     std::vector<std::string> m_activity;
     std::unordered_map<std::string, std::string> m_activeStockings;
@@ -389,6 +428,9 @@ private:
     std::atomic_bool m_applyPending{false};
     std::atomic_bool m_loaded{false};
     std::atomic_uint64_t m_equipSequence{0};
+    std::atomic_uint64_t m_saveRequestSequence{0};
+    std::atomic_uint64_t m_saveCompletedSequence{0};
+    std::atomic_bool m_saveSucceeded{false};
     bool m_dataValid = false;
     bool m_legacyConflict = false;
     std::string m_conflictProvider;

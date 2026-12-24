@@ -48,13 +48,16 @@ struct Capabilities {
     bool getMainWindow = false;
     bool registerEventPriority = false;
     bool registerEvent = false;
+    bool painterAvailable = false;
     std::vector<std::string_view> missingRequiredExports;
+    std::vector<std::string_view> missingPainterExports;
 
     [[nodiscard]] auto CanRegisterMenu() const noexcept -> bool;
     [[nodiscard]] auto IsLegacyMode() const noexcept -> bool;
     [[nodiscard]] auto StateName() const noexcept -> std::string_view;
     [[nodiscard]] auto StatusSignature() const -> std::string;
     [[nodiscard]] auto MissingExportsSummary() const -> std::string;
+    [[nodiscard]] auto MissingPainterExportsSummary() const -> std::string;
 };
 
 [[nodiscard]] auto Probe() -> Capabilities;

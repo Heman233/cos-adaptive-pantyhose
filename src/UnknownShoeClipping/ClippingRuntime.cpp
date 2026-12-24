@@ -1,15 +1,22 @@
 #include "pch.h"
 
 #include "UnknownShoeClipping/ClippingRuntime.h"
+#include "UnknownShoeClipping/ClipMaskStore.h"
 #include "UnknownShoeClipping/ClipPlanner.h"
+#include "UnknownShoeClipping/TuningCurve.h"
+#include "UnknownShoeClipping/VertexCodec.h"
+#include "UnknownShoeShapeFit/ShapeFitPlanner.h"
 #include "CosAdaptive.h"
 
 #include <d3d11.h>
 
 #include <array>
+#include <cctype>
+#include <condition_variable>
 #include <memory>
 #include <optional>
 #include <span>
+#include <thread>
 #include <unordered_set>
 
 namespace CosAdaptive::Clipping
@@ -21,12 +28,13 @@ namespace CosAdaptive::Clipping
 		constexpr std::uint32_t kAlphaBlend = 0x0001;
 		constexpr std::uint32_t kAlphaTest = 0x0200;
 		constexpr auto kRetainedPartitionLifetime = std::chrono::seconds{ 10 };
-		constexpr int kClippingStrengthBase = 50;
-		constexpr float kBaseOverflowDistance = 2.5F;
-		constexpr std::uint32_t kBaseToeOverflowRings = 12;
-		constexpr std::uint32_t kBaseSurfaceOverflowRings = 64;
+		constexpr std::size_t kSurfaceOverflowMaxVerticesPerSeed = 12;
+		constexpr std::size_t kSurfaceOverflowMaxVerticesPerSeedMultiplier = 2;
+		constexpr std::size_t kSurfaceOverflowMaxVerticesTotal = 64;
 		constexpr float kIslandCleanupDistance = 2.5F;
 		constexpr std::uint32_t kMaxIslandCleanupTriangles = 512;
+		constexpr int kShapeFitStrengthDefault = 50;
+		constexpr auto kEvaluationDebounce = std::chrono::milliseconds{ 180 };
 
 		[[nodiscard]] auto ClampClippingStrength(const int a_strength) -> int
 		{
@@ -34,24 +42,6 @@ namespace CosAdaptive::Clipping
 				a_strength,
 				kUnknownShoeClippingStrengthMin,
 				kUnknownShoeClippingStrengthMax);
-		}
-
-		[[nodiscard]] auto ScaleOverflowDistance(
-			const int a_strength,
-			const float a_baseDistance) -> float
-		{
-			return a_baseDistance *
-			       static_cast<float>(ClampClippingStrength(a_strength)) /
-			       static_cast<float>(kClippingStrengthBase);
-		}
-
-		[[nodiscard]] auto ScaleOverflowRings(
-			const int a_strength,
-			const std::uint32_t a_baseRings) -> std::uint32_t
-		{
-			const auto strength = static_cast<std::uint32_t>(
-				ClampClippingStrength(a_strength));
-			return (a_baseRings * strength + 25U) / 50U;
 		}
 
 		struct CapturedGeometry
@@ -62,6 +52,16 @@ namespace CosAdaptive::Clipping
 			RE::NiPointer<RE::NiSkinInstance> skin;
 			RE::NiPointer<RE::NiSkinPartition> partition;
 			std::string shapeName;
+			std::uint32_t vertexStride{};
+			std::uint32_t vertexCount{};
+			bool positionsFullPrecision{ true };
+		};
+
+		enum class GeometryRole
+		{
+			stocking,
+			shoeShell,
+			targetFeet
 		};
 
 		struct ActivePartition
@@ -72,6 +72,7 @@ namespace CosAdaptive::Clipping
 			RE::NiPointer<RE::NiSkinPartition> ours;
 			std::string shapeName;
 			std::size_t hiddenTriangles{};
+			bool positionsFullPrecision{ true };
 		};
 
 		class RendererLock final
@@ -152,6 +153,71 @@ namespace CosAdaptive::Clipping
 			float result{};
 			std::memcpy(&result, &bits, sizeof(result));
 			return result;
+		}
+
+		std::uint16_t FloatToHalf(const float a_value) noexcept
+		{
+			std::uint32_t bits{};
+			std::memcpy(&bits, &a_value, sizeof(bits));
+			const std::uint16_t sign =
+				static_cast<std::uint16_t>((bits >> 16U) & 0x8000U);
+			const std::uint32_t exponent = (bits >> 23U) & 0xFFU;
+			std::uint32_t mantissa = bits & 0x007FFFFFU;
+			if (exponent == 0xFFU)
+			{
+				const std::uint16_t payload =
+					mantissa == 0 ? 0 : 0x0200U;
+				return static_cast<std::uint16_t>(
+					sign | 0x7C00U | payload);
+			}
+			const int halfExponent =
+				static_cast<int>(exponent) - 127 + 15;
+			if (halfExponent >= 0x1F)
+			{
+				return static_cast<std::uint16_t>(sign | 0x7C00U);
+			}
+			if (halfExponent <= 0)
+			{
+				if (halfExponent < -10)
+				{
+					return sign;
+				}
+				mantissa |= 0x00800000U;
+				const std::uint32_t shift =
+					static_cast<std::uint32_t>(14 - halfExponent);
+				std::uint32_t result = mantissa >> shift;
+				const std::uint32_t remainder =
+					mantissa & ((1U << shift) - 1U);
+				const std::uint32_t halfway = 1U << (shift - 1U);
+				if (remainder > halfway ||
+				    (remainder == halfway && (result & 1U) != 0))
+				{
+					++result;
+				}
+				return static_cast<std::uint16_t>(sign | result);
+			}
+			std::uint32_t result = mantissa >> 13U;
+			const std::uint32_t remainder = mantissa & 0x1FFFU;
+			if (remainder > 0x1000U ||
+			    (remainder == 0x1000U && (result & 1U) != 0))
+			{
+				++result;
+				if (result == 0x0400U)
+				{
+					result = 0;
+					if (halfExponent + 1 >= 0x1F)
+					{
+						return static_cast<std::uint16_t>(sign | 0x7C00U);
+					}
+					return static_cast<std::uint16_t>(
+						sign |
+						(static_cast<std::uint32_t>(halfExponent + 1) << 10U));
+				}
+			}
+			return static_cast<std::uint16_t>(
+				sign |
+				(static_cast<std::uint32_t>(halfExponent) << 10U) |
+				result);
 		}
 
 		Vec3 Subtract(const Vec3& a_lhs, const Vec3& a_rhs) noexcept
@@ -237,6 +303,70 @@ namespace CosAdaptive::Clipping
 			return result;
 		}
 
+		bool EncodeAndVerifyPositions(
+			std::uint8_t* a_raw,
+			const std::vector<Vec3>& a_vertices,
+			const std::uint32_t a_vertexCount,
+			const std::uint32_t a_stride,
+			const bool a_fullPrecision)
+		{
+			if (a_raw == nullptr ||
+			    a_vertexCount != a_vertices.size() ||
+			    a_stride < (a_fullPrecision ? 12U : 6U))
+			{
+				return false;
+			}
+			for (std::uint32_t index = 0; index < a_vertexCount; ++index)
+			{
+				auto* destination =
+					a_raw + static_cast<std::size_t>(index) * a_stride;
+				const auto& vertex = a_vertices[index];
+				if (!std::isfinite(vertex.x) ||
+				    !std::isfinite(vertex.y) ||
+				    !std::isfinite(vertex.z))
+				{
+					return false;
+				}
+				if (a_fullPrecision)
+				{
+					const float values[3]{
+						vertex.x,
+						vertex.y,
+						vertex.z
+					};
+					std::memcpy(destination, values, sizeof(values));
+				}
+				else
+				{
+					const std::uint16_t values[3]{
+						FloatToHalf(vertex.x),
+						FloatToHalf(vertex.y),
+						FloatToHalf(vertex.z)
+					};
+					std::memcpy(destination, values, sizeof(values));
+				}
+			}
+			const auto decoded = DecodePositions(
+				a_raw,
+				a_vertexCount,
+				a_stride,
+				a_fullPrecision);
+			const float tolerance = a_fullPrecision ? 1.0e-4F : 0.02F;
+			for (std::size_t index = 0; index < decoded.size(); ++index)
+			{
+				const float dx = decoded[index].x - a_vertices[index].x;
+				const float dy = decoded[index].y - a_vertices[index].y;
+				const float dz = decoded[index].z - a_vertices[index].z;
+				if (std::abs(dx) > tolerance ||
+				    std::abs(dy) > tolerance ||
+				    std::abs(dz) > tolerance)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
 		bool HasLightingShader(RE::BSGeometry* a_geometry)
 		{
 			if (a_geometry == nullptr)
@@ -282,6 +412,28 @@ namespace CosAdaptive::Clipping
 			{
 				a_reason = "skin_tint_surface";
 				return false;
+			}
+			return true;
+		}
+
+		bool EqualsAsciiInsensitive(
+			const std::string_view a_lhs,
+			const std::string_view a_rhs) noexcept
+		{
+			if (a_lhs.size() != a_rhs.size())
+			{
+				return false;
+			}
+			for (std::size_t index = 0; index < a_lhs.size(); ++index)
+			{
+				const auto left = std::tolower(
+					static_cast<unsigned char>(a_lhs[index]));
+				const auto right = std::tolower(
+					static_cast<unsigned char>(a_rhs[index]));
+				if (left != right)
+				{
+					return false;
+				}
 			}
 			return true;
 		}
@@ -354,7 +506,7 @@ namespace CosAdaptive::Clipping
 
 		bool CaptureGeometryFromPointer(
 			RE::BSGeometry* a_geometry,
-			const bool a_isShoe,
+			const GeometryRole a_role,
 			CapturedGeometry& a_out,
 			std::string& a_reason)
 		{
@@ -363,7 +515,7 @@ namespace CosAdaptive::Clipping
 				a_reason = "shape_null";
 				return false;
 			}
-			if (a_isShoe)
+			if (a_role == GeometryRole::shoeShell)
 			{
 				std::string_view materialReason;
 				if (!IsOpaqueLightingShape(a_geometry, materialReason))
@@ -372,7 +524,8 @@ namespace CosAdaptive::Clipping
 					return false;
 				}
 			}
-			else if (!HasLightingShader(a_geometry))
+			else if (a_role == GeometryRole::stocking &&
+			         !HasLightingShader(a_geometry))
 			{
 				a_reason = "stocking_missing_lighting_shader";
 				return false;
@@ -444,18 +597,20 @@ namespace CosAdaptive::Clipping
 
 			const bool flagFullPrecision =
 				buffers->vertexDesc.HasFlag(RE::BSGraphics::Vertex::VF_FULLPREC);
-			auto vertices = DecodePositions(
+			bool positionsFullPrecision = flagFullPrecision;
+			auto vertices = VertexCodec::DecodePositions(
 				buffers->rawVertexData,
 				vertexCount,
 				stride,
 				flagFullPrecision);
 			if (!IsPlausibleExtent(Extent(vertices)))
 			{
-				vertices = DecodePositions(
+				vertices = VertexCodec::DecodePositions(
 					buffers->rawVertexData,
 					vertexCount,
 					stride,
 					!flagFullPrecision);
+				positionsFullPrecision = !flagFullPrecision;
 				if (!IsPlausibleExtent(Extent(vertices)))
 				{
 					a_reason = "vertex_positions_unreadable";
@@ -481,6 +636,9 @@ namespace CosAdaptive::Clipping
 			a_out.skin.reset(skin);
 			a_out.partition.reset(partition);
 			a_out.shapeName = a_geometry->name.c_str();
+			a_out.vertexStride = stride;
+			a_out.vertexCount = vertexCount;
+			a_out.positionsFullPrecision = positionsFullPrecision;
 			return true;
 		}
 
@@ -499,7 +657,7 @@ namespace CosAdaptive::Clipping
 			}
 			return CaptureGeometryFromPointer(
 				geometry,
-				a_isShoe,
+				a_isShoe ? GeometryRole::shoeShell : GeometryRole::stocking,
 				a_out,
 				a_reason);
 		}
@@ -526,7 +684,7 @@ namespace CosAdaptive::Clipping
 					std::string reason;
 					if (CaptureGeometryFromPointer(
 							a_geometry,
-							false,
+							GeometryRole::stocking,
 							captured,
 							reason))
 					{
@@ -569,7 +727,7 @@ namespace CosAdaptive::Clipping
 					std::string reason;
 					if (!CaptureGeometryFromPointer(
 							a_geometry,
-							true,
+							GeometryRole::shoeShell,
 							shape,
 							reason))
 					{
@@ -598,6 +756,76 @@ namespace CosAdaptive::Clipping
 			if (a_combined.vertices.empty() || shapeNames.empty())
 			{
 				a_reason = "no_opaque_single_partition_lighting_shapes";
+				return false;
+			}
+			a_combined.shapeName.clear();
+			for (std::size_t index = 0; index < shapeNames.size(); ++index)
+			{
+				if (index != 0)
+				{
+					a_combined.shapeName += "+";
+				}
+				a_combined.shapeName += shapeNames[index];
+			}
+			return true;
+		}
+
+		bool CaptureTargetFeetGeometries(
+			RE::NiAVObject* a_root,
+			CapturedGeometry& a_combined,
+			std::string& a_reason)
+		{
+			if (a_root == nullptr)
+			{
+				a_reason = "shoe_root_missing";
+				return false;
+			}
+			std::vector<std::string> shapeNames;
+			std::unordered_set<RE::BSGeometry*> seen;
+			RE::BSVisit::TraverseScenegraphGeometries(
+				a_root,
+				[&](RE::BSGeometry* a_geometry) {
+					if (a_geometry == nullptr ||
+					    !seen.insert(a_geometry).second ||
+					    !EqualsAsciiInsensitive(
+							a_geometry->name.c_str(),
+							"Feet"))
+					{
+						return RE::BSVisit::BSVisitControl::kContinue;
+					}
+					CapturedGeometry shape;
+					std::string reason;
+					if (!CaptureGeometryFromPointer(
+							a_geometry,
+							GeometryRole::targetFeet,
+							shape,
+							reason))
+					{
+						logger::debug(
+							"[UnknownShoeShapeFit] target shape '{}' skipped: {}",
+							a_geometry->name.c_str(),
+							reason);
+						return RE::BSVisit::BSVisitControl::kContinue;
+					}
+					const auto offset =
+						static_cast<std::uint32_t>(a_combined.vertices.size());
+					a_combined.vertices.insert(
+						a_combined.vertices.end(),
+						shape.vertices.begin(),
+						shape.vertices.end());
+					for (auto triangle : shape.triangles)
+					{
+						triangle[0] += offset;
+						triangle[1] += offset;
+						triangle[2] += offset;
+						a_combined.triangles.push_back(triangle);
+					}
+					shapeNames.push_back(std::move(shape.shapeName));
+					return RE::BSVisit::BSVisitControl::kContinue;
+				});
+			if (a_combined.vertices.empty() || shapeNames.empty())
+			{
+				a_reason = "feet_shape_not_available";
 				return false;
 			}
 			a_combined.shapeName.clear();
@@ -648,7 +876,7 @@ namespace CosAdaptive::Clipping
 			return result;
 		}
 
-		bool UploadIndexBufferLocked(
+		bool UploadBufferLocked(
 			REX::W32::ID3D11Buffer* a_buffer,
 			const void* a_data,
 			const std::uint32_t a_size)
@@ -701,13 +929,14 @@ namespace CosAdaptive::Clipping
 			return uploaded;
 		}
 
-		bool SameIndexLayout(
+		bool SamePartitionLayout(
 			RE::NiSkinPartition* a_lhs,
 			RE::NiSkinPartition* a_rhs)
 		{
 			if (a_lhs == nullptr ||
 			    a_rhs == nullptr ||
-			    a_lhs->numPartitions != a_rhs->numPartitions)
+			    a_lhs->numPartitions != a_rhs->numPartitions ||
+			    a_lhs->vertexCount != a_rhs->vertexCount)
 			{
 				return false;
 			}
@@ -718,10 +947,15 @@ namespace CosAdaptive::Clipping
 				auto& lhs = a_lhs->partitions[index];
 				auto& rhs = a_rhs->partitions[index];
 				if (lhs.triangles != rhs.triangles ||
+				    lhs.vertices != rhs.vertices ||
+				    lhs.vertexDesc.GetSize() != rhs.vertexDesc.GetSize() ||
+				    lhs.vertexDesc.GetFlags() != rhs.vertexDesc.GetFlags() ||
 				    lhs.buffData == nullptr ||
 				    rhs.buffData == nullptr ||
 				    lhs.buffData->rawIndexData == nullptr ||
-				    rhs.buffData->rawIndexData == nullptr)
+				    rhs.buffData->rawIndexData == nullptr ||
+				    lhs.buffData->rawVertexData == nullptr ||
+				    rhs.buffData->rawVertexData == nullptr)
 				{
 					return false;
 				}
@@ -729,11 +963,11 @@ namespace CosAdaptive::Clipping
 			return true;
 		}
 
-		bool IndicesMatch(
+		bool PartitionsMatch(
 			RE::NiSkinPartition* a_actual,
 			RE::NiSkinPartition* a_expected)
 		{
-			if (!SameIndexLayout(a_actual, a_expected))
+			if (!SamePartitionLayout(a_actual, a_expected))
 			{
 				return false;
 			}
@@ -752,34 +986,79 @@ namespace CosAdaptive::Clipping
 				{
 					return false;
 				}
+				const auto vertexBytes =
+					static_cast<std::size_t>(a_actual->vertexCount) *
+					actual.buffData->vertexDesc.GetSize();
+				if (std::memcmp(
+						actual.buffData->rawVertexData,
+						expected.buffData->rawVertexData,
+						vertexBytes) != 0)
+				{
+					return false;
+				}
 			}
 			return true;
 		}
 
 		enum class AdoptedRestore
 		{
-			notDerived,
 			restored,
+			replaced,
 			failed
 		};
 
 		AdoptedRestore RestoreAdoptedPartition(
 			RE::NiSkinPartition* a_current,
 			RE::NiSkinPartition* a_original,
-			RE::NiSkinPartition* a_ours)
+			RE::NiSkinPartition* a_ours,
+			const bool a_fullPrecision)
 		{
-			if (!SameIndexLayout(a_current, a_original) ||
-			    !SameIndexLayout(a_current, a_ours))
+			if (!SamePartitionLayout(a_current, a_original) ||
+			    !SamePartitionLayout(a_current, a_ours))
 			{
-				return AdoptedRestore::notDerived;
+				return AdoptedRestore::replaced;
 			}
-			if (IndicesMatch(a_current, a_original))
+			if (PartitionsMatch(a_current, a_original))
 			{
 				return AdoptedRestore::restored;
 			}
-			if (!IndicesMatch(a_current, a_ours))
+
+			const bool exactOurs = PartitionsMatch(a_current, a_ours);
+			bool derived = exactOurs;
+			if (!derived)
 			{
-				return AdoptedRestore::notDerived;
+				for (std::uint32_t index = 0;
+				     index < a_current->numPartitions && !derived;
+				     ++index)
+				{
+					auto& current = a_current->partitions[index];
+					auto& original = a_original->partitions[index];
+					auto& ours = a_ours->partitions[index];
+					const auto indexBytes =
+						static_cast<std::size_t>(current.triangles) *
+						3U * sizeof(std::uint16_t);
+					const auto indexChanged =
+						std::memcmp(
+							original.buffData->rawIndexData,
+							ours.buffData->rawIndexData,
+							indexBytes) != 0;
+					if (indexChanged &&
+					    std::memcmp(
+							current.buffData->rawIndexData,
+							ours.buffData->rawIndexData,
+							indexBytes) == 0)
+					{
+						derived = true;
+						break;
+					}
+				}
+			}
+			if (!derived)
+			{
+				// A completely rebuilt partition is authoritative. Our old
+				// staging object is detached, so retire it and evaluate the
+				// replacement instead of repeatedly refusing every commit.
+				return AdoptedRestore::replaced;
 			}
 
 			RendererLock lock;
@@ -793,16 +1072,78 @@ namespace CosAdaptive::Clipping
 			{
 				auto& current = a_current->partitions[index];
 				auto& original = a_original->partitions[index];
+				auto& ours = a_ours->partitions[index];
 				const auto bytes = static_cast<std::uint32_t>(
 					current.triangles * 3U * sizeof(std::uint16_t));
 				std::memcpy(
 					current.buffData->rawIndexData,
 					original.buffData->rawIndexData,
 					bytes);
-				if (!UploadIndexBufferLocked(
+				const auto vertexBytes = static_cast<std::uint32_t>(
+					a_current->vertexCount *
+					current.buffData->vertexDesc.GetSize());
+				if (exactOurs)
+				{
+					std::memcpy(
+						current.buffData->rawVertexData,
+						original.buffData->rawVertexData,
+						vertexBytes);
+				}
+				else
+				{
+					const auto stride = current.vertexDesc.GetSize();
+					const auto currentPositions = DecodePositions(
+						current.buffData->rawVertexData,
+						a_current->vertexCount,
+						stride,
+						a_fullPrecision);
+					const auto originalPositions = DecodePositions(
+						original.buffData->rawVertexData,
+						a_current->vertexCount,
+						stride,
+						a_fullPrecision);
+					const auto ourPositions = DecodePositions(
+						ours.buffData->rawVertexData,
+						a_current->vertexCount,
+						stride,
+						a_fullPrecision);
+					if (currentPositions.size() != a_current->vertexCount ||
+					    originalPositions.size() != a_current->vertexCount ||
+					    ourPositions.size() != a_current->vertexCount)
+					{
+						return AdoptedRestore::failed;
+					}
+					std::vector<Vec3> restored;
+					restored.reserve(currentPositions.size());
+					for (std::size_t vertex = 0;
+					     vertex < currentPositions.size();
+					     ++vertex)
+					{
+						const auto delta = Subtract(
+							ourPositions[vertex],
+							originalPositions[vertex]);
+						restored.push_back(Subtract(
+							currentPositions[vertex],
+							delta));
+					}
+					if (!EncodeAndVerifyPositions(
+							current.buffData->rawVertexData,
+							restored,
+							a_current->vertexCount,
+							stride,
+							a_fullPrecision))
+					{
+						return AdoptedRestore::failed;
+					}
+				}
+				if (!UploadBufferLocked(
 						current.buffData->indexBuffer,
 						current.buffData->rawIndexData,
-						bytes))
+						bytes) ||
+				    !UploadBufferLocked(
+						current.buffData->vertexBuffer,
+						current.buffData->rawVertexData,
+						vertexBytes))
 				{
 					return AdoptedRestore::failed;
 				}
@@ -811,9 +1152,7 @@ namespace CosAdaptive::Clipping
 		}
 
 		class EventSink final :
-			public RE::BSTEventSink<RE::TESEquipEvent>,
-			public RE::BSTEventSink<SKSE::NiNodeUpdateEvent>,
-			public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+			public RE::BSTEventSink<RE::TESEquipEvent>
 		{
 		public:
 			static EventSink* GetSingleton()
@@ -828,15 +1167,6 @@ namespace CosAdaptive::Clipping
 					holder != nullptr)
 				{
 					holder->AddEventSink<RE::TESEquipEvent>(this);
-				}
-				if (auto* source = SKSE::GetNiNodeUpdateEventSource();
-					source != nullptr)
-				{
-					source->AddEventSink(this);
-				}
-				if (auto* ui = RE::UI::GetSingleton(); ui != nullptr)
-				{
-					ui->AddEventSink<RE::MenuOpenCloseEvent>(this);
 				}
 			}
 
@@ -856,43 +1186,6 @@ namespace CosAdaptive::Clipping
 				return RE::BSEventNotifyControl::kContinue;
 			}
 
-			RE::BSEventNotifyControl ProcessEvent(
-				const SKSE::NiNodeUpdateEvent* a_event,
-				RE::BSTEventSource<SKSE::NiNodeUpdateEvent>*) override
-			{
-				if (a_event == nullptr)
-				{
-					return RE::BSEventNotifyControl::kContinue;
-				}
-				if (a_event->reference != nullptr &&
-				    a_event->reference->IsPlayerRef())
-				{
-					Runtime::GetSingleton().RequestEvaluation("node_update");
-				}
-				return RE::BSEventNotifyControl::kContinue;
-			}
-
-			RE::BSEventNotifyControl ProcessEvent(
-				const RE::MenuOpenCloseEvent* a_event,
-				RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
-			{
-				if (a_event == nullptr || a_event->opening)
-				{
-					return RE::BSEventNotifyControl::kContinue;
-				}
-				static const std::unordered_set<std::string_view> menus{
-					"InventoryMenu",
-					"ContainerMenu",
-					"MagicMenu",
-					"FavoritesMenu",
-					"RaceSex Menu"
-				};
-				if (menus.contains(a_event->menuName.c_str()))
-				{
-					Runtime::GetSingleton().RequestEvaluation("menu_close");
-				}
-				return RE::BSEventNotifyControl::kContinue;
-			}
 		};
 	}
 
@@ -900,11 +1193,30 @@ namespace CosAdaptive::Clipping
 	{
 		std::atomic_bool ready{ false };
 		std::atomic_bool taskQueued{ false };
-		std::atomic<int> surfaceStrength{ kUnknownShoeClippingStrengthDefault };
-		std::atomic<int> toeStrength{ kUnknownShoeClippingStrengthDefault };
-		std::atomic_bool islandCleanup{ true };
+		std::atomic<int> surfaceStrength{
+			kUnknownShoeClippingSurfaceStrengthDefault
+		};
+		std::atomic<int> toeStrength{
+			kUnknownShoeClippingToeStrengthDefault
+		};
+		std::atomic_bool islandCleanup{ false };
+		std::atomic<std::uint32_t> surfaceCurveVersion{
+			static_cast<std::uint32_t>(SurfaceCurveVersion::bounded)
+		};
+		std::atomic_bool shapeFit{ false };
+		std::atomic<int> shapeFitStrength{ kShapeFitStrengthDefault };
+		std::atomic_bool morphPreviewActive{ false };
+		std::atomic_bool geometryCacheRefresh{ true };
 		std::mutex requestMutex;
+		std::condition_variable dispatchCv;
 		std::string requestReason;
+		std::uint64_t dispatchGeneration{};
+		bool dispatchStop{ false };
+		std::thread dispatchThread;
+		const void* cachedShoeRoot{};
+		CapturedGeometry cachedShoe;
+		const void* cachedTargetRoot{};
+		CapturedGeometry cachedTarget;
 		std::vector<ActivePartition> active;
 		std::vector<
 			std::pair<
@@ -912,6 +1224,186 @@ namespace CosAdaptive::Clipping
 				RE::NiPointer<RE::NiSkinPartition>>>
 			retiredPartitions;
 		std::string lastStatus;
+		mutable std::mutex statusMutex;
+		RuntimeStatus publishedStatus;
+		ClipMaskStore maskStore;
+		bool maskStoreLoaded{ false };
+		mutable std::mutex painterMutex;
+		std::uint64_t painterRequestSequence{};
+		std::uint64_t painterLoadRequest{};
+		std::uint64_t painterLoadCompleted{};
+		bool painterLoadSucceeded{ false };
+		std::string painterLoadMessage;
+		std::shared_ptr<const MaskPainterSession> painterSession;
+		std::uint64_t painterHintRequestSequence{};
+		std::uint64_t painterHintRequest{};
+		std::uint64_t painterHintCompleted{};
+		bool painterHintSucceeded{ false };
+		std::string painterHintMessage;
+		std::vector<std::vector<std::uint32_t>>
+			painterHintSuggestedHidden;
+		std::uint64_t painterSaveRequestSequence{};
+		std::uint64_t painterSaveRequest{};
+		std::uint64_t painterSaveCompleted{};
+		bool painterSaveSucceeded{ false };
+		std::string painterSaveMessage;
+		struct HintJob
+		{
+			std::uint64_t request{};
+			std::uint64_t sessionRequest{};
+			std::shared_ptr<const MaskPainterSession> session;
+		};
+		std::mutex hintMutex;
+		std::condition_variable hintCv;
+		bool hintStop{ false };
+		std::optional<HintJob> hintJob;
+		std::thread hintThread;
+
+		~Impl()
+		{
+			StopWorker();
+		}
+
+		void StartWorker()
+		{
+			if (dispatchThread.joinable())
+			{
+				return;
+			}
+			{
+				std::scoped_lock lock{ requestMutex };
+				dispatchStop = false;
+			}
+			dispatchThread = std::thread(
+				[this]() {
+					DispatchLoop();
+				});
+			hintThread = std::thread(
+				[this]() {
+					HintLoop();
+				});
+		}
+
+		void StopWorker()
+		{
+			{
+				std::scoped_lock lock{ requestMutex };
+				dispatchStop = true;
+			}
+			{
+				std::scoped_lock lock{ hintMutex };
+				hintStop = true;
+			}
+			dispatchCv.notify_all();
+			hintCv.notify_all();
+			if (dispatchThread.joinable())
+			{
+				dispatchThread.join();
+			}
+			if (hintThread.joinable())
+			{
+				hintThread.join();
+			}
+		}
+
+		void DispatchLoop()
+		{
+			std::uint64_t handledGeneration = 0;
+			while (true)
+			{
+				std::unique_lock lock{ requestMutex };
+				dispatchCv.wait(lock, [&]() {
+					return dispatchStop ||
+					       dispatchGeneration != handledGeneration;
+				});
+				if (dispatchStop)
+				{
+					return;
+				}
+
+				auto targetGeneration = dispatchGeneration;
+				for (;;)
+				{
+					dispatchCv.wait_for(lock, kEvaluationDebounce);
+					if (dispatchStop)
+					{
+						return;
+					}
+					if (dispatchGeneration != targetGeneration)
+					{
+						targetGeneration = dispatchGeneration;
+						continue;
+					}
+					if (taskQueued.load())
+					{
+						continue;
+					}
+					break;
+				}
+
+				const auto reason = requestReason;
+				handledGeneration = targetGeneration;
+				lock.unlock();
+				if (taskQueued.exchange(true))
+				{
+					continue;
+				}
+				auto* tasks = SKSE::GetTaskInterface();
+				if (tasks == nullptr)
+				{
+					taskQueued.store(false);
+					continue;
+				}
+				tasks->AddTask(
+					[this, reason]() {
+						logger::debug(
+							"[UnknownShoeClipping] evaluation reason={}",
+							reason);
+						EvaluateMain(reason);
+						taskQueued.store(false);
+						dispatchCv.notify_one();
+					});
+			}
+		}
+
+		void HintLoop()
+		{
+			while (true)
+			{
+				HintJob job;
+				{
+					std::unique_lock lock{ hintMutex };
+					hintCv.wait(lock, [&]() {
+						return hintStop || hintJob.has_value();
+					});
+					if (hintStop)
+					{
+						return;
+					}
+					job = std::move(*hintJob);
+					hintJob.reset();
+				}
+				try
+				{
+					BuildMaskPainterHint(job);
+				}
+				catch (...)
+				{
+					// A hint failure is optional UI state and must never
+					// terminate the game thread or discard the open canvas.
+					std::scoped_lock lock{ painterMutex };
+					if (painterLoadCompleted == job.sessionRequest &&
+					    painterHintRequest == job.request)
+					{
+						painterHintCompleted = job.request;
+						painterHintSucceeded = false;
+						painterHintMessage =
+							"clipping hint worker failed";
+						painterHintSuggestedHidden.clear();
+					}
+				}
+			}
+		}
 
 		void Register()
 		{
@@ -919,6 +1411,7 @@ namespace CosAdaptive::Clipping
 			{
 				return;
 			}
+			StartWorker();
 			EventSink::GetSingleton()->Register();
 			const auto* runtimeName =
 				REL::Module::IsAE() ? "AE" : "SE";
@@ -945,13 +1438,14 @@ namespace CosAdaptive::Clipping
 				[&](const auto& entry) { return entry.first <= now; });
 		}
 
-		void RestoreApplied(const std::string_view a_reason)
+		bool RestoreApplied(const std::string_view a_reason)
 		{
 			if (active.empty())
 			{
-				return;
+				return true;
 			}
 			std::size_t restoredCount = 0;
+			std::size_t replacedCount = 0;
 			std::size_t retryCount = 0;
 			std::size_t abandonedCount = 0;
 			std::vector<ActivePartition> remaining;
@@ -991,11 +1485,21 @@ namespace CosAdaptive::Clipping
 				const auto adopted = RestoreAdoptedPartition(
 					current,
 					entry.original.get(),
-					entry.ours.get());
+					entry.ours.get(),
+					entry.positionsFullPrecision);
 				if (adopted == AdoptedRestore::restored)
 				{
 					++restoredCount;
 					Retire(entry.ours);
+					continue;
+				}
+				if (adopted == AdoptedRestore::replaced)
+				{
+					// The engine or another plugin installed a rebuilt
+					// partition. Our old staging copy is detached; retire it
+					// and treat the replacement as the new authoritative base.
+					Retire(entry.ours);
+					++replacedCount;
 					continue;
 				}
 				if (adopted == AdoptedRestore::failed)
@@ -1008,45 +1512,550 @@ namespace CosAdaptive::Clipping
 					continue;
 				}
 
-				// Another mod rebuilt incompatible topology while this entry was
-				// active. Never write our old indices into that new object.
+				// Defensive fallback for an unexpected restore state.
 				Retire(entry.ours);
 				++abandonedCount;
 				logger::warn(
-					"[UnknownShoeClipping] external partition topology changed shape='{}'; restore skipped",
+					"[UnknownShoeClipping] restore left an unusable state shape='{}'",
 					entry.shapeName);
 			}
 			logger::info(
-				"[UnknownShoeClipping] restore reason={} shapes={} restored={} retry={} abandoned={}",
+				"[UnknownShoeClipping] restore reason={} shapes={} restored={} replaced={} retry={} abandoned={}",
 				a_reason,
 				active.size(),
 				restoredCount,
+				replacedCount,
 				retryCount,
 				abandonedCount);
 			active = std::move(remaining);
+			return abandonedCount == 0;
 		}
 
-		void SetStatus(std::string a_status)
+		void EnsureMaskStoreLoaded()
 		{
-			if (a_status == lastStatus)
+			if (maskStoreLoaded)
 			{
 				return;
 			}
-			lastStatus = std::move(a_status);
-			logger::info("[UnknownShoeClipping] {}", lastStatus);
+			maskStoreLoaded = true;
+			const auto path =
+				Manager::GetSingleton().ConfigDirectory() /
+				"clipping-masks.json";
+			const auto loaded = maskStore.Load(path);
+			if (!loaded.ok)
+			{
+				logger::warn(
+					"[UnknownShoeClipping] manual mask store unavailable: {}",
+					loaded.message);
+			}
+			else if (!loaded.message.empty())
+			{
+				logger::warn(
+					"[UnknownShoeClipping] manual mask store: {}",
+					loaded.message);
+			}
 		}
 
-		void EvaluateMain()
+		[[nodiscard]] static PlannerConfig MakeHintPlannerConfig()
 		{
-			PurgeRetired();
+			// The hint is an opt-in helper, not a runtime policy. Keep one
+			// fixed, inspectable diagnostic configuration so old per-shoe
+			// automatic strengths can never silently change what is shown.
+			constexpr auto strength = 50;
+			constexpr auto curve = SurfaceCurveVersion::bounded;
+			PlannerConfig config;
+			config.surfaceEnabled = true;
+			config.toeEnabled = true;
+			config.toeRegionDepth = 3.5F;
+			config.toeCoverDistance = 1.5F;
+			config.toeMinimumNormalAlignment = 0.35F;
+			config.relaxToeBoundary = true;
+			config.toeOverflowDistance =
+				ToeOverflowDistance(strength);
+			config.toeOverflowMargin =
+				ToeOverflowDistance(strength);
+			config.toeOverflowRings =
+				ToeOverflowRings(strength);
+			config.surfaceOverflowDistance =
+				SurfaceOverflowDistance(strength, curve);
+			config.surfaceOverflowRings =
+				SurfaceOverflowRings(strength, curve);
+			config.surfaceOverflowMinimumNormalAlignment = 0.75F;
+			config.surfaceOverflowMaxVerticesPerSeed =
+				kSurfaceOverflowMaxVerticesPerSeed;
+			config.surfaceOverflowMaxVerticesPerSeedMultiplier =
+				kSurfaceOverflowMaxVerticesPerSeedMultiplier;
+			config.surfaceOverflowMaxVerticesTotal =
+				kSurfaceOverflowMaxVerticesTotal;
+			config.islandCleanupDistance = 0.0F;
+			config.maxIslandCleanupTriangles = 0;
+			config.bridgeCleanupErosionRings = 2;
+			return config;
+		}
+
+		void BuildMaskPainterHint(const HintJob& a_job)
+		{
+			std::string failure;
+			std::vector<std::vector<std::uint32_t>> suggested;
+			if (a_job.session == nullptr)
+			{
+				failure = "the mesh painter session is no longer current";
+			}
+			else
+			{
+				const auto config = MakeHintPlannerConfig();
+				const MeshView shoeView{
+					.vertices = a_job.session->shoeVertices,
+					.normals = {},
+					.triangles = a_job.session->shoeTriangles,
+					.eligibleVertices = {}
+				};
+				suggested.resize(a_job.session->parts.size());
+				for (std::size_t index = 0;
+				     index < a_job.session->parts.size();
+				     ++index)
+				{
+					const auto& part =
+						a_job.session->parts[index];
+					const MeshView stockingView{
+						.vertices = part.vertices,
+						.normals = part.normals,
+						.triangles = part.triangles,
+						.eligibleVertices = {}
+					};
+					const auto plan = PlanClipping(
+						stockingView,
+						shoeView,
+						config);
+					if (plan.status == PlanStatus::planned)
+					{
+						suggested[index] = plan.hiddenTriangles;
+					}
+				}
+			}
+
+			std::scoped_lock lock{ painterMutex };
+			if (painterLoadCompleted == a_job.sessionRequest &&
+			    painterHintRequest == a_job.request)
+			{
+				painterHintCompleted = a_job.request;
+				painterHintSucceeded = failure.empty();
+				painterHintMessage = std::move(failure);
+				painterHintSuggestedHidden =
+					failure.empty() ?
+					std::move(suggested) :
+					std::vector<
+						std::vector<std::uint32_t>>{};
+			}
+		}
+
+		static void RebuildCulledIndices(
+			PlanResult& a_plan,
+			const std::span<const std::array<std::uint32_t, 3>> a_triangles)
+		{
+			std::vector<std::uint8_t> hidden(a_triangles.size(), 0);
+			for (const auto triangle : a_plan.hiddenTriangles)
+			{
+				if (triangle < hidden.size())
+				{
+					hidden[triangle] = 1;
+				}
+			}
+			a_plan.culledIndices.clear();
+			a_plan.culledIndices.reserve(a_triangles.size() * 3U);
+			for (std::size_t triangle = 0;
+			     triangle < a_triangles.size();
+			     ++triangle)
+			{
+				const auto& indices = a_triangles[triangle];
+				if (hidden[triangle])
+				{
+					a_plan.culledIndices.push_back(indices[0]);
+					a_plan.culledIndices.push_back(indices[0]);
+					a_plan.culledIndices.push_back(indices[0]);
+				}
+				else
+				{
+					a_plan.culledIndices.push_back(indices[0]);
+					a_plan.culledIndices.push_back(indices[1]);
+					a_plan.culledIndices.push_back(indices[2]);
+				}
+			}
+		}
+
+		void BuildMaskPainterSession(const std::uint64_t a_requestId)
+		{
+			std::string failure;
+			std::shared_ptr<MaskPainterSession> session;
 			const auto settings = Manager::GetSingleton().GetSettings();
 			if (!settings.clippingExperiment ||
 			    settings.safeUninstallMode ||
 			    !settings.builtInData)
 			{
-				RestoreApplied("feature_disabled");
-				SetStatus("idle: feature disabled");
+				failure = "mesh clipping is disabled";
+			}
+
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (failure.empty() && player == nullptr)
+			{
+				failure = "player is unavailable";
+			}
+			const auto biped =
+				failure.empty() ? player->GetBiped(false) : nullptr;
+			if (failure.empty() && !biped)
+			{
+				failure = "player biped is unavailable";
+			}
+			const auto snapshot = Manager::GetSingleton().GetSnapshot();
+			if (failure.empty() &&
+			    (!snapshot.stockingApplicable ||
+			     !snapshot.profileVerified ||
+			     snapshot.shoeKey.empty()))
+			{
+				failure = "current stocking or shoe is unsupported";
+			}
+			auto* stockingObject = failure.empty() ?
+				FindCurrentStockingObject(*biped, snapshot) :
+				nullptr;
+			if (failure.empty() && stockingObject == nullptr)
+			{
+				failure = "current verified stocking object is unavailable";
+			}
+			if (failure.empty() &&
+			    !RestoreApplied("mask_painter_capture"))
+			{
+				failure = "could not restore the current stocking partition";
+			}
+
+			std::vector<CapturedGeometry> stockings;
+			CapturedGeometry shoe;
+			std::string captureReason;
+			if (failure.empty())
+			{
+				stockings = CaptureAllStockingGeometries(
+					stockingObject->partClone.get());
+				if (stockings.empty())
+				{
+					failure = "no capturable stocking shapes";
+				}
+			}
+			if (failure.empty() &&
+			    !CaptureAllShoeGeometries(
+					biped->objects[RE::BIPED_OBJECTS::kFeet]
+						.partClone.get(),
+					shoe,
+					captureReason))
+			{
+				failure = std::format(
+					"no opaque shoe shell: {}",
+					captureReason);
+			}
+
+			if (failure.empty())
+			{
+				EnsureMaskStoreLoaded();
+				session = std::make_shared<MaskPainterSession>();
+				session->profileId = snapshot.profileId;
+				session->stockingKey = snapshot.stockingKey;
+				session->shoeKey = snapshot.shoeKey;
+				session->shoeName = snapshot.shoeName;
+				session->heelElevation = snapshot.heelElevation;
+				session->channels.reserve(snapshot.channels.size());
+				for (const auto& channel : snapshot.channels)
+				{
+					session->channels.emplace_back(
+						channel.name,
+						channel.value);
+				}
+				session->shoeVertices = shoe.vertices;
+				session->shoeNormals = BuildSmoothNormals(
+					shoe.vertices,
+					shoe.triangles);
+				session->shoeTriangles = shoe.triangles;
+				for (const auto& stocking : stockings)
+				{
+					const auto normals = BuildSmoothNormals(
+						stocking.vertices,
+						stocking.triangles);
+					MaskPainterPart part;
+					part.shapeName = stocking.shapeName;
+					part.topology = TopologySignature(
+						stocking.vertices.size(),
+						stocking.triangles);
+					part.vertices = stocking.vertices;
+					part.normals = normals;
+					part.triangles = stocking.triangles;
+					part.autoHidden.assign(
+						stocking.triangles.size(),
+						0);
+					const MaskIdentity identity{
+						.profileId = snapshot.profileId,
+						.stockingKey = snapshot.stockingKey,
+						.shoeKey = snapshot.shoeKey,
+						.shapeName = stocking.shapeName,
+						.topology = part.topology
+					};
+					const auto lookup = maskStore.Find(
+						identity,
+						part.triangles.size());
+					part.savedStale =
+						lookup.topologyMismatch &&
+						lookup.record != nullptr;
+					if (lookup.record != nullptr &&
+					    !lookup.topologyMismatch)
+					{
+						part.savedHidden =
+							lookup.record->hidden;
+						part.savedKeepVisible =
+							lookup.record->keepVisible;
+						NormalizeTriangleRanges(
+							part.savedHidden,
+							part.triangles.size());
+						NormalizeTriangleRanges(
+							part.savedKeepVisible,
+							part.triangles.size());
+					}
+					session->parts.push_back(std::move(part));
+				}
+			}
+
+			{
+				std::scoped_lock lock{ painterMutex };
+				if (painterLoadRequest == a_requestId)
+				{
+					painterLoadCompleted = a_requestId;
+					painterLoadSucceeded = failure.empty();
+					painterLoadMessage = std::move(failure);
+					painterSession =
+						failure.empty() ?
+						std::move(session) :
+						nullptr;
+				}
+			}
+		}
+
+		void SaveMaskPainterSession(
+			const std::uint64_t a_sessionRequestId,
+			const std::uint64_t a_saveRequestId,
+			std::vector<MaskPainterPartSave> a_parts)
+		{
+			std::string failure;
+			std::shared_ptr<const MaskPainterSession> session;
+			{
+				std::scoped_lock lock{ painterMutex };
+				if (painterLoadCompleted != a_sessionRequestId ||
+				    !painterLoadSucceeded ||
+				    painterSession == nullptr)
+				{
+					failure =
+						"the mesh painter session is no longer current";
+				}
+				else
+				{
+					session = painterSession;
+				}
+			}
+
+			if (failure.empty())
+			{
+				EnsureMaskStoreLoaded();
+				auto next = maskStore;
+				for (auto& part : a_parts)
+				{
+					const auto found = std::ranges::find_if(
+						session->parts,
+						[&part](const MaskPainterPart& a_part) {
+							return a_part.shapeName == part.shapeName &&
+							       a_part.topology == part.topology;
+						});
+					if (found == session->parts.end())
+					{
+						failure = std::format(
+							"mask shape/topology mismatch for '{}'",
+							part.shapeName);
+						break;
+					}
+					ClipMaskRecord record;
+					record.identity = {
+						.profileId = session->profileId,
+						.stockingKey = session->stockingKey,
+						.shoeKey = session->shoeKey,
+						.shapeName = found->shapeName,
+						.topology = found->topology
+					};
+					record.hidden = std::move(part.hidden);
+					record.keepVisible =
+						std::move(part.keepVisible);
+					next.Upsert(
+						std::move(record),
+						found->triangles.size());
+				}
+				if (failure.empty())
+				{
+					const auto path =
+						Manager::GetSingleton().ConfigDirectory() /
+						"clipping-masks.json";
+					if (!next.Save(path, failure))
+					{
+						failure = std::format(
+							"could not save clipping-masks.json: {}",
+							failure);
+					}
+					else
+					{
+						maskStore = std::move(next);
+					}
+				}
+			}
+
+			bool saved = false;
+			{
+				std::scoped_lock lock{ painterMutex };
+				if (painterSaveRequest == a_saveRequestId)
+				{
+					painterSaveCompleted = a_saveRequestId;
+					painterSaveSucceeded = failure.empty();
+					painterSaveMessage = std::move(failure);
+					saved = painterSaveSucceeded;
+				}
+			}
+			if (saved)
+			{
+				Runtime::GetSingleton().RequestEvaluation(
+					"manual_mask_saved");
+			}
+		}
+
+		void SetStatus(
+			std::string a_status,
+			const ShapeFitState a_shapeFitState = ShapeFitState::disabled,
+			const ClippingState a_clippingState = ClippingState::disabled)
+		{
+			const auto changed = a_status != lastStatus;
+			lastStatus = a_status;
+			{
+				std::scoped_lock lock{ statusMutex };
+				publishedStatus.text = std::move(a_status);
+				publishedStatus.shapeFitState = a_shapeFitState;
+				publishedStatus.clippingState = a_clippingState;
+				publishedStatus.shapeFitApplied = false;
+				publishedStatus.clippingApplied = false;
+				publishedStatus.shapeFitReduced = false;
+				publishedStatus.shapeFitSkippedForPenetration = false;
+				publishedStatus.movedVertices = 0;
+				publishedStatus.hiddenTriangles = 0;
+				publishedStatus.surfaceDirectTriangles = 0;
+				publishedStatus.surfaceEdgeTriangles = 0;
+				publishedStatus.toeDirectTriangles = 0;
+				publishedStatus.toeEdgeTriangles = 0;
+				publishedStatus.footSoleIslandTriangles = 0;
+				publishedStatus.footSoleBridgeTriangles = 0;
+				publishedStatus.manualHiddenTriangles = 0;
+				publishedStatus.manualKeptTriangles = 0;
+			}
+			if (changed)
+			{
+				logger::info("[UnknownShoeClipping] {}", lastStatus);
+			}
+		}
+
+		void SetAppliedStatus(std::string a_status,
+		                      const ShapeFitState a_shapeFitState,
+		                      const ClippingState a_clippingState,
+		                      const bool a_shapeFitApplied,
+		                      const bool a_clippingApplied,
+		                      const bool a_shapeFitReduced,
+		                      const bool a_shapeFitSkippedForPenetration,
+		                      const std::size_t a_movedVertices,
+		                      const std::size_t a_hiddenTriangles,
+		                      const std::size_t a_surfaceDirectTriangles,
+		                      const std::size_t a_surfaceEdgeTriangles,
+		                      const std::size_t a_toeDirectTriangles,
+		                      const std::size_t a_toeEdgeTriangles,
+		                      const std::size_t a_footSoleIslandTriangles,
+		                      const std::size_t a_footSoleBridgeTriangles,
+		                      const std::size_t a_manualHiddenTriangles,
+		                      const std::size_t a_manualKeptTriangles)
+		{
+			const auto changed = a_status != lastStatus;
+			lastStatus = std::move(a_status);
+			{
+				std::scoped_lock lock{ statusMutex };
+				publishedStatus = {
+					lastStatus,
+					a_shapeFitState,
+					a_clippingState,
+					a_shapeFitApplied,
+					a_clippingApplied,
+					a_shapeFitReduced,
+					a_shapeFitSkippedForPenetration,
+					a_movedVertices,
+					a_hiddenTriangles,
+					a_surfaceDirectTriangles,
+					a_surfaceEdgeTriangles,
+					a_toeDirectTriangles,
+					a_toeEdgeTriangles,
+					a_footSoleIslandTriangles,
+					a_footSoleBridgeTriangles,
+					a_manualHiddenTriangles,
+					a_manualKeptTriangles
+				};
+			}
+			if (changed)
+			{
+				logger::info("[UnknownShoeClipping] {}", lastStatus);
+			}
+		}
+
+		void EvaluateMain(const std::string_view a_reason)
+		{
+			PurgeRetired();
+			if (morphPreviewActive.load())
+			{
+				logger::debug(
+					"[UnknownShoeClipping] morph_deferred=1 reason={}",
+					a_reason);
+				SetStatus("deferred: morph preview active");
 				return;
+			}
+			if (geometryCacheRefresh.exchange(false))
+			{
+				cachedShoeRoot = nullptr;
+				cachedShoe = {};
+				cachedTargetRoot = nullptr;
+				cachedTarget = {};
+			}
+			const auto settings = Manager::GetSingleton().GetSettings();
+			const auto surfaceStrength =
+				ClampClippingStrength(this->surfaceStrength.load());
+			const auto toeStrength =
+				ClampClippingStrength(this->toeStrength.load());
+			const auto islandCleanup = this->islandCleanup.load();
+			const auto shapeFitStrength = std::clamp(
+				this->shapeFitStrength.load(),
+				0,
+				100);
+			const bool clippingRequested = settings.clippingExperiment;
+			const bool fitRequested =
+				settings.shapeFitExperiment &&
+				this->shapeFit.load() &&
+				shapeFitStrength > 0 &&
+				(a_reason == "shape_fit_tuning_changed" ||
+				 a_reason == "shoe_tuning_changed");
+			if ((!clippingRequested && !fitRequested) ||
+			    settings.safeUninstallMode ||
+			    !settings.builtInData)
+			{
+				RestoreApplied("feature_disabled");
+				SetStatus(
+					"idle: feature disabled",
+					ShapeFitState::disabled,
+					ClippingState::disabled);
+				return;
+			}
+			if (clippingRequested)
+			{
+				EnsureMaskStoreLoaded();
 			}
 
 			auto* player = RE::PlayerCharacter::GetSingleton();
@@ -1071,14 +2080,27 @@ namespace CosAdaptive::Clipping
 			    feet.partClone == nullptr)
 			{
 				RestoreApplied("unsupported_equipment");
-				SetStatus("idle: no verified Cos stocking or opaque shoe equipped");
+				SetStatus(
+					"idle: no verified Cos stocking or opaque shoe equipped",
+					fitRequested ?
+						ShapeFitState::missingFeet :
+						ShapeFitState::disabled,
+					clippingRequested ?
+						ClippingState::noShoeSurface :
+						ClippingState::disabled);
 				return;
 			}
 
 			// Rebuild from the pristine partition every time so Morph updates can
 			// change the geometry without compounding previous index edits.
-			RestoreApplied("recompute");
+			if (!RestoreApplied("recompute"))
+			{
+				SetStatus(
+					"skipped: an applied partition became unavailable; refusing a partial commit");
+				return;
+			}
 
+			const auto captureStarted = std::chrono::steady_clock::now();
 			auto stockings = CaptureAllStockingGeometries(
 				stockingObject->partClone.get());
 			if (stockings.empty())
@@ -1086,54 +2108,123 @@ namespace CosAdaptive::Clipping
 				SetStatus("skipped: no capturable verified stocking shapes");
 				return;
 			}
-			std::string reason;
-			CapturedGeometry shoe;
-			if (!CaptureAllShoeGeometries(
-					feet.partClone.get(),
-					shoe,
-					reason))
+			CapturedGeometry emptyShoe;
+			const CapturedGeometry* shoe = &emptyShoe;
+			std::string shoeReason;
+			bool hasShoeGeometry = false;
+			if (fitRequested)
 			{
-				SetStatus(std::format(
-					"skipped: shoe capture failed ({})",
-					reason));
-				return;
+				if (cachedShoeRoot == feet.partClone.get() &&
+				    !cachedShoe.vertices.empty())
+				{
+					shoe = &cachedShoe;
+					hasShoeGeometry = true;
+				}
+				else
+				{
+					cachedShoeRoot = nullptr;
+					cachedShoe = {};
+					if (CaptureAllShoeGeometries(
+							feet.partClone.get(),
+							cachedShoe,
+							shoeReason))
+					{
+						cachedShoeRoot = feet.partClone.get();
+						shoe = &cachedShoe;
+						hasShoeGeometry = true;
+					}
+				}
+			}
+			if (fitRequested && !hasShoeGeometry)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] shoe guard capture unavailable; fitting will use safe bounds only ({})",
+					shoeReason);
 			}
 
+			CapturedGeometry emptyTargetFeet;
+			const CapturedGeometry* targetFeet = &emptyTargetFeet;
+			std::string targetReason;
+			bool hasTargetFeet = false;
+			if (fitRequested)
+			{
+				if (cachedTargetRoot == feet.partClone.get() &&
+				    !cachedTarget.vertices.empty())
+				{
+					targetFeet = &cachedTarget;
+					hasTargetFeet = true;
+				}
+				else
+				{
+					cachedTargetRoot = nullptr;
+					cachedTarget = {};
+					if (CaptureTargetFeetGeometries(
+							feet.partClone.get(),
+							cachedTarget,
+							targetReason))
+					{
+						cachedTargetRoot = feet.partClone.get();
+						targetFeet = &cachedTarget;
+						hasTargetFeet = true;
+					}
+				}
+			}
+			if (fitRequested && !hasTargetFeet)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] target Feet unavailable; continuing clipping only ({})",
+					targetReason);
+			}
+			if (!clippingRequested &&
+			    (!fitRequested || !hasTargetFeet))
+			{
+				std::string detail =
+					!clippingRequested ?
+					"clipping disabled" :
+					"no runnable geometry";
+				if (fitRequested && !hasTargetFeet)
+				{
+					detail += "; target Feet unavailable";
+				}
+				SetStatus(
+					std::format("idle: no runnable geometry ({})", detail),
+					fitRequested ?
+						(hasTargetFeet ?
+							ShapeFitState::noSafeVertices :
+							ShapeFitState::missingFeet) :
+						ShapeFitState::disabled,
+					clippingRequested ?
+						ClippingState::noCandidate :
+						ClippingState::disabled);
+				return;
+			}
+			const auto captureMs =
+				std::chrono::duration_cast<std::chrono::milliseconds>(
+					std::chrono::steady_clock::now() - captureStarted)
+					.count();
+			logger::debug(
+				"[UnknownShoeClipping] capture stockings={} shoe={} target_feet={} cache_shoe={} cache_target={} ms={}",
+				stockings.size(),
+				hasShoeGeometry,
+				hasTargetFeet,
+				shoe == &cachedShoe,
+				targetFeet == &cachedTarget,
+				captureMs);
+
 			const MeshView shoeView{
-				.vertices = shoe.vertices,
+				.vertices = shoe->vertices,
 				.normals = {},
-				.triangles = shoe.triangles,
+				.triangles = shoe->triangles,
+				.eligibleVertices = {}
+			};
+			const MeshView targetFeetView{
+				.vertices = targetFeet->vertices,
+				.normals = {},
+				.triangles = targetFeet->triangles,
 				.eligibleVertices = {}
 			};
 			const auto started = std::chrono::steady_clock::now();
-			const auto surfaceStrength =
-				ClampClippingStrength(this->surfaceStrength.load());
-			const auto toeStrength =
-				ClampClippingStrength(this->toeStrength.load());
-			const auto islandCleanup = this->islandCleanup.load();
-			PlannerConfig plannerConfig;
-			plannerConfig.toeRegionDepth = 3.5F;
-			plannerConfig.toeCoverDistance = 1.5F;
-			plannerConfig.toeMinimumNormalAlignment = 0.35F;
-			plannerConfig.relaxToeBoundary = true;
-			plannerConfig.toeOverflowDistance =
-				ScaleOverflowDistance(toeStrength, kBaseOverflowDistance);
-			plannerConfig.toeOverflowMargin =
-				ScaleOverflowDistance(toeStrength, kBaseOverflowDistance);
-			plannerConfig.toeOverflowRings =
-				ScaleOverflowRings(toeStrength, kBaseToeOverflowRings);
-			plannerConfig.surfaceOverflowDistance =
-				ScaleOverflowDistance(surfaceStrength, kBaseOverflowDistance);
-			plannerConfig.surfaceOverflowRings =
-				ScaleOverflowRings(surfaceStrength, kBaseSurfaceOverflowRings);
-			plannerConfig.islandCleanupDistance =
-				islandCleanup ?
-				kIslandCleanupDistance :
-				0.0F;
-			plannerConfig.maxIslandCleanupTriangles =
-				islandCleanup ?
-				kMaxIslandCleanupTriangles :
-				0;
+			const auto plannerConfig = MakeHintPlannerConfig();
 			std::size_t plannedShapes = 0;
 			std::size_t hiddenTriangles = 0;
 			std::size_t coveredVertices = 0;
@@ -1141,25 +2232,220 @@ namespace CosAdaptive::Clipping
 			std::size_t toeExtendedVertices = 0;
 			std::size_t envelopeExtendedVertices = 0;
 			std::size_t surfaceExtendedVertices = 0;
+			std::size_t surfaceSeedComponents = 0;
+			std::size_t surfaceSeedVertices = 0;
+			std::size_t surfaceCapHits = 0;
 			std::size_t islandCleanupTriangles = 0;
+			std::size_t bridgeCleanupTriangles = 0;
+			std::size_t surfaceDirectTriangles = 0;
+			std::size_t surfaceEdgeTriangles = 0;
+			std::size_t toeDirectTriangles = 0;
+			std::size_t toeEdgeTriangles = 0;
+			std::size_t manualHiddenTriangles = 0;
+			std::size_t manualKeptTriangles = 0;
+			std::size_t manualStaleShapes = 0;
+			std::size_t fitShapes = 0;
+			std::size_t fitMovedVertices = 0;
+			float fitMaxPush = 0.0F;
+			float fitMaxPull = 0.0F;
+			float fitStrengthApplied = 0.0F;
+			bool fitReduced = false;
+			bool fitSkippedForPenetration = false;
+			std::string reason;
 			for (const auto& stocking : stockings)
 			{
-				auto normals = BuildSmoothNormals(
+				const auto baseNormals = BuildSmoothNormals(
 					stocking.vertices,
 					stocking.triangles);
-				const MeshView stockingView{
+				const MeshView baseStockingView{
 					.vertices = stocking.vertices,
-					.normals = normals,
+					.normals = baseNormals,
 					.triangles = stocking.triangles,
 					.eligibleVertices = {}
 				};
-				const auto plan =
-					PlanClipping(stockingView, shoeView, plannerConfig);
-				if (plan.status != PlanStatus::planned)
+				PlanResult plan;
+				const auto topology = TopologySignature(
+					stocking.vertices.size(),
+					stocking.triangles);
+				const MaskIdentity maskIdentity{
+					.profileId = snapshot.profileId,
+					.stockingKey = snapshot.stockingKey,
+					.shoeKey = snapshot.shoeKey,
+					.shapeName = stocking.shapeName,
+					.topology = topology
+				};
+				const auto maskLookup = maskStore.Find(
+					maskIdentity,
+					stocking.triangles.size());
+				const auto mergedMask = MergeManualClipMask(
+					stocking.triangles.size(),
+					{},
+					maskLookup);
+				manualHiddenTriangles += mergedMask.manualHidden;
+				manualKeptTriangles += mergedMask.manualRestored;
+				if (mergedMask.stale)
+				{
+					++manualStaleShapes;
+				}
+				const bool hasManualMask =
+					maskLookup.record != nullptr &&
+					!maskLookup.topologyMismatch;
+				if (hasManualMask)
+				{
+					plan.hiddenTriangles =
+						mergedMask.hiddenTriangles;
+					RebuildCulledIndices(plan, stocking.triangles);
+					if (plan.hiddenTriangles.empty())
+					{
+						plan.status = PlanStatus::noCandidate;
+						plan.reason = "manual_mask_hides_nothing";
+					}
+					else
+					{
+						plan.status = PlanStatus::planned;
+						plan.reason = "manual_mask";
+					}
+				}
+				const bool clippingPlanned =
+					plan.status == PlanStatus::planned;
+
+				std::vector<std::uint8_t> visibleVertices(
+					stocking.vertices.size(),
+					1);
+				if (clippingPlanned)
+				{
+					std::vector<std::uint8_t> hiddenTriangle(
+						stocking.triangles.size(),
+						0);
+					for (const auto triangle : plan.hiddenTriangles)
+					{
+						hiddenTriangle[triangle] = 1;
+					}
+					std::fill(
+						visibleVertices.begin(),
+						visibleVertices.end(),
+						0);
+					for (std::size_t triangle = 0;
+					     triangle < stocking.triangles.size();
+					     ++triangle)
+					{
+						if (hiddenTriangle[triangle])
+						{
+							continue;
+						}
+						for (const auto vertex :
+							stocking.triangles[triangle])
+						{
+							visibleVertices[vertex] = 1;
+						}
+					}
+				}
+
+				ShapeFit::ShapeFitResult fitResult;
+				bool fitApplied = false;
+				bool fitRejectedForPenetration = false;
+				if (hasTargetFeet && fitRequested)
+				{
+					constexpr std::array<float, 5> kFitScales{
+						1.0F,
+						0.75F,
+						0.50F,
+						0.25F,
+						0.0F
+					};
+					for (const auto scale : kFitScales)
+					{
+						const auto strength =
+							static_cast<float>(shapeFitStrength) *
+							scale / 100.0F;
+						if (strength <= 0.0F)
+						{
+							break;
+						}
+						ShapeFit::ShapeFitConfig shapeFitConfig;
+						shapeFitConfig.strength = strength;
+						shapeFitConfig.maxBindDistance = 4.0F;
+						shapeFitConfig.gridCellSize = 2.0F;
+						shapeFitConfig.targetClearance = 0.10F;
+						shapeFitConfig.maxPush = 1.2F;
+						shapeFitConfig.maxPull = 0.8F;
+						shapeFitConfig.ankleFadeStart = 0.0F;
+						shapeFitConfig.ankleFadeEnd = 4.0F;
+						shapeFitConfig.minimumNormalDot = 0.05F;
+						shapeFitConfig.maximumEdgeStretch = 2.5F;
+						shapeFitConfig.smoothingIterations = 1;
+						auto candidate = ShapeFit::PlanShapeFit(
+							baseStockingView,
+							targetFeetView,
+							shapeFitConfig);
+						if (candidate.status !=
+						    ShapeFit::ShapeFitStatus::planned)
+						{
+							fitResult = std::move(candidate);
+							continue;
+						}
+						if (hasShoeGeometry)
+						{
+							const MeshView fittedView{
+								.vertices = candidate.vertices,
+								.normals = candidate.normals,
+								.triangles = stocking.triangles,
+								.eligibleVertices = visibleVertices
+							};
+							const auto penetrations =
+								CountShapeFitShoePenetrations(
+									baseStockingView,
+									fittedView,
+									shoeView,
+									plannerConfig);
+							if (penetrations != 0)
+							{
+								fitResult = std::move(candidate);
+								fitRejectedForPenetration = true;
+								continue;
+							}
+						}
+						fitResult = std::move(candidate);
+						fitApplied = true;
+						fitReduced =
+							fitReduced ||
+							strength + 1.0e-6F <
+								static_cast<float>(
+									shapeFitStrength) /
+									100.0F;
+						fitStrengthApplied = strength * 100.0F;
+						break;
+					}
+				}
+				if (!fitApplied && fitRejectedForPenetration)
+				{
+					fitSkippedForPenetration = true;
+				}
+				std::vector<Vec3> combinedVertices;
+				if (fitApplied)
+				{
+					combinedVertices = fitResult.vertices;
+					if (clippingPlanned)
+					{
+						for (std::size_t vertex = 0;
+						     vertex < combinedVertices.size();
+						     ++vertex)
+						{
+							if (!visibleVertices[vertex])
+							{
+								combinedVertices[vertex] =
+									stocking.vertices[vertex];
+							}
+						}
+					}
+				}
+				if (!fitApplied && !clippingPlanned)
 				{
 					logger::debug(
-						"[UnknownShoeClipping] shape='{}' skipped status={} reason={} covered={} safe={} toe_extended={} envelope_extended={} surface_extended={} triangles={} shoe_triangles={}",
+						"[UnknownShoeClipping] shape='{}' skipped fit_status={} fit_reason={} clip_status={} clip_reason={} covered={} safe={} toe_extended={} envelope_extended={} surface_extended={} triangles={} shoe_triangles={}",
 						stocking.shapeName,
+						ShapeFit::StatusName(fitResult.status),
+						fitResult.reason,
 						StatusName(plan.status),
 						plan.reason,
 						plan.stats.coveredVertices,
@@ -1173,7 +2459,12 @@ namespace CosAdaptive::Clipping
 				}
 
 				reason.clear();
-				if (!ApplyPlan(stocking, plan, reason))
+				if (!ApplyPlan(
+						stocking,
+						plan,
+						fitApplied ? &combinedVertices : nullptr,
+						clippingPlanned,
+						reason))
 				{
 					RestoreApplied("partial_apply_failure");
 					SetStatus(std::format(
@@ -1183,44 +2474,143 @@ namespace CosAdaptive::Clipping
 					return;
 				}
 				++plannedShapes;
-				hiddenTriangles += plan.hiddenTriangles.size();
-				coveredVertices += plan.stats.coveredVertices;
-				safeCoveredVertices += plan.stats.safeCoveredVertices;
-				toeExtendedVertices += plan.stats.toeExtendedVertices;
-				envelopeExtendedVertices += plan.stats.envelopeExtendedVertices;
-				surfaceExtendedVertices += plan.stats.surfaceExtendedVertices;
-				islandCleanupTriangles += plan.stats.islandCleanupTriangles;
+				if (clippingPlanned)
+				{
+					hiddenTriangles += plan.hiddenTriangles.size();
+					coveredVertices += plan.stats.coveredVertices;
+					safeCoveredVertices += plan.stats.safeCoveredVertices;
+					toeExtendedVertices += plan.stats.toeExtendedVertices;
+					envelopeExtendedVertices += plan.stats.envelopeExtendedVertices;
+					surfaceExtendedVertices += plan.stats.surfaceExtendedVertices;
+					surfaceSeedComponents += plan.stats.surfaceSeedComponents;
+					surfaceSeedVertices += plan.stats.surfaceSeedVertices;
+					surfaceCapHits += plan.stats.surfaceCapHits;
+					islandCleanupTriangles += plan.stats.islandCleanupTriangles;
+					bridgeCleanupTriangles += plan.stats.bridgeCleanupTriangles;
+					surfaceDirectTriangles += plan.stats.surfaceDirectTriangles;
+					surfaceEdgeTriangles += plan.stats.surfaceEdgeTriangles;
+					toeDirectTriangles += plan.stats.toeDirectTriangles;
+					toeEdgeTriangles += plan.stats.toeEdgeTriangles;
+				}
+				if (fitApplied)
+				{
+					++fitShapes;
+					std::size_t moved = 0;
+					for (std::size_t vertex = 0;
+					     vertex < combinedVertices.size();
+					     ++vertex)
+					{
+						if (combinedVertices[vertex].x !=
+						        stocking.vertices[vertex].x ||
+						    combinedVertices[vertex].y !=
+						        stocking.vertices[vertex].y ||
+						    combinedVertices[vertex].z !=
+						        stocking.vertices[vertex].z)
+						{
+							++moved;
+						}
+					}
+					fitMovedVertices += moved;
+					fitMaxPush = std::max(
+						fitMaxPush,
+						fitResult.stats.maxPushObserved);
+					fitMaxPull = std::max(
+						fitMaxPull,
+						fitResult.stats.maxPullObserved);
+				}
 			}
 			const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::steady_clock::now() - started);
+			const auto shapeFitState =
+				fitShapes != 0 ?
+				(fitReduced ?
+						ShapeFitState::reduced :
+						ShapeFitState::applied) :
+				(fitSkippedForPenetration ?
+						ShapeFitState::skippedForPenetration :
+						(fitRequested ?
+								(hasTargetFeet ?
+										ShapeFitState::noSafeVertices :
+										ShapeFitState::missingFeet) :
+								ShapeFitState::disabled));
+			const auto clippingState =
+				!clippingRequested ?
+				ClippingState::disabled :
+				(hiddenTriangles != 0 ?
+						ClippingState::applied :
+						ClippingState::noCandidate);
 			if (plannedShapes == 0)
 			{
 				SetStatus(std::format(
-					"idle: no clipping candidate in {} stocking shapes",
-					stockings.size()));
+					"idle: no shape-fit or clipping candidate in {} stocking shapes",
+					stockings.size()),
+					shapeFitState,
+					clippingState);
 				return;
 			}
-			SetStatus(std::format(
-				"applied: shapes={}/{} shoe='{}' hidden={} covered={} safe={} toe_extended={} envelope_extended={} surface_extended={} island_cleanup={} islands={} surface_strength={} toe_strength={} plan_ms={}",
+			auto appliedStatus = std::format(
+				"applied: mode=manual shapes={}/{} shoe='{}' hidden={} covered={} safe={} surface_direct={} surface_edge={} toe_direct={} toe_edge={} toe_extended={} envelope_extended={} surface_extended={} surface_seed_components={} surface_seed_vertices={} surface_cap_hits={} island_cleanup={} islands={} bridge_islands={} manual_hidden={} manual_kept={} manual_stale={} shape_fit={} fit_shapes={} fit_moved={} fit_max_push={:.3f} fit_max_pull={:.3f} fit_strength_applied={:.1f} surface_strength={} toe_strength={} surface_curve={} shape_fit_strength={} capture_ms={} plan_ms={} manual_reapply_ms={} morph_deferred={}",
 				plannedShapes,
 				stockings.size(),
-				shoe.shapeName,
+				snapshot.shoeName,
 				hiddenTriangles,
 				coveredVertices,
 				safeCoveredVertices,
+				surfaceDirectTriangles,
+				surfaceEdgeTriangles,
+				toeDirectTriangles,
+				toeEdgeTriangles,
 				toeExtendedVertices,
 				envelopeExtendedVertices,
 				surfaceExtendedVertices,
+				surfaceSeedComponents,
+				surfaceSeedVertices,
+				surfaceCapHits,
 				islandCleanup ? "on" : "off",
 				islandCleanupTriangles,
+				bridgeCleanupTriangles,
+				manualHiddenTriangles,
+				manualKeptTriangles,
+				manualStaleShapes,
+				fitRequested && hasTargetFeet ? "on" : "off",
+				fitShapes,
+				fitMovedVertices,
+				fitMaxPush,
+				fitMaxPull,
+				fitStrengthApplied,
 				surfaceStrength,
 				toeStrength,
-				elapsed.count()));
+				static_cast<std::uint32_t>(surfaceCurveVersion),
+				shapeFitStrength,
+				captureMs,
+				elapsed.count(),
+				elapsed.count(),
+				0);
+			SetAppliedStatus(
+				std::move(appliedStatus),
+				shapeFitState,
+				clippingState,
+				fitShapes != 0,
+				hiddenTriangles != 0,
+				fitReduced,
+				fitSkippedForPenetration,
+				fitMovedVertices,
+				hiddenTriangles,
+				surfaceDirectTriangles,
+				surfaceEdgeTriangles,
+				toeDirectTriangles,
+				toeEdgeTriangles,
+				islandCleanupTriangles,
+				bridgeCleanupTriangles,
+				manualHiddenTriangles,
+				manualKeptTriangles);
 		}
 
 		bool ApplyPlan(
 			const CapturedGeometry& a_stocking,
 			const PlanResult& a_plan,
+			const std::vector<Vec3>* a_fittedVertices,
+			const bool a_updateIndices,
 			std::string& a_reason)
 		{
 			if (!a_stocking.geometry ||
@@ -1250,34 +2640,67 @@ namespace CosAdaptive::Clipping
 			auto& copyPart = copied->partitions[0];
 			if (!copyPart.buffData ||
 			    !sourcePart.buffData ||
-			    copyPart.buffData == sourcePart.buffData ||
-			    copyPart.buffData->rawIndexData == sourcePart.buffData->rawIndexData ||
-			    copyPart.buffData->indexBuffer == sourcePart.buffData->indexBuffer)
+			    copyPart.buffData == sourcePart.buffData)
+			{
+				a_reason = "deep_copy_buffer_data_missing";
+				return false;
+			}
+			if (a_updateIndices &&
+			    (copyPart.buffData->rawIndexData == sourcePart.buffData->rawIndexData ||
+			     copyPart.buffData->indexBuffer == sourcePart.buffData->indexBuffer))
 			{
 				a_reason = "deep_copy_shares_index_storage";
 				return false;
 			}
-			if (copyPart.triangles != a_plan.culledIndices.size() / 3U ||
-			    a_plan.culledIndices.size() % 3U != 0)
+			if (a_fittedVertices != nullptr)
 			{
-				a_reason = "index_count_changed";
-				return false;
-			}
-			std::vector<std::uint16_t> narrowIndices;
-			if (!ConvertIndicesToUint16(
-					a_plan.culledIndices,
-					narrowIndices) ||
-			    narrowIndices.size() !=
-				    static_cast<std::size_t>(copyPart.triangles) * 3U)
-			{
-				a_reason = "index_exceeds_uint16";
-				return false;
+				if (a_stocking.vertexCount == 0 ||
+				    a_stocking.vertexCount != a_stocking.partition->vertexCount ||
+				    a_stocking.vertexCount != a_fittedVertices->size() ||
+				    a_stocking.vertexStride != copyPart.buffData->vertexDesc.GetSize() ||
+				    copyPart.buffData->rawVertexData == nullptr ||
+				    copyPart.buffData->vertexBuffer == nullptr ||
+				    copyPart.buffData->rawVertexData == sourcePart.buffData->rawVertexData ||
+				    copyPart.buffData->vertexBuffer == sourcePart.buffData->vertexBuffer)
+				{
+					a_reason = "unsafe_or_shared_vertex_buffer";
+					return false;
+				}
+				if (!VertexCodec::EncodeAndVerifyPositions(
+						copyPart.buffData->rawVertexData,
+						*a_fittedVertices,
+						a_stocking.vertexCount,
+						a_stocking.vertexStride,
+						a_stocking.positionsFullPrecision))
+				{
+					a_reason = "vertex_position_encode_verify_failed";
+					return false;
+				}
 			}
 
-			std::memcpy(
-				copyPart.buffData->rawIndexData,
-				narrowIndices.data(),
-				narrowIndices.size() * sizeof(std::uint16_t));
+			std::vector<std::uint16_t> narrowIndices;
+			if (a_updateIndices)
+			{
+				if (copyPart.triangles != a_plan.culledIndices.size() / 3U ||
+				    a_plan.culledIndices.size() % 3U != 0)
+				{
+					a_reason = "index_count_changed";
+					return false;
+				}
+				if (!ConvertIndicesToUint16(
+						a_plan.culledIndices,
+						narrowIndices) ||
+				    narrowIndices.size() !=
+					    static_cast<std::size_t>(copyPart.triangles) * 3U)
+				{
+					a_reason = "index_exceeds_uint16";
+					return false;
+				}
+				std::memcpy(
+					copyPart.buffData->rawIndexData,
+					narrowIndices.data(),
+					narrowIndices.size() * sizeof(std::uint16_t));
+			}
 
 			RendererLock lock;
 			if (!lock)
@@ -1285,7 +2708,17 @@ namespace CosAdaptive::Clipping
 				a_reason = "renderer_lock_unavailable";
 				return false;
 			}
-			if (!UploadIndexBufferLocked(
+			if (a_fittedVertices != nullptr &&
+			    !UploadBufferLocked(
+					copyPart.buffData->vertexBuffer,
+					copyPart.buffData->rawVertexData,
+					a_stocking.vertexCount * a_stocking.vertexStride))
+			{
+				a_reason = "vertex_upload_failed";
+				return false;
+			}
+			if (a_updateIndices &&
+			    !UploadBufferLocked(
 					copyPart.buffData->indexBuffer,
 					copyPart.buffData->rawIndexData,
 					static_cast<std::uint32_t>(
@@ -1306,7 +2739,10 @@ namespace CosAdaptive::Clipping
 			applied.original = a_stocking.partition;
 			applied.ours = copiedPointer;
 			applied.shapeName = a_stocking.shapeName;
-			applied.hiddenTriangles = a_plan.hiddenTriangles.size();
+			applied.hiddenTriangles =
+				a_updateIndices ? a_plan.hiddenTriangles.size() : 0;
+			applied.positionsFullPrecision =
+				a_stocking.positionsFullPrecision;
 			active.push_back(std::move(applied));
 			a_stocking.skin->skinPartition = copiedPointer;
 			return true;
@@ -1333,18 +2769,288 @@ namespace CosAdaptive::Clipping
 	void Runtime::SetTuning(
 		const int a_surfaceStrength,
 		const int a_toeStrength,
-		const bool a_islandCleanup)
+		const bool a_islandCleanup,
+		const std::uint32_t a_surfaceCurveVersion)
 	{
 		const auto surface = ClampClippingStrength(a_surfaceStrength);
 		const auto toe = ClampClippingStrength(a_toeStrength);
+		const auto curveVersion =
+			std::clamp<std::uint32_t>(a_surfaceCurveVersion, 1, 2);
+		bool changed = false;
+		changed |= m_impl->surfaceStrength.exchange(surface) != surface;
+		changed |= m_impl->toeStrength.exchange(toe) != toe;
+		changed |= m_impl->islandCleanup.exchange(a_islandCleanup) !=
+		           a_islandCleanup;
+		changed |= m_impl->surfaceCurveVersion.exchange(curveVersion) !=
+		           curveVersion;
+		if (changed)
+		{
+			RequestEvaluation("clipping_tuning_changed");
+		}
+	}
+
+	void Runtime::SetTuning(
+		const int a_surfaceStrength,
+		const int a_toeStrength,
+		const bool a_islandCleanup,
+		const bool a_fitShape,
+		const int a_fitStrength,
+		const std::uint32_t a_surfaceCurveVersion)
+	{
+		const auto surface = ClampClippingStrength(a_surfaceStrength);
+		const auto toe = ClampClippingStrength(a_toeStrength);
+		const auto fitStrength = std::clamp(a_fitStrength, 0, 100);
+		const auto curveVersion =
+			std::clamp<std::uint32_t>(a_surfaceCurveVersion, 1, 2);
 		bool changed = false;
 		changed |= m_impl->surfaceStrength.exchange(surface) != surface;
 		changed |= m_impl->toeStrength.exchange(toe) != toe;
 		changed |= m_impl->islandCleanup.exchange(a_islandCleanup) != a_islandCleanup;
+		changed |= m_impl->surfaceCurveVersion.exchange(curveVersion) !=
+		           curveVersion;
+		changed |= m_impl->shapeFit.exchange(a_fitShape) != a_fitShape;
+		changed |= m_impl->shapeFitStrength.exchange(fitStrength) != fitStrength;
 		if (changed)
 		{
 			RequestEvaluation("shoe_tuning_changed");
 		}
+	}
+
+	void Runtime::SetShapeFitTuning(
+		const bool a_fitShape,
+		const int a_fitStrength)
+	{
+		const auto fitStrength = std::clamp(a_fitStrength, 0, 100);
+		const auto effectiveFitShape = a_fitShape && fitStrength > 0;
+		bool changed = false;
+		changed |=
+			m_impl->shapeFit.exchange(effectiveFitShape) != effectiveFitShape;
+		changed |=
+			m_impl->shapeFitStrength.exchange(fitStrength) != fitStrength;
+		if (changed)
+		{
+			RequestEvaluation("shape_fit_tuning_changed");
+		}
+	}
+
+	auto Runtime::GetStatus() const -> RuntimeStatus
+	{
+		std::scoped_lock lock{ m_impl->statusMutex };
+		return m_impl->publishedStatus;
+	}
+
+	auto Runtime::RequestMaskPainter() -> std::uint64_t
+	{
+		std::uint64_t request = 0;
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			request = ++m_impl->painterRequestSequence;
+			m_impl->painterLoadRequest = request;
+			m_impl->painterLoadCompleted = 0;
+			m_impl->painterLoadSucceeded = false;
+			m_impl->painterLoadMessage.clear();
+			m_impl->painterSession.reset();
+			m_impl->painterHintRequest = 0;
+			m_impl->painterHintCompleted = 0;
+			m_impl->painterHintSucceeded = false;
+			m_impl->painterHintMessage.clear();
+			m_impl->painterHintSuggestedHidden.clear();
+		}
+		auto* tasks = SKSE::GetTaskInterface();
+		if (tasks == nullptr)
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			if (m_impl->painterLoadRequest == request)
+			{
+				m_impl->painterLoadCompleted = request;
+				m_impl->painterLoadMessage =
+					"SKSE task interface is unavailable";
+			}
+			return request;
+		}
+		tasks->AddTask([this, request]() {
+			m_impl->BuildMaskPainterSession(request);
+		});
+		return request;
+	}
+
+	auto Runtime::GetMaskPainterResult(
+		const std::uint64_t a_requestId) const -> MaskPainterLoadResult
+	{
+		MaskPainterLoadResult result;
+		result.requestId = a_requestId;
+		std::scoped_lock lock{ m_impl->painterMutex };
+		if (a_requestId == 0 ||
+		    m_impl->painterLoadRequest != a_requestId ||
+		    m_impl->painterLoadCompleted != a_requestId)
+		{
+			return result;
+		}
+		result.complete = true;
+		result.succeeded = m_impl->painterLoadSucceeded;
+		result.message = m_impl->painterLoadMessage;
+		if (result.succeeded)
+		{
+			result.session = m_impl->painterSession;
+		}
+		return result;
+	}
+
+	auto Runtime::RequestMaskPainterHint(
+		const std::uint64_t a_sessionRequestId) -> std::uint64_t
+	{
+		std::uint64_t request = 0;
+		std::shared_ptr<const MaskPainterSession> session;
+		std::string failure;
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			request = ++m_impl->painterHintRequestSequence;
+			m_impl->painterHintRequest = request;
+			m_impl->painterHintCompleted = 0;
+			m_impl->painterHintSucceeded = false;
+			m_impl->painterHintMessage.clear();
+			m_impl->painterHintSuggestedHidden.clear();
+			if (a_sessionRequestId == 0 ||
+				m_impl->painterLoadCompleted != a_sessionRequestId ||
+				!m_impl->painterLoadSucceeded ||
+				m_impl->painterSession == nullptr)
+			{
+				failure =
+					"the mesh painter session is no longer current";
+				m_impl->painterHintCompleted = request;
+				m_impl->painterHintMessage = failure;
+			}
+			else
+			{
+				session = m_impl->painterSession;
+			}
+		}
+		if (!failure.empty())
+		{
+			return request;
+		}
+
+		{
+			std::scoped_lock lock{ m_impl->hintMutex };
+			m_impl->hintJob = Impl::HintJob{
+				.request = request,
+				.sessionRequest = a_sessionRequestId,
+				.session = std::move(session)
+			};
+		}
+		m_impl->hintCv.notify_one();
+		return request;
+	}
+
+	auto Runtime::GetMaskPainterHintResult(
+		const std::uint64_t a_requestId) const -> MaskPainterHintResult
+	{
+		MaskPainterHintResult result;
+		result.requestId = a_requestId;
+		std::scoped_lock lock{ m_impl->painterMutex };
+		if (a_requestId == 0 ||
+		    m_impl->painterHintRequest != a_requestId ||
+		    m_impl->painterHintCompleted != a_requestId)
+		{
+			return result;
+		}
+		result.complete = true;
+		result.succeeded = m_impl->painterHintSucceeded;
+		result.message = m_impl->painterHintMessage;
+		if (result.succeeded)
+		{
+			result.suggestedHidden =
+				m_impl->painterHintSuggestedHidden;
+		}
+		return result;
+	}
+
+	void Runtime::CloseMaskPainter()
+	{
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			m_impl->painterLoadRequest = 0;
+			m_impl->painterLoadCompleted = 0;
+			m_impl->painterLoadSucceeded = false;
+			m_impl->painterLoadMessage.clear();
+			m_impl->painterSession.reset();
+			m_impl->painterHintRequest = 0;
+			m_impl->painterHintCompleted = 0;
+			m_impl->painterHintSucceeded = false;
+			m_impl->painterHintMessage.clear();
+			m_impl->painterHintSuggestedHidden.clear();
+		}
+		{
+			std::scoped_lock lock{ m_impl->hintMutex };
+			m_impl->hintJob.reset();
+		}
+		RequestEvaluation("mask_painter_closed");
+	}
+
+	void Runtime::SetMorphPreviewActive(const bool a_active)
+	{
+		const auto previous =
+			m_impl->morphPreviewActive.exchange(a_active);
+		if (previous && !a_active)
+		{
+			RequestEvaluation("morph_preview_end");
+		}
+	}
+
+	auto Runtime::SaveMaskPainter(
+		const std::uint64_t a_sessionRequestId,
+		std::vector<MaskPainterPartSave> a_parts) -> std::uint64_t
+	{
+		std::uint64_t request = 0;
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			request = ++m_impl->painterSaveRequestSequence;
+			m_impl->painterSaveRequest = request;
+			m_impl->painterSaveCompleted = 0;
+			m_impl->painterSaveSucceeded = false;
+			m_impl->painterSaveMessage.clear();
+		}
+		auto* tasks = SKSE::GetTaskInterface();
+		if (tasks == nullptr)
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			if (m_impl->painterSaveRequest == request)
+			{
+				m_impl->painterSaveCompleted = request;
+				m_impl->painterSaveMessage =
+					"SKSE task interface is unavailable";
+			}
+			return request;
+		}
+		tasks->AddTask(
+			[this,
+			 a_sessionRequestId,
+			 request,
+			 parts = std::move(a_parts)]() mutable {
+				m_impl->SaveMaskPainterSession(
+					a_sessionRequestId,
+					request,
+					std::move(parts));
+			});
+		return request;
+	}
+
+	auto Runtime::GetMaskPainterSaveResult(
+		const std::uint64_t a_requestId) const -> MaskPainterSaveResult
+	{
+		MaskPainterSaveResult result;
+		result.requestId = a_requestId;
+		std::scoped_lock lock{ m_impl->painterMutex };
+		if (a_requestId == 0 ||
+		    m_impl->painterSaveRequest != a_requestId ||
+		    m_impl->painterSaveCompleted != a_requestId)
+		{
+			return result;
+		}
+		result.complete = true;
+		result.succeeded = m_impl->painterSaveSucceeded;
+		result.message = m_impl->painterSaveMessage;
+		return result;
 	}
 
 	void Runtime::RequestEvaluation(const std::string_view a_reason)
@@ -1353,32 +3059,16 @@ namespace CosAdaptive::Clipping
 		{
 			return;
 		}
+		if (a_reason == "equip")
+		{
+			m_impl->geometryCacheRefresh.store(true);
+		}
 		{
 			std::scoped_lock lock{ m_impl->requestMutex };
 			m_impl->requestReason = std::string{ a_reason };
+			++m_impl->dispatchGeneration;
 		}
-		if (m_impl->taskQueued.exchange(true))
-		{
-			return;
-		}
-		auto* tasks = SKSE::GetTaskInterface();
-		if (tasks == nullptr)
-		{
-			m_impl->taskQueued.store(false);
-			return;
-		}
-		tasks->AddTask([impl = m_impl.get()]() {
-			impl->taskQueued.store(false);
-			std::string reason;
-			{
-				std::scoped_lock lock{ impl->requestMutex };
-				reason = impl->requestReason;
-			}
-			logger::debug(
-				"[UnknownShoeClipping] evaluation reason={}",
-				reason);
-			impl->EvaluateMain();
-		});
+		m_impl->dispatchCv.notify_one();
 	}
 
 	void Runtime::RestoreNow(const std::string_view a_reason)

@@ -81,7 +81,7 @@ class StageAChannelTests(unittest.TestCase):
         self.assertNotIn("editChannels.push_back(CosAdaptive::MorphValue{", menu)
         register_body = source[
             source.index("void Manager::RegisterCurrent()") :
-            source.index("void Manager::SaveCurrent()")
+            source.index("auto Manager::SaveCurrent()")
         ]
         self.assertNotIn("values[std::string{kNoHeelMorph}]", register_body)
         self.assertIn('"activity.register_failed.no_channels"', register_body)

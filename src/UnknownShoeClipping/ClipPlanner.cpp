@@ -199,9 +199,16 @@ namespace CosAdaptive::Clipping
 			       std::isfinite(a_config.envelopeVerticalMargin) &&
 			       a_config.envelopeVerticalMargin >= 0.0F &&
 			       std::isfinite(a_config.surfaceOverflowDistance) &&
-		           a_config.surfaceOverflowDistance >= 0.0F &&
-		           std::isfinite(a_config.islandCleanupDistance) &&
-		           a_config.islandCleanupDistance >= 0.0F;
+			       a_config.surfaceOverflowDistance >= 0.0F &&
+			       std::isfinite(a_config.surfaceOverflowMinimumNormalAlignment) &&
+			       a_config.surfaceOverflowMinimumNormalAlignment >= 0.0F &&
+			       a_config.surfaceOverflowMinimumNormalAlignment <= 1.0F &&
+			       a_config.surfaceOverflowMaxVerticesPerSeed <= 1024 &&
+			       a_config.surfaceOverflowMaxVerticesPerSeedMultiplier <= 16 &&
+			       a_config.surfaceOverflowMaxVerticesTotal <= 4096 &&
+			       std::isfinite(a_config.islandCleanupDistance) &&
+			       a_config.islandCleanupDistance >= 0.0F &&
+			       a_config.bridgeCleanupErosionRings <= 8;
 		}
 
 		bool TryCellCoordinate(
@@ -608,6 +615,7 @@ namespace CosAdaptive::Clipping
 			const float a_cleanupDistance,
 			const std::uint32_t a_maxTriangles,
 			std::vector<std::uint8_t>& a_hideMask,
+			std::vector<std::uint8_t>& a_hiddenTriangleMask,
 			PlanStats& a_stats)
 		{
 			if (a_cleanupDistance <= 0.0F ||
@@ -727,12 +735,6 @@ namespace CosAdaptive::Clipping
 				}
 			}
 
-			const auto proportionalLimit = std::max<std::size_t>(
-				32,
-				a_stats.eligibleTriangles / 10U);
-			const auto islandLimit = std::min<std::size_t>(
-				a_maxTriangles,
-				proportionalLimit);
 			std::vector<std::uint8_t> selectedComponents(triangleCount, 0);
 			for (std::uint32_t index = 0; index < triangleCount; ++index)
 			{
@@ -740,7 +742,7 @@ namespace CosAdaptive::Clipping
 				const auto vertexCountInComponent = componentVertices[index];
 				if (triangleCountInComponent == 0 ||
 				    index == largestComponent ||
-				    triangleCountInComponent > islandLimit ||
+				    triangleCountInComponent > a_maxTriangles ||
 				    componentHasIneligibleVertex[index] ||
 				    vertexCountInComponent == 0 ||
 				    static_cast<std::size_t>(componentNearVertices[index]) * 4U <
@@ -751,6 +753,7 @@ namespace CosAdaptive::Clipping
 				selectedComponents[index] = 1;
 			}
 
+			std::vector<std::uint8_t> countedVertices(a_vertices.size(), 0);
 			for (std::uint32_t index = 0; index < triangleCount; ++index)
 			{
 				if (parents[index] == kNoComponent ||
@@ -760,13 +763,193 @@ namespace CosAdaptive::Clipping
 				}
 				for (const auto vertex : a_triangles[index])
 				{
-					if (!a_hideMask[vertex])
+					if (!countedVertices[vertex])
 					{
-						a_hideMask[vertex] = 1;
+						countedVertices[vertex] = 1;
 						++a_stats.islandCleanupVertices;
 					}
 				}
+				a_hiddenTriangleMask[index] = 1;
 				++a_stats.islandCleanupTriangles;
+			}
+		}
+
+		void CleanupBridgedFootSoleResidue(
+			const std::span<const Vec3> a_vertices,
+			const std::span<const std::uint8_t> a_eligible,
+			const std::span<const std::array<std::uint32_t, 3>> a_triangles,
+			const std::span<const float> a_surfaceDistanceSquared,
+			const float a_cleanupDistance,
+			const std::uint32_t a_maxTriangles,
+			const std::uint32_t a_erosionRings,
+			const float a_toeThreshold,
+			const float a_shoeMinZ,
+			const float a_shoeMaxZ,
+			std::vector<std::uint8_t>& a_hiddenTriangleMask,
+			PlanStats& a_stats)
+		{
+			if (a_cleanupDistance <= 0.0F ||
+			    a_maxTriangles == 0 ||
+			    a_erosionRings == 0 ||
+			    a_triangles.empty() ||
+			    !std::isfinite(a_shoeMinZ) ||
+			    !std::isfinite(a_shoeMaxZ) ||
+			    a_shoeMaxZ <= a_shoeMinZ)
+			{
+				return;
+			}
+
+			const auto triangleCount = a_triangles.size();
+			std::unordered_map<EdgeKey, std::vector<std::uint32_t>, EdgeHash> edgeTriangles;
+			for (std::uint32_t index = 0; index < triangleCount; ++index)
+			{
+				const auto& triangle = a_triangles[index];
+				for (const auto edge :
+					{ MakeEdge(triangle[0], triangle[1]),
+						MakeEdge(triangle[1], triangle[2]),
+						MakeEdge(triangle[2], triangle[0]) })
+				{
+					edgeTriangles[edge].push_back(index);
+				}
+			}
+			std::vector<std::vector<std::uint32_t>> triangleAdjacent(triangleCount);
+			for (const auto& [_, triangles] : edgeTriangles)
+			{
+				for (std::size_t i = 0; i < triangles.size(); ++i)
+				{
+					for (std::size_t j = i + 1; j < triangles.size(); ++j)
+					{
+						AddAdjacent(triangleAdjacent, triangles[i], triangles[j]);
+					}
+				}
+			}
+			for (auto& neighbors : triangleAdjacent)
+			{
+				SortAndUnique(neighbors);
+			}
+
+			const auto maxDistanceSquared =
+				a_cleanupDistance * a_cleanupDistance;
+			const float soleCeiling =
+				a_shoeMinZ + (a_shoeMaxZ - a_shoeMinZ) * 0.40F;
+			std::vector<std::uint8_t> candidate(triangleCount, 0);
+			for (std::uint32_t index = 0; index < triangleCount; ++index)
+			{
+				if (a_hiddenTriangleMask[index])
+				{
+					continue;
+				}
+				const auto& triangle = a_triangles[index];
+				bool inside = true;
+				for (const auto vertex : triangle)
+				{
+					inside =
+						inside &&
+						a_eligible[vertex] &&
+						a_surfaceDistanceSquared[vertex] <= maxDistanceSquared &&
+						a_vertices[vertex].y < a_toeThreshold &&
+						a_vertices[vertex].z <= soleCeiling;
+				}
+				candidate[index] = inside ? 1 : 0;
+			}
+
+			// Peel candidate triangles from the protected non-candidate body.
+			// A one- or two-triangle sole bridge disappears while a broad sole
+			// block leaves a core that can be evaluated safely.
+			std::vector<std::uint8_t> remaining = candidate;
+			for (std::uint32_t ring = 0; ring < a_erosionRings; ++ring)
+			{
+				std::vector<std::uint32_t> peel;
+				for (std::uint32_t index = 0; index < triangleCount; ++index)
+				{
+					if (!remaining[index])
+					{
+						continue;
+					}
+					for (const auto neighbor : triangleAdjacent[index])
+					{
+						if (!a_hiddenTriangleMask[neighbor] &&
+						    !candidate[neighbor])
+						{
+							peel.push_back(index);
+							break;
+						}
+					}
+				}
+				for (const auto index : peel)
+				{
+					remaining[index] = 0;
+				}
+				if (peel.empty())
+				{
+					break;
+				}
+			}
+
+			std::vector<std::uint32_t> component(triangleCount, 0);
+			std::uint32_t componentId = 0;
+			std::vector<std::uint32_t> stack;
+			for (std::uint32_t seed = 0; seed < triangleCount; ++seed)
+			{
+				if (!remaining[seed] || component[seed] != 0)
+				{
+					continue;
+				}
+				++componentId;
+				component[seed] = componentId;
+				stack.clear();
+				stack.push_back(seed);
+				while (!stack.empty())
+				{
+					const auto current = stack.back();
+					stack.pop_back();
+					for (const auto neighbor : triangleAdjacent[current])
+					{
+						if (remaining[neighbor] && component[neighbor] == 0)
+						{
+							component[neighbor] = componentId;
+							stack.push_back(neighbor);
+						}
+					}
+				}
+			}
+
+			std::vector<std::size_t> componentTriangles(
+				static_cast<std::size_t>(componentId) + 1U,
+				0);
+			for (const auto value : component)
+			{
+				if (value != 0)
+				{
+					++componentTriangles[value];
+				}
+			}
+			std::vector<std::uint8_t> selected(
+				static_cast<std::size_t>(componentId) + 1U,
+				0);
+			for (std::uint32_t id = 1; id <= componentId; ++id)
+			{
+				selected[id] =
+					componentTriangles[id] <= a_maxTriangles ? 1 : 0;
+			}
+
+			std::vector<std::uint8_t> countedVertices(a_vertices.size(), 0);
+			for (std::uint32_t index = 0; index < triangleCount; ++index)
+			{
+				if (component[index] == 0 || !selected[component[index]])
+				{
+					continue;
+				}
+				for (const auto vertex : a_triangles[index])
+				{
+					if (!countedVertices[vertex])
+					{
+						countedVertices[vertex] = 1;
+						++a_stats.bridgeCleanupVertices;
+					}
+				}
+				a_hiddenTriangleMask[index] = 1;
+				++a_stats.bridgeCleanupTriangles;
 			}
 		}
 	}
@@ -922,6 +1105,18 @@ namespace CosAdaptive::Clipping
 				return Invalid("shoe_triangle_index_out_of_range");
 			}
 		}
+		const bool hasFootSoleCleanup =
+			a_config.islandCleanupDistance > 0.0F &&
+			a_config.maxIslandCleanupTriangles > 0;
+		const bool hasToeMode =
+			a_config.toeEnabled && a_config.toeRegionDepth > 0.0F;
+		if (!a_config.surfaceEnabled && !hasToeMode && !hasFootSoleCleanup)
+		{
+			return Finish(
+				PlanStatus::noCandidate,
+				"all_clipping_modes_disabled",
+				std::move(result));
+		}
 
 		std::vector<ShoeTriangle> shoes;
 		shoes.reserve(a_shoeSurface.triangles.size());
@@ -1021,7 +1216,12 @@ namespace CosAdaptive::Clipping
 			SortAndUnique(neighbors);
 		}
 
-		std::vector<std::uint8_t> covered(a_stocking.vertices.size(), 0);
+		std::vector<std::uint8_t> surfaceDirectRaw(
+			a_stocking.vertices.size(),
+			0);
+		std::vector<std::uint8_t> toeDirectRaw(
+			a_stocking.vertices.size(),
+			0);
 		std::vector<float> surfaceDistanceSquared(
 			a_stocking.vertices.size(),
 			std::numeric_limits<float>::infinity());
@@ -1040,15 +1240,19 @@ namespace CosAdaptive::Clipping
 			{
 				continue;
 			}
-			const bool toeVertex =
+			const bool toeRegion =
 				a_config.toeRegionDepth > 0.0F &&
 				a_stocking.vertices[index].y >= toeThreshold;
+			const bool modeEnabled =
+				toeRegion ?
+				a_config.toeEnabled :
+				a_config.surfaceEnabled;
 			const float coverDistance =
-				toeVertex ?
+				toeRegion ?
 				a_config.toeCoverDistance :
 				a_config.maxCoverDistance;
 			const float normalAlignment =
-				toeVertex ?
+				toeRegion ?
 				a_config.toeMinimumNormalAlignment :
 				a_config.minimumNormalAlignment;
 			AppendCandidates(
@@ -1065,19 +1269,26 @@ namespace CosAdaptive::Clipping
 			for (const auto shoeIndex : candidates)
 			{
 				const auto& triangle = shoes[shoeIndex];
-				const auto forward = Intersect(
-					a_stocking.vertices[index],
-					normal,
-					triangle,
-					coverDistance,
-					normalAlignment);
-				const auto reverse = Intersect(
-					a_stocking.vertices[index],
-					Negated(normal),
-					triangle,
-					coverDistance,
-					normalAlignment);
-				nearest = std::min({ nearest, forward.distance, reverse.distance });
+				if (modeEnabled)
+				{
+					const auto forward = Intersect(
+						a_stocking.vertices[index],
+						normal,
+						triangle,
+						coverDistance,
+						normalAlignment);
+					const auto reverse = Intersect(
+						a_stocking.vertices[index],
+						Negated(normal),
+						triangle,
+						coverDistance,
+						normalAlignment);
+					nearest = std::min({
+						nearest,
+						forward.distance,
+						reverse.distance
+					});
+				}
 				nearestSurfaceSquared = std::min(
 					nearestSurfaceSquared,
 					PointTriangleDistanceSquared(
@@ -1093,18 +1304,47 @@ namespace CosAdaptive::Clipping
 			}
 			if (std::isfinite(nearest))
 			{
-				covered[index] = 1;
+				if (toeRegion)
+				{
+					toeDirectRaw[index] = 1;
+				}
+				else
+				{
+					surfaceDirectRaw[index] = 1;
+				}
 				++result.stats.coveredVertices;
 			}
 		}
 
-		auto safeCovered = covered;
+		auto surfaceDirect = surfaceDirectRaw;
 		for (std::uint32_t ring = 0; ring < a_config.stockingEdgeRings; ++ring)
 		{
-			auto eroded = safeCovered;
-			for (std::size_t index = 0; index < safeCovered.size(); ++index)
+			auto eroded = surfaceDirect;
+			for (std::size_t index = 0; index < surfaceDirect.size(); ++index)
 			{
-				if (!safeCovered[index])
+				if (!surfaceDirect[index])
+				{
+					continue;
+				}
+				for (const auto neighbor : stockingAdjacent[index])
+				{
+					if (!surfaceDirect[neighbor])
+					{
+						eroded[index] = 0;
+						break;
+					}
+				}
+			}
+			surfaceDirect = std::move(eroded);
+		}
+
+		auto toeDirect = toeDirectRaw;
+		for (std::uint32_t ring = 0; ring < a_config.stockingEdgeRings; ++ring)
+		{
+			auto eroded = toeDirect;
+			for (std::size_t index = 0; index < toeDirect.size(); ++index)
+			{
+				if (!toeDirect[index])
 				{
 					continue;
 				}
@@ -1114,20 +1354,53 @@ namespace CosAdaptive::Clipping
 					a_stocking.vertices[index].y >= toeThreshold;
 				for (const auto neighbor : stockingAdjacent[index])
 				{
-					if (!safeCovered[neighbor] && !keepToeBoundary)
+					if (!toeDirect[neighbor] && !keepToeBoundary)
 					{
 						eroded[index] = 0;
 						break;
 					}
 				}
 			}
-			safeCovered = std::move(eroded);
+			toeDirect = std::move(eroded);
 		}
-		result.stats.safeCoveredVertices = static_cast<std::size_t>(
-			std::ranges::count(safeCovered, static_cast<std::uint8_t>(1)));
 
-		auto hideMask = safeCovered;
-		if (a_config.toeOverflowDistance > 0.0F &&
+		for (std::size_t index = 0; index < a_stocking.vertices.size(); ++index)
+		{
+			if (a_config.surfaceEnabled && surfaceDirect[index])
+			{
+				++result.stats.surfaceDirectVertices;
+			}
+			if (a_config.toeEnabled && toeDirect[index])
+			{
+				++result.stats.toeDirectVertices;
+			}
+		}
+		result.stats.safeCoveredVertices =
+			result.stats.surfaceDirectVertices +
+			result.stats.toeDirectVertices;
+
+		std::vector<std::uint8_t> hideMask(
+			a_stocking.vertices.size(),
+			0);
+		std::vector<std::uint8_t> surfaceEdge(
+			a_stocking.vertices.size(),
+			0);
+		std::vector<std::uint8_t> toeEdge(
+			a_stocking.vertices.size(),
+			0);
+		for (std::size_t index = 0; index < hideMask.size(); ++index)
+		{
+			hideMask[index] =
+				(a_config.surfaceEnabled && surfaceDirect[index]) ||
+				(a_config.toeEnabled && toeDirect[index]) ?
+				1 :
+				0;
+		}
+		std::vector<std::uint8_t> hiddenTriangleMask(
+			a_stocking.triangles.size(),
+			0);
+		if (a_config.toeEnabled &&
+		    a_config.toeOverflowDistance > 0.0F &&
 		    a_config.toeOverflowRings > 0 &&
 		    std::isfinite(toeMinX) &&
 		    std::isfinite(toeMaxX) &&
@@ -1168,15 +1441,16 @@ namespace CosAdaptive::Clipping
 			     index < hideMask.size();
 			     ++index)
 			{
-				if (covered[index] &&
+				if (toeDirect[index] &&
 				    insideToeVolume[index] &&
 				    !hideMask[index])
 				{
 					hideMask[index] = 1;
+					toeEdge[index] = 1;
 					frontier.push_back(static_cast<std::uint32_t>(index));
 					++result.stats.toeExtendedVertices;
 				}
-				else if (covered[index] &&
+				else if (toeDirect[index] &&
 				         insideToeVolume[index])
 				{
 					frontier.push_back(static_cast<std::uint32_t>(index));
@@ -1199,6 +1473,7 @@ namespace CosAdaptive::Clipping
 							continue;
 						}
 						hideMask[neighbor] = 1;
+						toeEdge[neighbor] = 1;
 						next.push_back(neighbor);
 						++result.stats.toeExtendedVertices;
 					}
@@ -1207,7 +1482,8 @@ namespace CosAdaptive::Clipping
 			}
 		}
 
-		if (a_config.envelopeOverflowRings > 0 &&
+		if (a_config.surfaceEnabled &&
+		    a_config.envelopeOverflowRings > 0 &&
 		    std::isfinite(shoeMinX) &&
 		    std::isfinite(shoeMaxX) &&
 		    std::isfinite(shoeMinY) &&
@@ -1249,13 +1525,14 @@ namespace CosAdaptive::Clipping
 			     index < hideMask.size();
 			     ++index)
 			{
-				if (!covered[index] || !insideEnvelope[index])
+				if (!surfaceDirect[index] || !insideEnvelope[index])
 				{
 					continue;
 				}
 				if (!hideMask[index])
 				{
 					hideMask[index] = 1;
+					surfaceEdge[index] = 1;
 					++result.stats.envelopeExtendedVertices;
 				}
 				frontier.push_back(static_cast<std::uint32_t>(index));
@@ -1277,6 +1554,7 @@ namespace CosAdaptive::Clipping
 							continue;
 						}
 						hideMask[neighbor] = 1;
+						surfaceEdge[neighbor] = 1;
 						next.push_back(neighbor);
 						++result.stats.envelopeExtendedVertices;
 					}
@@ -1285,7 +1563,8 @@ namespace CosAdaptive::Clipping
 			}
 		}
 
-		if (a_config.surfaceOverflowDistance > 0.0F &&
+		if (a_config.surfaceEnabled &&
+		    a_config.surfaceOverflowDistance > 0.0F &&
 		    a_config.surfaceOverflowRings > 0)
 		{
 			const float maxDistanceSquared =
@@ -1305,55 +1584,191 @@ namespace CosAdaptive::Clipping
 				}
 			}
 
-			std::vector<std::uint32_t> frontier;
-			for (std::size_t index = 0;
-			     index < hideMask.size();
-			     ++index)
+			std::vector<Vec3> unitNormals(a_stocking.vertices.size());
+			for (std::size_t index = 0; index < unitNormals.size(); ++index)
 			{
-				if (!covered[index] || !insideSurfaceBand[index])
+				if (!Normalize(a_stocking.normals[index], unitNormals[index]))
+				{
+					unitNormals[index] = { 0.0F, 0.0F, 0.0F };
+				}
+			}
+			const auto continuous = [&](const std::uint32_t a_left,
+			                            const std::uint32_t a_right) {
+				return DotD(unitNormals[a_left], unitNormals[a_right]) >=
+				       a_config.surfaceOverflowMinimumNormalAlignment;
+			};
+
+			std::vector<std::uint8_t> seedMask(
+				a_stocking.vertices.size(),
+				0);
+			for (std::size_t index = 0; index < seedMask.size(); ++index)
+			{
+				seedMask[index] =
+					surfaceDirect[index] && insideSurfaceBand[index] ? 1 : 0;
+			}
+			std::vector<std::uint8_t> seedVisited(
+				a_stocking.vertices.size(),
+				0);
+			std::vector<std::uint8_t> expansionVisited(
+				a_stocking.vertices.size(),
+				0);
+			std::size_t surfaceBudgetUsed = 0;
+			for (std::uint32_t seed = 0;
+			     seed < seedMask.size();
+			     ++seed)
+			{
+				if (!seedMask[seed] || seedVisited[seed])
 				{
 					continue;
 				}
-				if (!hideMask[index])
+				std::vector<std::uint32_t> componentSeeds;
+				std::vector<std::uint32_t> stack{ seed };
+				seedVisited[seed] = 1;
+				while (!stack.empty())
 				{
-					hideMask[index] = 1;
-					++result.stats.surfaceExtendedVertices;
-				}
-				frontier.push_back(static_cast<std::uint32_t>(index));
-			}
-
-			for (std::uint32_t ring = 0;
-			     ring < a_config.surfaceOverflowRings &&
-			     !frontier.empty();
-			     ++ring)
-			{
-				std::vector<std::uint32_t> next;
-				for (const auto vertex : frontier)
-				{
-					for (const auto neighbor : stockingAdjacent[vertex])
+					const auto current = stack.back();
+					stack.pop_back();
+					componentSeeds.push_back(current);
+					for (const auto neighbor : stockingAdjacent[current])
 					{
-						if (!insideSurfaceBand[neighbor] ||
-						    hideMask[neighbor])
+						if (seedMask[neighbor] &&
+						    !seedVisited[neighbor] &&
+						    continuous(current, neighbor))
 						{
-							continue;
+							seedVisited[neighbor] = 1;
+							stack.push_back(neighbor);
 						}
-						hideMask[neighbor] = 1;
-						next.push_back(neighbor);
-						++result.stats.surfaceExtendedVertices;
 					}
 				}
-				frontier = std::move(next);
+				if (componentSeeds.empty())
+				{
+					continue;
+				}
+				++result.stats.surfaceSeedComponents;
+				result.stats.surfaceSeedVertices +=
+					componentSeeds.size();
+
+				for (const auto vertex : componentSeeds)
+				{
+					expansionVisited[vertex] = 1;
+					if (hideMask[vertex])
+					{
+						continue;
+					}
+					if (surfaceBudgetUsed <
+					    a_config.surfaceOverflowMaxVerticesTotal)
+					{
+						hideMask[vertex] = 1;
+						surfaceEdge[vertex] = 1;
+						++surfaceBudgetUsed;
+						++result.stats.surfaceExtendedVertices;
+					}
+					else
+					{
+						++result.stats.surfaceCapHits;
+					}
+				}
+
+				const auto proportionalLimit =
+					std::max<std::size_t>(
+						1,
+						componentSeeds.size() *
+						    a_config
+						        .surfaceOverflowMaxVerticesPerSeedMultiplier);
+				const auto localLimit = std::min(
+					a_config.surfaceOverflowMaxVerticesPerSeed,
+					proportionalLimit);
+				std::size_t localUsed = 0;
+				auto frontier = componentSeeds;
+				for (std::uint32_t ring = 0;
+				     ring < a_config.surfaceOverflowRings &&
+				     !frontier.empty();
+				     ++ring)
+				{
+					std::vector<std::uint32_t> next;
+					bool budgetStopped = false;
+					for (const auto vertex : frontier)
+					{
+						for (const auto neighbor :
+							stockingAdjacent[vertex])
+						{
+							if (!insideSurfaceBand[neighbor] ||
+							    surfaceDirect[neighbor] ||
+							    hideMask[neighbor] ||
+							    expansionVisited[neighbor] ||
+							    !continuous(vertex, neighbor))
+							{
+								continue;
+							}
+							if (localUsed >= localLimit ||
+							    surfaceBudgetUsed >=
+							        a_config
+							            .surfaceOverflowMaxVerticesTotal)
+							{
+								++result.stats.surfaceCapHits;
+								budgetStopped = true;
+								break;
+							}
+							expansionVisited[neighbor] = 1;
+							hideMask[neighbor] = 1;
+							surfaceEdge[neighbor] = 1;
+							++localUsed;
+							++surfaceBudgetUsed;
+							++result.stats.surfaceExtendedVertices;
+							next.push_back(neighbor);
+						}
+						if (budgetStopped)
+						{
+							break;
+						}
+					}
+					if (budgetStopped)
+					{
+						frontier.clear();
+					}
+					else
+					{
+						frontier = std::move(next);
+					}
+				}
 			}
 		}
 
+		auto footSoleEligible = eligible;
+		if (a_config.toeRegionDepth > 0.0F)
+		{
+			for (std::size_t index = 0;
+			     index < footSoleEligible.size();
+			     ++index)
+			{
+				if (a_stocking.vertices[index].y >= toeThreshold)
+				{
+					footSoleEligible[index] = 0;
+				}
+			}
+		}
 		CleanupDisconnectedIslands(
 			a_stocking.vertices,
-			eligible,
+			footSoleEligible,
 			a_stocking.triangles,
 			surfaceDistanceSquared,
 			a_config.islandCleanupDistance,
 			a_config.maxIslandCleanupTriangles,
 			hideMask,
+			hiddenTriangleMask,
+			result.stats);
+		CleanupBridgedFootSoleResidue(
+			a_stocking.vertices,
+			footSoleEligible,
+			a_stocking.triangles,
+			surfaceDistanceSquared,
+			a_config.islandCleanupDistance,
+			a_config.maxIslandCleanupTriangles,
+			a_config.bridgeCleanupErosionRings,
+			toeThreshold,
+			shoeMinZ,
+			shoeMaxZ,
+			hiddenTriangleMask,
 			result.stats);
 
 		for (std::uint32_t triangleIndex = 0;
@@ -1361,9 +1776,66 @@ namespace CosAdaptive::Clipping
 		     ++triangleIndex)
 		{
 			const auto& triangle = a_stocking.triangles[triangleIndex];
-			if (hideMask[triangle[0]] &&
-			    hideMask[triangle[1]] &&
-			    hideMask[triangle[2]])
+			const bool surfaceAllDirect =
+				surfaceDirect[triangle[0]] &&
+				surfaceDirect[triangle[1]] &&
+				surfaceDirect[triangle[2]];
+			const bool surfaceAll =
+				(surfaceDirect[triangle[0]] || surfaceEdge[triangle[0]]) &&
+				(surfaceDirect[triangle[1]] || surfaceEdge[triangle[1]]) &&
+				(surfaceDirect[triangle[2]] || surfaceEdge[triangle[2]]);
+			if (a_config.surfaceEnabled && surfaceAll)
+			{
+				if (surfaceAllDirect)
+				{
+					++result.stats.surfaceDirectTriangles;
+				}
+				else
+				{
+					++result.stats.surfaceEdgeTriangles;
+				}
+			}
+			const bool toeAllDirect =
+				toeDirect[triangle[0]] &&
+				toeDirect[triangle[1]] &&
+				toeDirect[triangle[2]];
+			const bool toeAll =
+				(toeDirect[triangle[0]] || toeEdge[triangle[0]]) &&
+				(toeDirect[triangle[1]] || toeEdge[triangle[1]]) &&
+				(toeDirect[triangle[2]] || toeEdge[triangle[2]]);
+			if (a_config.toeEnabled && toeAll)
+			{
+				if (toeAllDirect)
+				{
+					++result.stats.toeDirectTriangles;
+				}
+				else
+				{
+					++result.stats.toeEdgeTriangles;
+				}
+			}
+		}
+		for (std::size_t index = 0; index < surfaceEdge.size(); ++index)
+		{
+			if (surfaceEdge[index])
+			{
+				++result.stats.surfaceEdgeVertices;
+			}
+			if (toeEdge[index])
+			{
+				++result.stats.toeEdgeVertices;
+			}
+		}
+
+		for (std::uint32_t triangleIndex = 0;
+		     triangleIndex < a_stocking.triangles.size();
+		     ++triangleIndex)
+		{
+			const auto& triangle = a_stocking.triangles[triangleIndex];
+			if (hiddenTriangleMask[triangleIndex] ||
+			    (hideMask[triangle[0]] &&
+			     hideMask[triangle[1]] &&
+			     hideMask[triangle[2]]))
 			{
 				result.hiddenTriangles.push_back(triangleIndex);
 			}
@@ -1412,5 +1884,221 @@ namespace CosAdaptive::Clipping
 			PlanStatus::planned,
 			"fully_covered_stocking_triangles",
 			std::move(result));
+	}
+
+	std::size_t CountShapeFitShoePenetrations(
+		const MeshView& a_originalStocking,
+		const MeshView& a_fittedStocking,
+		const MeshView& a_shoeSurface,
+		const PlannerConfig& a_config)
+	{
+		if (!ValidConfig(a_config) ||
+		    a_originalStocking.vertices.size() !=
+		        a_fittedStocking.vertices.size() ||
+		    a_originalStocking.triangles.size() !=
+		        a_fittedStocking.triangles.size() ||
+		    a_originalStocking.normals.size() !=
+		        a_originalStocking.vertices.size() ||
+		    a_fittedStocking.normals.size() !=
+		        a_fittedStocking.vertices.size() ||
+		    a_shoeSurface.vertices.empty() ||
+		    a_shoeSurface.triangles.empty() ||
+		    (!a_fittedStocking.eligibleVertices.empty() &&
+		     a_fittedStocking.eligibleVertices.size() !=
+		         a_fittedStocking.vertices.size()))
+		{
+			return a_fittedStocking.vertices.size();
+		}
+
+		PlanStats shoeStats;
+		std::vector<ShoeTriangle> shoes;
+		shoes.reserve(a_shoeSurface.triangles.size());
+		if (!BuildShoeSurface(a_shoeSurface, a_config, shoes, shoeStats))
+		{
+			return a_fittedStocking.vertices.size();
+		}
+		Grid grid;
+		if (!BuildGrid(shoes, a_config, grid))
+		{
+			return a_fittedStocking.vertices.size();
+		}
+
+		float shoeMaxY = std::numeric_limits<float>::lowest();
+		for (const auto& triangle : shoes)
+		{
+			if (triangle.protectedByBoundary)
+			{
+				continue;
+			}
+			shoeMaxY = std::max(
+				shoeMaxY,
+				std::max({ triangle.v0.y, triangle.v1.y, triangle.v2.y }));
+		}
+		const float toeThreshold =
+			a_config.toeRegionDepth > 0.0F ?
+			shoeMaxY - a_config.toeRegionDepth :
+			std::numeric_limits<float>::infinity();
+		float searchRadius = a_config.maxCoverDistance;
+		if (a_config.toeRegionDepth > 0.0F)
+		{
+			searchRadius = std::max(searchRadius, a_config.toeCoverDistance);
+		}
+		const auto reach = static_cast<std::uint32_t>(
+			std::ceil(static_cast<double>(searchRadius) / a_config.cellSize));
+		std::vector<std::uint32_t> stamps(shoes.size(), 0);
+		std::vector<std::uint32_t> candidates;
+		std::uint32_t token = 0;
+		std::size_t newlyCovered = 0;
+		const auto newlyCoveredAt = [&](const Vec3& a_original,
+		                                const Vec3& a_fitted,
+		                                const Vec3& a_originalNormalRaw,
+		                                const Vec3& a_fittedNormalRaw) {
+			if (a_original.x == a_fitted.x &&
+			    a_original.y == a_fitted.y &&
+			    a_original.z == a_fitted.z)
+			{
+				return false;
+			}
+			Vec3 originalNormal;
+			Vec3 fittedNormal;
+			if (!Normalize(a_originalNormalRaw, originalNormal) ||
+			    !Normalize(a_fittedNormalRaw, fittedNormal))
+			{
+				return true;
+			}
+			const bool toeVertex =
+				a_config.toeRegionDepth > 0.0F &&
+				a_fitted.y >= toeThreshold;
+			const float coverDistance =
+				toeVertex ?
+				a_config.toeCoverDistance :
+				a_config.maxCoverDistance;
+			const float normalAlignment =
+				toeVertex ?
+				a_config.toeMinimumNormalAlignment :
+				a_config.minimumNormalAlignment;
+			AppendCandidates(
+				grid,
+				a_config,
+				reach,
+				a_fitted,
+				shoes,
+				stamps,
+				candidates,
+				token);
+			double originalHit =
+				std::numeric_limits<double>::infinity();
+			double fittedHit =
+				std::numeric_limits<double>::infinity();
+			for (const auto shoeIndex : candidates)
+			{
+				const auto& triangle = shoes[shoeIndex];
+				originalHit = std::min(
+					{ originalHit,
+						Intersect(
+							a_original,
+							originalNormal,
+							triangle,
+							coverDistance,
+							normalAlignment)
+							.distance,
+						Intersect(
+							a_original,
+							Negated(originalNormal),
+							triangle,
+							coverDistance,
+							normalAlignment)
+							.distance });
+				fittedHit = std::min(
+					{ fittedHit,
+						Intersect(
+							a_fitted,
+							fittedNormal,
+							triangle,
+							coverDistance,
+							normalAlignment)
+							.distance,
+						Intersect(
+							a_fitted,
+							Negated(fittedNormal),
+							triangle,
+							coverDistance,
+							normalAlignment)
+							.distance });
+			}
+			return std::isfinite(fittedHit) && !std::isfinite(originalHit);
+		};
+		for (std::size_t index = 0;
+		     index < a_fittedStocking.vertices.size();
+		     ++index)
+		{
+			if (!a_fittedStocking.eligibleVertices.empty() &&
+			    !a_fittedStocking.eligibleVertices[index])
+			{
+				continue;
+			}
+			if (newlyCoveredAt(
+					a_originalStocking.vertices[index],
+					a_fittedStocking.vertices[index],
+					a_originalStocking.normals[index],
+					a_fittedStocking.normals[index]))
+			{
+				++newlyCovered;
+			}
+		}
+		for (std::size_t index = 0;
+		     index < a_fittedStocking.triangles.size();
+		     ++index)
+		{
+			const auto& fittedTriangle = a_fittedStocking.triangles[index];
+			const auto& originalTriangle =
+				a_originalStocking.triangles[index];
+			if ((!a_fittedStocking.eligibleVertices.empty() &&
+			     (!a_fittedStocking.eligibleVertices[fittedTriangle[0]] ||
+			      !a_fittedStocking.eligibleVertices[fittedTriangle[1]] ||
+			      !a_fittedStocking.eligibleVertices[fittedTriangle[2]])))
+			{
+				continue;
+			}
+			const auto average = [](const Vec3& a,
+			                        const Vec3& b,
+			                        const Vec3& c) {
+				return Vec3{
+					(a.x + b.x + c.x) / 3.0F,
+					(a.y + b.y + c.y) / 3.0F,
+					(a.z + b.z + c.z) / 3.0F
+				};
+			};
+			const auto averageNormal = [](const Vec3& a,
+			                              const Vec3& b,
+			                              const Vec3& c) {
+				return Vec3{
+					a.x + b.x + c.x,
+					a.y + b.y + c.y,
+					a.z + b.z + c.z
+				};
+			};
+			if (newlyCoveredAt(
+					average(
+						a_originalStocking.vertices[originalTriangle[0]],
+						a_originalStocking.vertices[originalTriangle[1]],
+						a_originalStocking.vertices[originalTriangle[2]]),
+					average(
+						a_fittedStocking.vertices[fittedTriangle[0]],
+						a_fittedStocking.vertices[fittedTriangle[1]],
+						a_fittedStocking.vertices[fittedTriangle[2]]),
+					averageNormal(
+						a_originalStocking.normals[originalTriangle[0]],
+						a_originalStocking.normals[originalTriangle[1]],
+						a_originalStocking.normals[originalTriangle[2]]),
+					averageNormal(
+						a_fittedStocking.normals[fittedTriangle[0]],
+						a_fittedStocking.normals[fittedTriangle[1]],
+						a_fittedStocking.normals[fittedTriangle[2]])))
+			{
+				++newlyCovered;
+			}
+		}
+		return newlyCovered;
 	}
 }

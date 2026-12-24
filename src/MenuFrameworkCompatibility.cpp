@@ -82,6 +82,24 @@ constexpr auto kRequiredExports = std::to_array<std::string_view>({
     "igTextWrappedV",
 });
 
+constexpr auto kPainterExports = std::to_array<std::string_view>({
+    "igGetCursorScreenPos",
+    "igGetIO",
+    "igGetMousePos",
+    "igGetWindowDrawList",
+    "igInvisibleButton",
+    "igIsItemActive",
+    "igIsMouseClicked_Bool",
+    "igIsMouseDown_Nil",
+    "igIsMouseReleased_Nil",
+    "ImDrawList_AddCircle",
+    "ImDrawList_AddLine",
+    "ImDrawList_AddRectFilled",
+    "ImDrawList_AddTriangleFilled",
+    "ImDrawList_PopClipRect",
+    "ImDrawList_PushClipRect",
+});
+
 [[nodiscard]] auto Resolve(HMODULE a_module, std::string_view a_name) -> FARPROC
 {
     if (a_module == nullptr || a_name.empty()) {
@@ -133,8 +151,8 @@ auto Capabilities::StateName() const noexcept -> std::string_view
 auto Capabilities::StatusSignature() const -> std::string
 {
     return std::format(
-        "{}|module={}|file={}|apiExport={}|api={}|missing={}|rename={}|window={}"
-        "|eventPriority={}|event={}",
+            "{}|module={}|file={}|apiExport={}|api={}|missing={}|rename={}|window={}"
+            "|eventPriority={}|event={}|painter={}|painterMissing={}",
         StateName(),
         module != nullptr,
         dllFilePresent,
@@ -144,7 +162,9 @@ auto Capabilities::StatusSignature() const -> std::string
         renameSection,
         getMainWindow,
         registerEventPriority,
-        registerEvent);
+        registerEvent,
+        painterAvailable,
+        MissingPainterExportsSummary());
 }
 
 auto Capabilities::MissingExportsSummary() const -> std::string
@@ -168,6 +188,33 @@ auto Capabilities::MissingExportsSummary() const -> std::string
     return result;
 }
 
+auto Capabilities::MissingPainterExportsSummary() const -> std::string
+{
+    if (missingPainterExports.empty())
+    {
+        return "none";
+    }
+    std::string result;
+    constexpr std::size_t kReportedLimit = 8;
+    const auto count =
+        std::min(missingPainterExports.size(), kReportedLimit);
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        if (!result.empty())
+        {
+            result += ", ";
+        }
+        result += missingPainterExports[index];
+    }
+    if (missingPainterExports.size() > count)
+    {
+        result += std::format(
+            ", +{} more",
+            missingPainterExports.size() - count);
+    }
+    return result;
+}
+
 auto Probe() -> Capabilities
 {
     Capabilities result;
@@ -185,6 +232,11 @@ auto Probe() -> Capabilities
             result.missingRequiredExports.emplace_back(exportName);
         }
     }
+    for (const auto exportName : kPainterExports) {
+        if (Resolve(result.module, exportName) == nullptr) {
+            result.missingPainterExports.emplace_back(exportName);
+        }
+    }
 
     result.addSectionItem =
         Resolve(result.module, "AddSectionItem") != nullptr;
@@ -196,6 +248,8 @@ auto Probe() -> Capabilities
         Resolve(result.module, "RegisterEventPriority") != nullptr;
     result.registerEvent =
         Resolve(result.module, "RegisterEvent") != nullptr;
+    result.painterAvailable =
+        result.missingPainterExports.empty();
 
     if (!result.missingRequiredExports.empty()) {
         result.state = State::kMissingRequiredExports;

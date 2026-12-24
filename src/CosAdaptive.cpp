@@ -39,6 +39,7 @@ constexpr std::string_view kBaselineFile = "baseline.json"sv;
 constexpr std::string_view kOverridesFile = "overrides.json"sv;
 constexpr std::string_view kSettingsFile = "settings.ini"sv;
 constexpr std::string_view kClippingTuningFile = "clipping-tuning.json"sv;
+constexpr std::string_view kShapeFitTuningFile = "shape-fit-tuning.json"sv;
 constexpr std::string_view kBarefootAngleFile = "barefoot-angle.json"sv;
 constexpr std::string_view kBarefootScopeKey = "@barefoot"sv;
 constexpr std::string_view kStateFile = "state.json"sv;
@@ -275,6 +276,14 @@ auto ClampClippingStrength(int a_value) -> int
         a_value,
         CosAdaptive::kUnknownShoeClippingStrengthMin,
         CosAdaptive::kUnknownShoeClippingStrengthMax);
+}
+
+auto ClampShapeFitStrength(int a_value) -> int
+{
+    return std::clamp(
+        a_value,
+        CosAdaptive::kUnknownShoeShapeFitStrengthMin,
+        CosAdaptive::kUnknownShoeShapeFitStrengthMax);
 }
 
 auto ParseUnknownShoeStrategy(std::string_view a_value) -> UnknownShoeStrategy
@@ -731,6 +740,7 @@ void Manager::Load()
 
     LoadSettings();
     LoadClippingTuning();
+    LoadShapeFitTuning();
     LoadBarefootAngle();
     LoadAppliedChannelLedger();
     LoadAssetMorphIndex();
@@ -807,12 +817,18 @@ void Manager::LoadSettings()
     ini.SetUnicode();
 
     const auto path = ConfigPath(kSettingsFile);
-    if (ini.LoadFile(path.string().c_str()) >= 0) {
+    const bool settingsLoaded = ini.LoadFile(path.string().c_str()) >= 0;
+    if (settingsLoaded) {
         settings.realTimePreview = ini.GetBoolValue("General", "EnableRealTimePreview", true);
         settings.userOverrides = ini.GetBoolValue("General", "EnableUserOverrides", true);
         settings.builtInData = ini.GetBoolValue("General", "EnableBuiltInData", true);
         settings.debugLogging = ini.GetBoolValue("General", "DebugLogging", true);
         settings.safeUninstallMode = ini.GetBoolValue("General", "SafeUninstallPending", false);
+        settings.shapeFitExperiment =
+            ini.GetBoolValue(
+                "Experimental",
+                "EnableUnknownShoeShapeFit",
+                false);
         settings.clippingExperiment =
             ini.GetBoolValue(
                 "Experimental",
@@ -822,14 +838,30 @@ void Manager::LoadSettings()
             static_cast<int>(ini.GetLongValue(
                 "Experimental",
                 "UnknownShoeClippingSurfaceStrength",
-                CosAdaptive::kUnknownShoeClippingStrengthDefault)));
+                CosAdaptive::kUnknownShoeClippingSurfaceStrengthDefault)));
         settings.clippingToeStrength = ClampClippingStrength(
             static_cast<int>(ini.GetLongValue(
                 "Experimental",
                 "UnknownShoeClippingToeStrength",
-                CosAdaptive::kUnknownShoeClippingStrengthDefault)));
+                CosAdaptive::kUnknownShoeClippingToeStrengthDefault)));
+        settings.clippingSurfaceCurveVersion =
+            static_cast<std::uint32_t>(std::clamp<long>(
+                ini.GetLongValue(
+                    "Experimental",
+                    "UnknownShoeClippingSurfaceCurveVersion",
+                    1),
+                1,
+                static_cast<long>(
+                    CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion)));
         settings.clippingIslandCleanup =
-            ini.GetBoolValue("Experimental", "CleanUnknownShoeIslands", true);
+            ini.GetBoolValue("Experimental", "CleanUnknownShoeIslands", false);
+        settings.clippingShapeFit =
+            ini.GetBoolValue("Experimental", "FitUnknownShoeShape", true);
+        settings.clippingShapeFitStrength = ClampShapeFitStrength(
+            static_cast<int>(ini.GetLongValue(
+                "Experimental",
+                "UnknownShoeShapeFitStrength",
+                CosAdaptive::kUnknownShoeShapeFitStrengthDefault)));
         if (const char* language = ini.GetValue("General", "Language", "en");
             language != nullptr && language[0] != '\0') {
             settings.language = language;
@@ -843,6 +875,8 @@ void Manager::LoadSettings()
             settings.unknownShoeStrategy = ParseUnknownShoeStrategy(strategy);
         }
     } else {
+        settings.clippingSurfaceCurveVersion =
+            CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion;
         logger::warn("settings.ini missing or unreadable; defaults are active");
     }
 
@@ -861,6 +895,7 @@ void Manager::LoadSettings()
 void Manager::LoadClippingTuning()
 {
     std::unordered_map<std::string, ClippingTuning> loaded;
+    std::unordered_map<std::string, ShapeFitTuning> legacyShapeFit;
     const auto path = ConfigPath(kClippingTuningFile);
     std::error_code ec;
     if (fs::exists(path, ec) && !ec) {
@@ -868,6 +903,15 @@ void Manager::LoadClippingTuning()
         if (!ReadJson(path, root) || !root.is_object()) {
             logger::warn("shoe clipping tuning is unreadable; defaults remain active");
         } else {
+            const auto fileCurveVersion =
+                static_cast<std::uint32_t>(std::clamp(
+                    JsonInt(
+                        root,
+                        "surfaceCurveVersion",
+                        1),
+                    1,
+                    static_cast<int>(
+                        CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion)));
             const auto shoes = root.find("shoes");
             if (shoes != root.end() && shoes->is_object()) {
                 Settings defaults;
@@ -883,6 +927,24 @@ void Manager::LoadClippingTuning()
                     if (key.empty()) {
                         continue;
                     }
+                    const auto fitShape = JsonBool(
+                        iter.value(),
+                        "fitShape",
+                        defaults.clippingShapeFit);
+                    const auto fitStrength = ClampShapeFitStrength(JsonInt(
+                        iter.value(),
+                        "fitStrength",
+                        defaults.clippingShapeFitStrength));
+                    const auto surfaceCurveVersion =
+                        static_cast<std::uint32_t>(std::clamp(
+                            JsonInt(
+                                iter.value(),
+                                "surfaceCurveVersion",
+                                static_cast<int>(fileCurveVersion)),
+                            1,
+                            static_cast<int>(
+                                CosAdaptive::
+                                    kUnknownShoeClippingSurfaceCurveVersion)));
                     loaded[key] = ClippingTuning{
                         ClampClippingStrength(JsonInt(
                             iter.value(),
@@ -895,7 +957,14 @@ void Manager::LoadClippingTuning()
                         JsonBool(
                             iter.value(),
                             "islandCleanup",
-                            defaults.clippingIslandCleanup)
+                            defaults.clippingIslandCleanup),
+                        fitShape,
+                        fitStrength,
+                        surfaceCurveVersion
+                    };
+                    legacyShapeFit[key] = ShapeFitTuning{
+                        fitShape,
+                        fitStrength
                     };
                 }
             }
@@ -906,10 +975,64 @@ void Manager::LoadClippingTuning()
     {
         std::scoped_lock lock{m_mutex};
         m_clippingTuning = std::move(loaded);
+        m_shapeFitTuning = std::move(legacyShapeFit);
         count = m_clippingTuning.size();
     }
     logger::info(
         "Per-shoe clipping tuning ready: {} shoe records",
+        count);
+}
+
+void Manager::LoadShapeFitTuning()
+{
+    std::unordered_map<std::string, ShapeFitTuning> loaded;
+    const auto path = ConfigPath(kShapeFitTuningFile);
+    std::error_code ec;
+    if (fs::exists(path, ec) && !ec) {
+        json root;
+        if (!ReadJson(path, root) || !root.is_object()) {
+            logger::warn(
+                "shape-fit tuning is unreadable; legacy or default values remain active");
+        } else if (const auto shoes = root.find("shoes");
+                   shoes != root.end() && shoes->is_object()) {
+            Settings defaults;
+            {
+                std::scoped_lock lock{m_mutex};
+                defaults = m_settings;
+            }
+            for (auto iter = shoes->begin(); iter != shoes->end(); ++iter) {
+                if (!iter.value().is_object()) {
+                    continue;
+                }
+                const auto key =
+                    CaseFoldAscii(NormalizeFormKey(iter.key()));
+                if (key.empty()) {
+                    continue;
+                }
+                loaded[key] = ShapeFitTuning{
+                    JsonBool(
+                        iter.value(),
+                        "enabled",
+                        defaults.clippingShapeFit),
+                    ClampShapeFitStrength(JsonInt(
+                        iter.value(),
+                        "strength",
+                        defaults.clippingShapeFitStrength))
+                };
+            }
+        }
+    }
+
+    std::size_t count = 0;
+    {
+        std::scoped_lock lock{m_mutex};
+        for (const auto& [key, tuning] : loaded) {
+            m_shapeFitTuning[key] = tuning;
+        }
+        count = loaded.size();
+    }
+    logger::info(
+        "Per-shoe shape-fit tuning ready: {} shoe records",
         count);
 }
 
@@ -1910,6 +2033,10 @@ auto Manager::SaveSettingsLocked() -> bool
         "Experimental",
         "EnableUnknownShoeClipping",
         m_settings.clippingExperiment);
+    ini.SetBoolValue(
+        "Experimental",
+        "EnableUnknownShoeShapeFit",
+        m_settings.shapeFitExperiment);
     ini.SetLongValue(
         "Experimental",
         "UnknownShoeClippingSurfaceStrength",
@@ -1918,10 +2045,22 @@ auto Manager::SaveSettingsLocked() -> bool
         "Experimental",
         "UnknownShoeClippingToeStrength",
         m_settings.clippingToeStrength);
+    ini.SetLongValue(
+        "Experimental",
+        "UnknownShoeClippingSurfaceCurveVersion",
+        m_settings.clippingSurfaceCurveVersion);
     ini.SetBoolValue(
         "Experimental",
         "CleanUnknownShoeIslands",
         m_settings.clippingIslandCleanup);
+    ini.SetBoolValue(
+        "Experimental",
+        "FitUnknownShoeShape",
+        m_settings.clippingShapeFit);
+    ini.SetLongValue(
+        "Experimental",
+        "UnknownShoeShapeFitStrength",
+        m_settings.clippingShapeFitStrength);
     ini.SetValue("General", "Language", m_settings.language.c_str());
     ini.SetValue("General", "PreferredProfile", m_settings.preferredProfile.c_str());
     ini.SetValue("General", "UnknownShoeStrategy",
@@ -1936,10 +2075,43 @@ auto Manager::SaveClippingTuningLocked() -> bool
 {
     json shoes = json::object();
     for (const auto& [key, tuning] : m_clippingTuning) {
+        const auto shapeFit = m_shapeFitTuning.find(key);
+        const auto fitShape =
+            shapeFit != m_shapeFitTuning.end() ?
+            shapeFit->second.enabled :
+            tuning.fitShape;
+        const auto fitStrength =
+            shapeFit != m_shapeFitTuning.end() ?
+            shapeFit->second.strength :
+            tuning.fitStrength;
         shoes[key] = {
             { "surfaceStrength", tuning.surfaceStrength },
             { "toeStrength", tuning.toeStrength },
-            { "islandCleanup", tuning.islandCleanup }
+            { "islandCleanup", tuning.islandCleanup },
+            { "surfaceCurveVersion", tuning.surfaceCurveVersion },
+            // Kept as compatibility data. The authoritative separate record
+            // lives in shape-fit-tuning.json and overrides these values.
+            { "fitShape", fitShape },
+            { "fitStrength", fitStrength }
+        };
+    }
+    const json root{
+        { "schemaVersion", 2 },
+        { "surfaceCurveVersion", CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion },
+        { "shoes", std::move(shoes) }
+    };
+    std::string output = root.dump(2);
+    output += '\n';
+    return WriteTextAtomic(ConfigPath(kClippingTuningFile), output, true);
+}
+
+auto Manager::SaveShapeFitTuningLocked() -> bool
+{
+    json shoes = json::object();
+    for (const auto& [key, tuning] : m_shapeFitTuning) {
+        shoes[key] = {
+            { "enabled", tuning.enabled },
+            { "strength", tuning.strength }
         };
     }
     const json root{
@@ -1948,7 +2120,7 @@ auto Manager::SaveClippingTuningLocked() -> bool
     };
     std::string output = root.dump(2);
     output += '\n';
-    return WriteTextAtomic(ConfigPath(kClippingTuningFile), output, true);
+    return WriteTextAtomic(ConfigPath(kShapeFitTuningFile), output, true);
 }
 
 auto Manager::SaveBarefootAngleLocked() -> bool
@@ -2584,15 +2756,29 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     ClippingTuning clippingTuning{
         ClampClippingStrength(settings.clippingSurfaceStrength),
         ClampClippingStrength(settings.clippingToeStrength),
-        settings.clippingIslandCleanup
+        settings.clippingIslandCleanup,
+        settings.clippingShapeFit,
+        ClampShapeFitStrength(settings.clippingShapeFitStrength),
+        settings.clippingSurfaceCurveVersion
     };
     bool clippingTuningSaved = false;
+    ShapeFitTuning shapeFitTuning{
+        clippingTuning.fitShape,
+        clippingTuning.fitStrength
+    };
+    bool shapeFitTuningSaved = false;
     if (!shoeIdentity.normalizedKey.empty()) {
         std::scoped_lock lock{m_mutex};
         if (const auto iter = m_clippingTuning.find(shoeIdentity.normalizedKey);
             iter != m_clippingTuning.end()) {
             clippingTuning = iter->second;
             clippingTuningSaved = true;
+        }
+        if (const auto iter =
+                m_shapeFitTuning.find(shoeIdentity.normalizedKey);
+            iter != m_shapeFitTuning.end()) {
+            shapeFitTuning = iter->second;
+            shapeFitTuningSaved = true;
         }
     }
 
@@ -2619,13 +2805,22 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     snapshot.clippingSurfaceStrength = clippingTuning.surfaceStrength;
     snapshot.clippingToeStrength = clippingTuning.toeStrength;
     snapshot.clippingIslandCleanup = clippingTuning.islandCleanup;
+    snapshot.clippingSurfaceCurveVersion =
+        clippingTuning.surfaceCurveVersion;
+    snapshot.clippingShapeFit = shapeFitTuning.enabled;
+    snapshot.clippingShapeFitStrength = shapeFitTuning.strength;
     snapshot.clippingTuningSaved = clippingTuningSaved;
+    snapshot.shapeFitTuningSaved = shapeFitTuningSaved;
     snapshot.barefootTuningSaved = barefootTuningSaved;
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
     Clipping::Runtime::GetSingleton().SetTuning(
         clippingTuning.surfaceStrength,
         clippingTuning.toeStrength,
-        clippingTuning.islandCleanup);
+        clippingTuning.islandCleanup,
+        clippingTuning.surfaceCurveVersion);
+    Clipping::Runtime::GetSingleton().SetShapeFitTuning(
+        shapeFitTuning.enabled,
+        shapeFitTuning.strength);
 #endif
     snapshot.source = resolution.source;
     snapshot.sourceDetail = resolution.detail;
@@ -3072,9 +3267,98 @@ void Manager::RegisterCurrent()
     }
 }
 
-void Manager::SaveCurrent()
+void Manager::AutoFitCurrent(const int a_strength)
 {
-    QueueTask([this]() {
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    const auto strength = ClampShapeFitStrength(a_strength);
+    QueueTask([this, strength]() {
+        bool valid = false;
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            valid =
+                m_snapshot.dataValid &&
+                !m_snapshot.legacyConflict &&
+                m_snapshot.profileVerified &&
+                !m_snapshot.previewStateStale &&
+                !m_snapshot.shoeKey.empty() &&
+                !m_settings.safeUninstallMode &&
+                strength > 0;
+            if (valid) {
+                const auto previousSettings = m_settings;
+                const auto shoeKey =
+                    CaseFoldAscii(NormalizeFormKey(m_snapshot.shoeKey));
+                std::optional<ShapeFitTuning> previousTuning;
+                if (const auto iter = m_shapeFitTuning.find(shoeKey);
+                    iter != m_shapeFitTuning.end()) {
+                    previousTuning = iter->second;
+                }
+                m_settings.shapeFitExperiment = true;
+                m_settings.clippingShapeFit = true;
+                m_shapeFitTuning[shoeKey] = ShapeFitTuning{
+                    true,
+                    strength
+                };
+                const auto tuningSaved = SaveShapeFitTuningLocked();
+                const auto settingsSaved =
+                    tuningSaved && SaveSettingsLocked();
+                saved = tuningSaved && settingsSaved;
+                if (saved) {
+                    m_snapshot.clippingShapeFit = true;
+                    m_snapshot.clippingShapeFitStrength = strength;
+                    m_snapshot.shapeFitTuningSaved = true;
+                } else {
+                    m_settings = previousSettings;
+                    if (previousTuning.has_value()) {
+                        m_shapeFitTuning[shoeKey] = *previousTuning;
+                    } else {
+                        m_shapeFitTuning.erase(shoeKey);
+                    }
+                    (void)SaveSettingsLocked();
+                    if (tuningSaved) {
+                        (void)SaveShapeFitTuningLocked();
+                    }
+                }
+            }
+        }
+        if (!valid) {
+            AppendActivity(Localization::Tr("activity.auto_fit_unavailable"));
+            return;
+        }
+        if (!saved) {
+            AppendActivity(Localization::Tr(
+                "activity.auto_fit_requested_save_failed"));
+            return;
+        }
+        auto& runtime = Clipping::Runtime::GetSingleton();
+        runtime.SetShapeFitTuning(true, strength);
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+                runtime.RequestEvaluation(
+                    "shape_fit_tuning_changed");
+#endif
+        runtime.RequestEvaluation("auto_fit_button");
+        AppendActivity(
+            Localization::Tr("activity.auto_fit_requested"));
+    });
+#else
+    (void)a_strength;
+    RegisterCurrent();
+#endif
+}
+
+auto Manager::SaveCurrent() -> std::uint64_t
+{
+    const auto requestId = m_saveRequestSequence.fetch_add(1U) + 1U;
+    if (SKSE::GetTaskInterface() == nullptr) {
+        m_saveSucceeded.store(false, std::memory_order_release);
+        m_saveCompletedSequence.store(
+            requestId,
+            std::memory_order_release);
+        return requestId;
+    }
+    QueueTask([this, requestId]() {
+        bool succeeded = false;
+        [&]() {
         if (!NormalMorphWritesAllowed()) {
             AppendActivity(Localization::Tr("activity.feature_blocked.candidate_runtime"));
             return;
@@ -3199,6 +3483,7 @@ void Manager::SaveCurrent()
                     record.channels.size()) :
                 Localization::Tr("activity.save_barefoot_angle_failed"));
             if (saved) {
+                succeeded = true;
                 RequestApply("reason.apply_after_save");
             }
             return;
@@ -3292,8 +3577,36 @@ void Manager::SaveCurrent()
         } else {
             AppendActivity(Localization::Tr("activity.save_override_failed"));
         }
-        RequestApply("reason.apply_after_save");
+        if (saved) {
+            succeeded = true;
+            RequestApply("reason.apply_after_save");
+        }
+        }();
+        m_saveSucceeded.store(succeeded, std::memory_order_release);
+        m_saveCompletedSequence.store(
+            requestId,
+            std::memory_order_release);
     });
+    return requestId;
+}
+
+auto Manager::GetSaveResult(
+    const std::uint64_t a_requestId,
+    bool& a_succeeded) const -> bool
+{
+    if (a_requestId == 0) {
+        a_succeeded = false;
+        return false;
+    }
+    const auto completed =
+        m_saveCompletedSequence.load(std::memory_order_acquire);
+    if (completed < a_requestId) {
+        a_succeeded = false;
+        return false;
+    }
+    a_succeeded =
+        m_saveSucceeded.load(std::memory_order_acquire);
+    return true;
 }
 
 void Manager::RestoreBuiltin()
@@ -3406,6 +3719,9 @@ void Manager::SetSetting(SettingId a_setting, bool a_value)
                         loggerPtr->set_level(a_value ? spdlog::level::debug : spdlog::level::info);
                     }
                     break;
+                case SettingId::kShapeFitExperiment:
+                    m_settings.shapeFitExperiment = a_value;
+                    break;
                 case SettingId::kClippingExperiment:
                     m_settings.clippingExperiment = a_value;
                     break;
@@ -3421,10 +3737,10 @@ void Manager::SetSetting(SettingId a_setting, bool a_value)
                   : "activity.settings_save_failed"));
         RequestApply("reason.settings_changed");
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-        if (a_setting == SettingId::kClippingExperiment && !a_value) {
-            Clipping::Runtime::GetSingleton().OnDisable("disabled_in_menu");
-        } else if (a_setting == SettingId::kClippingExperiment) {
-            Clipping::Runtime::GetSingleton().RequestEvaluation("enabled_in_menu");
+        if (a_setting == SettingId::kShapeFitExperiment ||
+            a_setting == SettingId::kClippingExperiment) {
+            Clipping::Runtime::GetSingleton().RequestEvaluation(
+                a_value ? "feature_enabled_in_menu" : "feature_disabled_in_menu");
         } else {
             Clipping::Runtime::GetSingleton().RequestEvaluation("settings_changed");
         }
@@ -3444,23 +3760,50 @@ void Manager::SetClippingTuning(
     }
     const auto surfaceStrength = ClampClippingStrength(a_surfaceStrength);
     const auto toeStrength = ClampClippingStrength(a_toeStrength);
-    QueueTask([this, shoeKey, surfaceStrength, toeStrength, a_islandCleanup]() {
+    QueueTask([this,
+               shoeKey,
+               surfaceStrength,
+               toeStrength,
+               a_islandCleanup]() {
         bool saved = false;
         bool currentShoe = false;
         {
             std::scoped_lock lock{m_mutex};
-            m_clippingTuning[shoeKey] = ClippingTuning{
+            std::optional<ClippingTuning> previous;
+            if (const auto iter = m_clippingTuning.find(shoeKey);
+                iter != m_clippingTuning.end()) {
+                previous = iter->second;
+            }
+            ClippingTuning tuning{
                 surfaceStrength,
                 toeStrength,
-                a_islandCleanup
+                a_islandCleanup,
+                m_snapshot.clippingShapeFit,
+                m_snapshot.clippingShapeFitStrength,
+                kUnknownShoeClippingSurfaceCurveVersion
             };
+            if (const auto iter = m_clippingTuning.find(shoeKey);
+                iter != m_clippingTuning.end()) {
+                tuning.fitShape = iter->second.fitShape;
+                tuning.fitStrength = iter->second.fitStrength;
+            }
+            m_clippingTuning[shoeKey] = tuning;
             saved = SaveClippingTuningLocked();
-            if (CaseFoldAscii(NormalizeFormKey(m_snapshot.shoeKey)) == shoeKey) {
+            if (saved &&
+                CaseFoldAscii(NormalizeFormKey(m_snapshot.shoeKey)) == shoeKey) {
                 m_snapshot.clippingSurfaceStrength = surfaceStrength;
                 m_snapshot.clippingToeStrength = toeStrength;
                 m_snapshot.clippingIslandCleanup = a_islandCleanup;
+                m_snapshot.clippingSurfaceCurveVersion =
+                    kUnknownShoeClippingSurfaceCurveVersion;
                 m_snapshot.clippingTuningSaved = true;
                 currentShoe = true;
+            } else if (!saved) {
+                if (previous.has_value()) {
+                    m_clippingTuning[shoeKey] = std::move(*previous);
+                } else {
+                    m_clippingTuning.erase(shoeKey);
+                }
             }
         }
         const auto islandCleanupLabel = Localization::Tr(
@@ -3474,8 +3817,69 @@ void Manager::SetClippingTuning(
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         if (currentShoe) {
             auto& runtime = Clipping::Runtime::GetSingleton();
-            runtime.SetTuning(surfaceStrength, toeStrength, a_islandCleanup);
+            runtime.SetTuning(
+                surfaceStrength,
+                toeStrength,
+                a_islandCleanup,
+                kUnknownShoeClippingSurfaceCurveVersion);
             runtime.RequestEvaluation("clipping_tuning_changed");
+        }
+#endif
+    });
+}
+
+void Manager::SetShapeFitTuning(
+    const std::string_view a_shoeKey,
+    const bool a_enabled,
+    const int a_strength)
+{
+    const auto shoeKey = CaseFoldAscii(NormalizeFormKey(a_shoeKey));
+    if (shoeKey.empty()) {
+        return;
+    }
+    const auto strength = ClampShapeFitStrength(a_strength);
+    const bool effectiveEnabled = a_enabled && strength > 0;
+    QueueTask([this, shoeKey, effectiveEnabled, strength]() {
+        bool saved = false;
+        bool currentShoe = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            std::optional<ShapeFitTuning> previous;
+            if (const auto iter = m_shapeFitTuning.find(shoeKey);
+                iter != m_shapeFitTuning.end()) {
+                previous = iter->second;
+            }
+            m_shapeFitTuning[shoeKey] = ShapeFitTuning{
+                effectiveEnabled,
+                strength
+            };
+            saved = SaveShapeFitTuningLocked();
+            if (saved &&
+                CaseFoldAscii(NormalizeFormKey(m_snapshot.shoeKey)) == shoeKey) {
+                m_snapshot.clippingShapeFit = effectiveEnabled;
+                m_snapshot.clippingShapeFitStrength = strength;
+                m_snapshot.shapeFitTuningSaved = true;
+                currentShoe = true;
+            } else if (!saved) {
+                if (previous.has_value()) {
+                    m_shapeFitTuning[shoeKey] = std::move(*previous);
+                } else {
+                    m_shapeFitTuning.erase(shoeKey);
+                }
+            }
+        }
+        const auto enabledLabel = Localization::Tr(
+            effectiveEnabled ? "common.yes" : "common.no");
+        AppendActivity(Localization::Format(
+            saved ? "activity.shape_fit_tuning_changed"
+                  : "activity.shape_fit_tuning_save_failed",
+            enabledLabel,
+            strength));
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (currentShoe) {
+            auto& runtime = Clipping::Runtime::GetSingleton();
+            runtime.SetShapeFitTuning(effectiveEnabled, strength);
+            runtime.RequestEvaluation("shape_fit_tuning_changed");
         }
 #endif
     });

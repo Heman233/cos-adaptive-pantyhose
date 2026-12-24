@@ -25,6 +25,8 @@ namespace CosAdaptive::Clipping
 
 	struct PlannerConfig
 	{
+		bool surfaceEnabled{ true };
+		bool toeEnabled{ true };
 		float maxCoverDistance{ 1.0F };
 		float cellSize{ 1.0F };
 		float minimumNormalAlignment{ 0.5F };
@@ -43,8 +45,13 @@ namespace CosAdaptive::Clipping
 		std::uint32_t envelopeOverflowRings{ 0 };
 		float surfaceOverflowDistance{ 0.0F };
 		std::uint32_t surfaceOverflowRings{ 0 };
+		float surfaceOverflowMinimumNormalAlignment{ 0.75F };
+		std::size_t surfaceOverflowMaxVerticesPerSeed{ 12 };
+		std::size_t surfaceOverflowMaxVerticesPerSeedMultiplier{ 2 };
+		std::size_t surfaceOverflowMaxVerticesTotal{ 64 };
 		float islandCleanupDistance{ 0.0F };
 		std::uint32_t maxIslandCleanupTriangles{ 0 };
+		std::uint32_t bridgeCleanupErosionRings{ 2 };
 	};
 
 	enum class PlanStatus : std::uint8_t
@@ -70,8 +77,21 @@ namespace CosAdaptive::Clipping
 		std::size_t toeExtendedVertices{};
 		std::size_t envelopeExtendedVertices{};
 		std::size_t surfaceExtendedVertices{};
+		std::size_t surfaceSeedComponents{};
+		std::size_t surfaceSeedVertices{};
+		std::size_t surfaceCapHits{};
+		std::size_t surfaceDirectVertices{};
+		std::size_t surfaceEdgeVertices{};
+		std::size_t surfaceDirectTriangles{};
+		std::size_t surfaceEdgeTriangles{};
+		std::size_t toeDirectVertices{};
+		std::size_t toeEdgeVertices{};
+		std::size_t toeDirectTriangles{};
+		std::size_t toeEdgeTriangles{};
 		std::size_t islandCleanupVertices{};
 		std::size_t islandCleanupTriangles{};
+		std::size_t bridgeCleanupVertices{};
+		std::size_t bridgeCleanupTriangles{};
 	};
 
 	struct PlanResult
@@ -89,6 +109,11 @@ namespace CosAdaptive::Clipping
 		std::vector<std::uint16_t>& a_destination);
 	[[nodiscard]] PlanResult PlanClipping(
 		const MeshView& a_stocking,
+		const MeshView& a_shoeSurface,
+		const PlannerConfig& a_config = {});
+	[[nodiscard]] std::size_t CountShapeFitShoePenetrations(
+		const MeshView& a_originalStocking,
+		const MeshView& a_fittedStocking,
 		const MeshView& a_shoeSurface,
 		const PlannerConfig& a_config = {});
 }

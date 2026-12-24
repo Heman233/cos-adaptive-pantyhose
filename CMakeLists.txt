@@ -52,6 +52,13 @@ set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/OverrideScope.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/RuntimePolicy.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClipPlanner.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClipMaskStore.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClippingRuntime.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/MaskPainterMath.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/TuningCurve.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/VertexCodec.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeShapeFit/ShapeFitPlanner.h"
 )
 set(COS_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/CosAdaptiveVersion.h")
 set(COS_LOCALIZATION_DEFAULTS_HEADER
@@ -150,6 +157,13 @@ endif()
 if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS OR COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
     add_library(cos_unknown_shoe_clipping_core STATIC
         src/UnknownShoeClipping/ClipPlanner.cpp
+        src/UnknownShoeClipping/ClipPlanner.h
+        src/UnknownShoeClipping/ClipMaskStore.cpp
+        src/UnknownShoeClipping/ClipMaskStore.h
+        src/UnknownShoeClipping/MaskPainterMath.cpp
+        src/UnknownShoeClipping/MaskPainterMath.h
+        src/UnknownShoeShapeFit/ShapeFitPlanner.cpp
+        src/UnknownShoeShapeFit/ShapeFitPlanner.h
     )
     target_compile_features(cos_unknown_shoe_clipping_core PUBLIC cxx_std_23)
     target_compile_options(cos_unknown_shoe_clipping_core PRIVATE
@@ -161,6 +175,9 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS OR COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNT
         /DWIN32_LEAN_AND_MEAN
     )
     target_include_directories(cos_unknown_shoe_clipping_core PUBLIC src)
+    target_link_libraries(cos_unknown_shoe_clipping_core PUBLIC
+        nlohmann_json::nlohmann_json
+    )
 endif()
 
 if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS)
@@ -183,6 +200,46 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS)
     add_test(
         NAME cos_unknown_shoe_clipping_tests
         COMMAND cos_unknown_shoe_clipping_tests
+    )
+
+    add_executable(cos_unknown_shoe_shape_fit_tests
+        tests/native/unknown_shoe_shape_fit_tests.cpp
+    )
+    target_compile_features(cos_unknown_shoe_shape_fit_tests PRIVATE cxx_std_23)
+    target_compile_options(cos_unknown_shoe_shape_fit_tests PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_link_libraries(cos_unknown_shoe_shape_fit_tests PRIVATE
+        cos_unknown_shoe_clipping_core
+    )
+    add_test(
+        NAME cos_unknown_shoe_shape_fit_tests
+        COMMAND cos_unknown_shoe_shape_fit_tests
+    )
+
+    add_executable(cos_clip_mask_painter_tests
+        tests/native/clip_mask_painter_tests.cpp
+    )
+    target_compile_features(cos_clip_mask_painter_tests PRIVATE cxx_std_23)
+    target_compile_options(cos_clip_mask_painter_tests PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_link_libraries(cos_clip_mask_painter_tests PRIVATE
+        cos_unknown_shoe_clipping_core
+    )
+    add_test(
+        NAME cos_clip_mask_painter_tests
+        COMMAND cos_clip_mask_painter_tests
     )
 
     add_executable(cos_clipping_planner_probe

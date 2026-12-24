@@ -24,8 +24,15 @@
 #include "Localization.h"
 #include "MenuFrameworkCompatibility.h"
 
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+#include "UnknownShoeClipping/ClippingRuntime.h"
+#include "UnknownShoeClipping/MaskPainterMath.h"
+#endif
+
 #include <SKSEMenuFramework.h>
+#include <cstdio>
 #include <cstdarg>
+#include <limits>
 
 namespace {
 
@@ -41,6 +48,112 @@ CosAdaptive::MenuFrameworkCompatibility::Capabilities g_frameworkCapabilities;
 std::string g_lastFrameworkStatus;
 std::string g_sectionPath;
 std::vector<std::pair<std::string, std::string>> g_tabPaths;
+
+struct UiDraftState {
+    std::string morphEditorKey;
+    std::vector<float> morphEditorValues;
+    bool morphEditorPending = false;
+    bool morphEditorAwaitingPreview = false;
+    bool morphDirty = false;
+
+    std::string shapeFitShoeKey;
+    int committedShapeFitStrength = -1;
+    bool committedShapeFitEnabled = false;
+    float pendingShapeFitStrength =
+        static_cast<float>(CosAdaptive::kUnknownShoeShapeFitStrengthDefault);
+    bool shapeFitDirty = false;
+
+    std::string clippingShoeKey;
+    int committedSurfaceStrength = -1;
+    int committedToeStrength = -1;
+    bool committedIslandCleanup = false;
+    std::uint32_t committedSurfaceCurveVersion =
+        CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion;
+    float pendingSurfaceStrength = static_cast<float>(
+        CosAdaptive::kUnknownShoeClippingSurfaceStrengthDefault);
+    float pendingToeStrength = static_cast<float>(
+        CosAdaptive::kUnknownShoeClippingToeStrengthDefault);
+    bool pendingIslandCleanup = false;
+    bool clippingDirty = false;
+
+    bool runtimeShapeApplied = false;
+    bool runtimeClippingApplied = false;
+    bool safeUninstallMode = false;
+    bool profileSwitchGuard = false;
+    std::uint64_t pendingSaveRequest = 0;
+    bool saveFailed = false;
+
+    [[nodiscard]] auto HasUnsavedDraft() const -> bool {
+        return morphDirty ||
+               shapeFitDirty ||
+               clippingDirty ||
+               pendingSaveRequest != 0;
+    }
+};
+
+UiDraftState g_ui;
+
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+struct PainterPartDraft {
+    std::vector<std::uint8_t> hidden;
+    std::vector<std::uint8_t> keepVisible;
+    std::vector<std::vector<std::uint8_t>> undoHidden;
+    std::vector<std::vector<std::uint8_t>> undoKeepVisible;
+    bool dirty = false;
+};
+
+struct ClipPainterUi {
+    enum class Phase {
+        idle,
+        loading,
+        ready,
+        failed,
+    };
+    enum class HintState {
+        idle,
+        calculating,
+        ready,
+        failed,
+        stale,
+    };
+
+    bool open = false;
+    Phase phase = Phase::idle;
+    HintState hintState = HintState::idle;
+    std::uint64_t loadRequest = 0;
+    std::uint64_t hintRequest = 0;
+    std::uint64_t saveRequest = 0;
+    bool saving = false;
+    std::string message;
+    std::shared_ptr<const CosAdaptive::Clipping::MaskPainterSession> session;
+    std::vector<PainterPartDraft> drafts;
+    std::vector<std::vector<std::uint8_t>> suggestedHidden;
+    std::vector<std::vector<std::array<std::uint32_t, 2>>> partFeatureEdges;
+    std::vector<std::array<std::uint32_t, 2>> shoeFeatureEdges;
+    int selectedPart = 0;
+    float brushPixels = 24.0F;
+    bool restoreBrush = false;
+    bool showHidden = true;
+    bool showStockingOutline = true;
+    bool showShoeOutline = true;
+    bool showHint = true;
+    bool showShoe = true;
+    bool shoeWireframe = false;
+    float shoeAlpha = 0.24F;
+    float yaw = 0.0F;
+    float pitch = 0.12F;
+    float distance = 180.0F;
+    float modelRadius = 60.0F;
+    CosAdaptive::Clipping::Vec3 baseCenter;
+    CosAdaptive::Clipping::Vec3 pan;
+    bool painting = false;
+    ImGuiMCP::ImVec2 lastMouse{ 0.0F, 0.0F };
+    CosAdaptive::Clipping::Vec3 lastCameraRight;
+    CosAdaptive::Clipping::Vec3 lastCameraUp;
+};
+
+ClipPainterUi g_painter;
+#endif
 
 auto LowerCopy(std::string_view a_value) -> std::string
 {
@@ -193,6 +306,10 @@ auto CompactButtonWidth(std::string_view a_label) -> float
 {
     const auto* style = ImGuiMCP::GetStyle();
     const auto horizontalPadding = style->FramePadding.x + 3.0F;
+    if (const auto idSeparator = a_label.find("##");
+        idSeparator != std::string_view::npos) {
+        a_label = a_label.substr(0, idSeparator);
+    }
     return ImGuiMCP::CalcTextSize(
                a_label.data(),
                a_label.data() + a_label.size())
@@ -235,6 +352,90 @@ auto DrawCompactButton(ActionFlow& a_flow,
         ShowWrappedTooltip(a_tooltip);
     }
     return clicked && a_enabled;
+}
+
+void DrawStrengthLabel(std::string_view a_id,
+                       std::string_view a_label,
+                       int a_value)
+{
+    const auto tableFlags =
+        ImGuiMCP::ImGuiTableFlags_SizingStretchProp |
+        ImGuiMCP::ImGuiTableFlags_NoSavedSettings;
+    if (ImGuiMCP::BeginTable(
+            std::string{a_id}.c_str(),
+            2,
+            tableFlags)) {
+        ImGuiMCP::TableSetupColumn(
+            "##strength-label",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.0F);
+        ImGuiMCP::TableSetupColumn(
+            "##strength-value",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthFixed,
+            112.0F);
+        ImGuiMCP::TableNextRow();
+        ImGuiMCP::TableSetColumnIndex(0);
+        TextWrappedUnformatted(a_label);
+        ImGuiMCP::TableSetColumnIndex(1);
+        const auto suffix = a_value == 0
+                                ? std::format(" · {}", L("common.off"))
+                                : std::string{};
+        ImGuiMCP::Text("%d%%%s", a_value, suffix.c_str());
+        ImGuiMCP::EndTable();
+    }
+}
+
+auto DrawLabeledSlider(const char* a_id,
+                       std::string_view a_label,
+                       float* a_value,
+                       float a_min,
+                       float a_max,
+                       const char* a_value_format) -> bool
+{
+    const auto tableId = std::format("{}-label", a_id);
+    const auto tableFlags =
+        ImGuiMCP::ImGuiTableFlags_SizingStretchProp |
+        ImGuiMCP::ImGuiTableFlags_NoSavedSettings;
+    if (ImGuiMCP::BeginTable(tableId.c_str(), 2, tableFlags)) {
+        ImGuiMCP::TableSetupColumn(
+            "##slider-label",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
+            1.0F);
+        ImGuiMCP::TableSetupColumn(
+            "##slider-value",
+            ImGuiMCP::ImGuiTableColumnFlags_WidthFixed,
+            112.0F);
+        ImGuiMCP::TableNextRow();
+        ImGuiMCP::TableSetColumnIndex(0);
+        TextWrappedUnformatted(a_label);
+        ImGuiMCP::TableSetColumnIndex(1);
+        char valueText[64]{};
+        std::snprintf(
+            valueText,
+            sizeof(valueText),
+            a_value_format,
+            static_cast<double>(*a_value));
+        const std::string_view valueView{ valueText };
+        const auto valueWidth = ImGuiMCP::CalcTextSize(
+                                    valueView.data(),
+                                    valueView.data() + valueView.size())
+                                    .x;
+        const auto room = ImGuiMCP::GetContentRegionAvail().x;
+        if (room > valueWidth) {
+            ImGuiMCP::SetCursorPosX(
+                ImGuiMCP::GetCursorPosX() + room - valueWidth);
+        }
+        ImGuiMCP::Text("%s", valueText);
+        ImGuiMCP::EndTable();
+    }
+    ImGuiMCP::SetNextItemWidth(
+        std::max(120.0F, ImGuiMCP::GetContentRegionAvail().x));
+    return ImGuiMCP::SliderFloat(
+        a_id,
+        a_value,
+        a_min,
+        a_max,
+        a_value_format);
 }
 
 auto ChannelDisplayName(std::string_view a_name) -> std::string
@@ -313,6 +514,24 @@ void CloseMainWindow()
     if (auto* window = CosAdaptive::MenuFrameworkCompatibility::GetMainWindow();
         window != nullptr) {
         window->IsOpen.store(false);
+    }
+}
+
+void PollPendingMorphSave(Manager& a_manager)
+{
+    if (g_ui.pendingSaveRequest == 0) {
+        return;
+    }
+    bool succeeded = false;
+    if (!a_manager.GetSaveResult(
+            g_ui.pendingSaveRequest,
+            succeeded)) {
+        return;
+    }
+    g_ui.pendingSaveRequest = 0;
+    g_ui.saveFailed = !succeeded;
+    if (succeeded) {
+        CloseMainWindow();
     }
 }
 
@@ -458,175 +677,1476 @@ void DrawStatusHeader(const Snapshot& a_snapshot)
 }
 
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+void ResetClipPainter(const bool a_closeRuntime)
+{
+    if (a_closeRuntime) {
+        CosAdaptive::Clipping::Runtime::GetSingleton().CloseMaskPainter();
+    }
+    g_painter = ClipPainterUi{};
+}
+
+void BeginClipPainter()
+{
+    g_painter = ClipPainterUi{};
+    g_painter.open = true;
+    g_painter.phase = ClipPainterUi::Phase::loading;
+    g_painter.message = L("mask_painter.loading");
+    g_painter.loadRequest =
+        CosAdaptive::Clipping::Runtime::GetSingleton().RequestMaskPainter();
+}
+
+void InitializeClipPainter(
+    const std::shared_ptr<const CosAdaptive::Clipping::MaskPainterSession>&
+        a_session)
+{
+    g_painter.session = a_session;
+    g_painter.drafts.resize(a_session->parts.size());
+    g_painter.suggestedHidden.resize(a_session->parts.size());
+    g_painter.partFeatureEdges.resize(a_session->parts.size());
+    auto bestPart = 0;
+    std::size_t bestScore = 0;
+    for (std::size_t index = 0; index < a_session->parts.size(); ++index) {
+        const auto& part = a_session->parts[index];
+        auto& draft = g_painter.drafts[index];
+        draft.hidden.assign(part.triangles.size(), 0);
+        draft.keepVisible.assign(part.triangles.size(), 0);
+        g_painter.suggestedHidden[index].assign(
+            part.triangles.size(),
+            0);
+        g_painter.partFeatureEdges[index] =
+            CosAdaptive::Clipping::BuildFeatureEdges(
+                part.vertices,
+                part.triangles,
+                0.88F);
+        for (const auto triangle : part.savedHidden) {
+            if (triangle < draft.hidden.size()) {
+                draft.hidden[triangle] = 1;
+            }
+        }
+        for (const auto triangle : part.savedKeepVisible) {
+            if (triangle < draft.keepVisible.size()) {
+                draft.keepVisible[triangle] = 1;
+            }
+        }
+        const auto score =
+            part.savedHidden.size() +
+            static_cast<std::size_t>(
+                std::ranges::count(part.autoHidden, std::uint8_t{1}));
+        if (score > bestScore) {
+            bestScore = score;
+            bestPart = static_cast<int>(index);
+        }
+    }
+    g_painter.shoeFeatureEdges =
+        CosAdaptive::Clipping::BuildFeatureEdges(
+            a_session->shoeVertices,
+            a_session->shoeTriangles,
+            0.88F);
+    g_painter.selectedPart = bestPart;
+
+    constexpr auto kLarge = std::numeric_limits<float>::max();
+    CosAdaptive::Clipping::Vec3 low{ kLarge, kLarge, kLarge };
+    CosAdaptive::Clipping::Vec3 high{ -kLarge, -kLarge, -kLarge };
+    const auto includeVertices =
+        [&](const std::vector<CosAdaptive::Clipping::Vec3>& a_vertices) {
+            for (const auto& vertex : a_vertices) {
+                low.x = std::min(low.x, vertex.x);
+                low.y = std::min(low.y, vertex.y);
+                low.z = std::min(low.z, vertex.z);
+                high.x = std::max(high.x, vertex.x);
+                high.y = std::max(high.y, vertex.y);
+                high.z = std::max(high.z, vertex.z);
+            }
+        };
+    for (const auto& part : a_session->parts) {
+        includeVertices(part.vertices);
+    }
+    includeVertices(a_session->shoeVertices);
+    g_painter.baseCenter = {
+        (low.x + high.x) * 0.5F,
+        (low.y + high.y) * 0.5F,
+        (low.z + high.z) * 0.5F
+    };
+    const auto extent = std::max({
+        high.x - low.x,
+        high.y - low.y,
+        high.z - low.z,
+        1.0F
+    });
+    g_painter.modelRadius = std::max(1.0F, extent * 0.5F);
+    g_painter.distance = extent * 2.6F;
+    g_painter.yaw = 0.0F;
+    g_painter.pitch = 0.12F;
+    g_painter.pan = {};
+    g_painter.phase = ClipPainterUi::Phase::ready;
+    g_painter.hintState = ClipPainterUi::HintState::idle;
+    g_painter.hintRequest = 0;
+    g_painter.message.clear();
+}
+
+void DrawClipMaskPainterPage(Manager& a_manager)
+{
+    auto& runtime = CosAdaptive::Clipping::Runtime::GetSingleton();
+    const auto settings = a_manager.GetSettings();
+    const auto snapshot = a_manager.GetSnapshot();
+    if (settings.safeUninstallMode) {
+        ResetClipPainter(true);
+        return;
+    }
+
+    if (g_painter.phase == ClipPainterUi::Phase::loading) {
+        const auto result =
+            runtime.GetMaskPainterResult(g_painter.loadRequest);
+        if (!result.complete) {
+            TextDisabledWrapped("%s", L("mask_painter.loading").c_str());
+        } else if (!result.succeeded || result.session == nullptr) {
+            g_painter.phase = ClipPainterUi::Phase::failed;
+            g_painter.message =
+                result.message.empty() ?
+                    L("mask_painter.load_failed") :
+                    result.message;
+        } else {
+            InitializeClipPainter(result.session);
+        }
+    }
+
+    TextWrappedUnformatted(L("mask_painter.title"));
+    if (g_painter.phase != ClipPainterUi::Phase::ready) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.55F, 0.30F, 1.0F),
+            "%s",
+            g_painter.message.c_str());
+        ActionFlow loadingActions;
+        if (DrawCompactButton(
+                loadingActions,
+                L("mask_painter.back"),
+                L("mask_painter.cancel_help"))) {
+            ResetClipPainter(true);
+        }
+        return;
+    }
+    if (g_painter.session == nullptr ||
+        g_painter.drafts.size() != g_painter.session->parts.size() ||
+        g_painter.selectedPart < 0 ||
+        g_painter.selectedPart >=
+            static_cast<int>(g_painter.session->parts.size())) {
+        ResetClipPainter(true);
+        return;
+    }
+    bool geometryChanged =
+        g_painter.session->profileId != snapshot.profileId ||
+        g_painter.session->stockingKey != snapshot.stockingKey ||
+        g_painter.session->shoeKey != snapshot.shoeKey ||
+        std::abs(
+            g_painter.session->heelElevation -
+            snapshot.heelElevation) > 0.0005F ||
+        g_painter.session->channels.size() !=
+            snapshot.channels.size();
+    if (!geometryChanged) {
+        for (const auto& captured : g_painter.session->channels) {
+            const auto current = std::ranges::find_if(
+                snapshot.channels,
+                [&](const auto& a_channel) {
+                    return a_channel.name == captured.first;
+                });
+            if (current == snapshot.channels.end() ||
+                std::abs(current->value - captured.second) >
+                    0.0005F) {
+                geometryChanged = true;
+                break;
+            }
+        }
+    }
+    if (geometryChanged &&
+        (g_painter.hintState == ClipPainterUi::HintState::ready ||
+         g_painter.hintState ==
+             ClipPainterUi::HintState::calculating)) {
+        g_painter.hintState = ClipPainterUi::HintState::stale;
+        g_painter.hintRequest = 0;
+        for (auto& partHint : g_painter.suggestedHidden) {
+            std::ranges::fill(partHint, std::uint8_t{0});
+        }
+    }
+
+    if (g_painter.saving) {
+        const auto result =
+            runtime.GetMaskPainterSaveResult(g_painter.saveRequest);
+        if (result.complete) {
+            g_painter.saving = false;
+            if (result.succeeded) {
+                ResetClipPainter(true);
+                return;
+            }
+            g_painter.message =
+                result.message.empty() ?
+                    L("mask_painter.save_failed") :
+                    result.message;
+        }
+    }
+    if (g_painter.hintState == ClipPainterUi::HintState::calculating) {
+        const auto result =
+            runtime.GetMaskPainterHintResult(g_painter.hintRequest);
+        if (result.complete) {
+            if (!result.succeeded ||
+                result.suggestedHidden.size() !=
+                    g_painter.session->parts.size()) {
+                g_painter.hintState = ClipPainterUi::HintState::failed;
+                g_painter.message =
+                    result.message.empty() ?
+                        L("mask_painter.hint_failed") :
+                        result.message;
+            } else {
+                for (std::size_t index = 0;
+                     index < result.suggestedHidden.size();
+                     ++index) {
+                    auto& suggested =
+                        g_painter.suggestedHidden[index];
+                    suggested.assign(
+                        g_painter.session->parts[index].triangles.size(),
+                        0);
+                    for (const auto triangle :
+                         result.suggestedHidden[index]) {
+                        if (triangle < suggested.size()) {
+                            suggested[triangle] = 1;
+                        }
+                    }
+                }
+                g_painter.hintState =
+                    ClipPainterUi::HintState::ready;
+                g_painter.message.clear();
+            }
+        }
+    }
+
+    auto& part = g_painter.session->parts[
+        static_cast<std::size_t>(g_painter.selectedPart)];
+    auto& draft = g_painter.drafts[
+        static_cast<std::size_t>(g_painter.selectedPart)];
+    auto& suggested = g_painter.suggestedHidden[
+        static_cast<std::size_t>(g_painter.selectedPart)];
+
+    ActionFlow topActions;
+    ImGuiMCP::PushStyleColor(
+        ImGuiMCP::ImGuiCol_Button,
+        ImGuiMCP::ImVec4(0.14F, 0.39F, 0.64F, 1.0F));
+    if (DrawCompactButton(
+            topActions,
+            L("mask_painter.save_apply"),
+            L("mask_painter.save_apply_help"),
+            !g_painter.saving)) {
+        std::vector<CosAdaptive::Clipping::MaskPainterPartSave> parts;
+        parts.reserve(g_painter.drafts.size());
+        for (std::size_t index = 0;
+             index < g_painter.drafts.size();
+             ++index) {
+            const auto& source = g_painter.session->parts[index];
+            const auto& sourceDraft = g_painter.drafts[index];
+            CosAdaptive::Clipping::MaskPainterPartSave saved;
+            saved.shapeName = source.shapeName;
+            saved.topology = source.topology;
+            for (std::size_t triangle = 0;
+                 triangle < sourceDraft.hidden.size();
+                 ++triangle) {
+                if (sourceDraft.hidden[triangle]) {
+                    saved.hidden.push_back(
+                        static_cast<std::uint32_t>(triangle));
+                }
+                if (sourceDraft.keepVisible[triangle]) {
+                    saved.keepVisible.push_back(
+                        static_cast<std::uint32_t>(triangle));
+                }
+            }
+            parts.push_back(std::move(saved));
+        }
+        g_painter.saveRequest = runtime.SaveMaskPainter(
+            g_painter.loadRequest,
+            std::move(parts));
+        g_painter.saving = true;
+        g_painter.message = L("mask_painter.saving");
+    }
+    ImGuiMCP::PopStyleColor();
+    if (DrawCompactButton(
+            topActions,
+            L("mask_painter.undo"),
+            L("mask_painter.undo_help"),
+            !draft.undoHidden.empty() && !g_painter.saving)) {
+        draft.hidden = std::move(draft.undoHidden.back());
+        draft.keepVisible =
+            std::move(draft.undoKeepVisible.back());
+        draft.undoHidden.pop_back();
+        draft.undoKeepVisible.pop_back();
+        draft.dirty = true;
+    }
+    ImGuiMCP::PushStyleColor(
+        ImGuiMCP::ImGuiCol_Button,
+        ImGuiMCP::ImVec4(0.47F, 0.16F, 0.12F, 1.0F));
+    const auto clearManual = DrawCompactButton(
+        topActions,
+        L("mask_painter.clear_manual"),
+        L("mask_painter.clear_manual_help"),
+        !g_painter.saving);
+    ImGuiMCP::PopStyleColor();
+    if (clearManual) {
+        draft.undoHidden.push_back(draft.hidden);
+        draft.undoKeepVisible.push_back(draft.keepVisible);
+        std::ranges::fill(draft.hidden, 0);
+        std::ranges::fill(draft.keepVisible, 0);
+        draft.dirty = true;
+    }
+    if (DrawCompactButton(
+            topActions,
+            L("mask_painter.reset_view"),
+            L("mask_painter.reset_view_help"),
+            !g_painter.saving)) {
+        g_painter.yaw = 0.0F;
+        g_painter.pitch = 0.12F;
+        g_painter.pan = {};
+    }
+    if (DrawCompactButton(
+            topActions,
+            L("mask_painter.back"),
+            L("mask_painter.cancel_help"),
+            !g_painter.saving)) {
+        ResetClipPainter(true);
+        return;
+    }
+
+    if (!g_painter.message.empty()) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+            "%s",
+            g_painter.message.c_str());
+    }
+
+    ImGuiMCP::SeparatorText(L("mask_painter.hint_section").c_str());
+    ActionFlow hintActions;
+    const auto hintCalculating =
+        g_painter.hintState == ClipPainterUi::HintState::calculating;
+    const auto hintReady =
+        g_painter.hintState == ClipPainterUi::HintState::ready;
+    if (DrawCompactButton(
+            hintActions,
+            L(hintReady ?
+                  "mask_painter.recalculate_hint" :
+                  "mask_painter.calculate_hint"),
+            L("mask_painter.calculate_hint_help"),
+            !hintCalculating && !g_painter.saving)) {
+        g_painter.hintRequest = runtime.RequestMaskPainterHint(
+            g_painter.loadRequest);
+        g_painter.hintState =
+            ClipPainterUi::HintState::calculating;
+        std::ranges::fill(suggested, std::uint8_t{0});
+    }
+    ImGuiMCP::PushStyleColor(
+        ImGuiMCP::ImGuiCol_Button,
+        ImGuiMCP::ImVec4(0.52F, 0.31F, 0.08F, 1.0F));
+    const auto adoptHint = DrawCompactButton(
+        hintActions,
+        L("mask_painter.adopt_hint"),
+        L("mask_painter.adopt_hint_help"),
+        hintReady && !g_painter.saving);
+    ImGuiMCP::PopStyleColor();
+    if (adoptHint) {
+        bool changed = false;
+        for (std::size_t triangle = 0;
+             triangle < suggested.size() &&
+             triangle < draft.hidden.size() &&
+             triangle < draft.keepVisible.size();
+             ++triangle) {
+            if (!suggested[triangle] ||
+                draft.keepVisible[triangle]) {
+                continue;
+            }
+            if (!draft.hidden[triangle]) {
+                changed = true;
+                break;
+            }
+        }
+        if (changed) {
+            if (draft.undoHidden.size() >= 24) {
+                draft.undoHidden.erase(draft.undoHidden.begin());
+                draft.undoKeepVisible.erase(
+                    draft.undoKeepVisible.begin());
+            }
+            draft.undoHidden.push_back(draft.hidden);
+            draft.undoKeepVisible.push_back(draft.keepVisible);
+            for (std::size_t triangle = 0;
+                 triangle < suggested.size() &&
+                 triangle < draft.hidden.size() &&
+                 triangle < draft.keepVisible.size();
+                 ++triangle) {
+                if (suggested[triangle] &&
+                    !draft.keepVisible[triangle]) {
+                    draft.hidden[triangle] = 1;
+                }
+            }
+            draft.dirty = true;
+        }
+    }
+    const auto showHintLabel = std::format(
+        "{}##mask-painter-show-hint",
+        L("mask_painter.show_hint"));
+    ImGuiMCP::Checkbox(
+        showHintLabel.c_str(),
+        &g_painter.showHint);
+    const auto hintStateColor = [&]() {
+        switch (g_painter.hintState) {
+            case ClipPainterUi::HintState::calculating:
+                return ImGuiMCP::ImVec4(0.35F, 0.80F, 1.0F, 1.0F);
+            case ClipPainterUi::HintState::ready:
+                return ImGuiMCP::ImVec4(1.0F, 0.69F, 0.22F, 1.0F);
+            case ClipPainterUi::HintState::failed:
+            case ClipPainterUi::HintState::stale:
+                return ImGuiMCP::ImVec4(1.0F, 0.45F, 0.32F, 1.0F);
+            default:
+                return ImGuiMCP::ImVec4(0.68F, 0.68F, 0.68F, 1.0F);
+        }
+    }();
+    const auto hintStateKey = [&]() {
+        switch (g_painter.hintState) {
+            case ClipPainterUi::HintState::calculating:
+                return "mask_painter.hint_state_calculating";
+            case ClipPainterUi::HintState::ready:
+                return "mask_painter.hint_state_ready";
+            case ClipPainterUi::HintState::failed:
+                return "mask_painter.hint_state_failed";
+            case ClipPainterUi::HintState::stale:
+                return "mask_painter.hint_state_stale";
+            default:
+                return "mask_painter.hint_state_idle";
+        }
+    }();
+    TextColoredWrapped(
+        hintStateColor,
+        "%s",
+        L(hintStateKey).c_str());
+
+    ImGuiMCP::SeparatorText(L("mask_painter.brush_section").c_str());
+    ActionFlow brushModeActions;
+    ImGuiMCP::PushStyleColor(
+        ImGuiMCP::ImGuiCol_Button,
+        g_painter.restoreBrush ?
+            ImGuiMCP::ImVec4(0.27F, 0.27F, 0.27F, 1.0F) :
+            ImGuiMCP::ImVec4(0.59F, 0.15F, 0.12F, 1.0F));
+    const auto hideBrushPressed = DrawCompactButton(
+        brushModeActions,
+        L("mask_painter.hide_brush"),
+        L("mask_painter.hide_brush_help"),
+        !g_painter.saving);
+    ImGuiMCP::PopStyleColor();
+    if (hideBrushPressed) {
+        g_painter.restoreBrush = false;
+    }
+    ImGuiMCP::PushStyleColor(
+        ImGuiMCP::ImGuiCol_Button,
+        g_painter.restoreBrush ?
+            ImGuiMCP::ImVec4(0.12F, 0.49F, 0.23F, 1.0F) :
+            ImGuiMCP::ImVec4(0.27F, 0.27F, 0.27F, 1.0F));
+    const auto restoreBrushPressed = DrawCompactButton(
+        brushModeActions,
+        L("mask_painter.restore_brush"),
+        L("mask_painter.restore_brush_help"),
+        !g_painter.saving);
+    ImGuiMCP::PopStyleColor();
+    if (restoreBrushPressed) {
+        g_painter.restoreBrush = true;
+    }
+    ImGuiMCP::BeginDisabled(g_painter.saving);
+    DrawLabeledSlider(
+        "##mask-painter-brush-size",
+        L("mask_painter.brush_size"),
+        &g_painter.brushPixels,
+        6.0F,
+        80.0F,
+        "%.0f px");
+    ImGuiMCP::EndDisabled();
+    TextDisabledWrapped(
+        "%s",
+        L("mask_painter.triangle_mode").c_str());
+
+    if (ImGuiMCP::CollapsingHeader(
+            L("mask_painter.display_section").c_str())) {
+        const auto showHiddenLabel = std::format(
+            "{}##mask-painter-show-hidden",
+            L("mask_painter.show_hidden"));
+        ImGuiMCP::Checkbox(
+            showHiddenLabel.c_str(),
+            &g_painter.showHidden);
+        const auto showStockingOutlineLabel = std::format(
+            "{}##mask-painter-stocking-outline",
+            L("mask_painter.show_stocking_outline"));
+        ImGuiMCP::Checkbox(
+            showStockingOutlineLabel.c_str(),
+            &g_painter.showStockingOutline);
+        const auto showShoeOutlineLabel = std::format(
+            "{}##mask-painter-shoe-outline",
+            L("mask_painter.show_shoe_outline"));
+        ImGuiMCP::Checkbox(
+            showShoeOutlineLabel.c_str(),
+            &g_painter.showShoeOutline);
+        const auto showShoeLabel = std::format(
+            "{}##mask-painter-show-shoe",
+            L("mask_painter.show_shoe"));
+        ImGuiMCP::Checkbox(
+            showShoeLabel.c_str(),
+            &g_painter.showShoe);
+        const auto wireframeLabel = std::format(
+            "{}##mask-painter-shoe-wire",
+            L("mask_painter.shoe_wireframe"));
+        ImGuiMCP::Checkbox(
+            wireframeLabel.c_str(),
+            &g_painter.shoeWireframe);
+        ImGuiMCP::BeginDisabled(g_painter.saving);
+        DrawLabeledSlider(
+            "##mask-painter-shoe-alpha",
+            L("mask_painter.shoe_alpha"),
+            &g_painter.shoeAlpha,
+            0.05F,
+            0.75F,
+            "%.2f");
+        ImGuiMCP::EndDisabled();
+    }
+
+    if (g_painter.session->parts.size() > 1) {
+        ActionFlow shapeActions;
+        for (std::size_t index = 0;
+             index < g_painter.session->parts.size();
+             ++index) {
+            const auto label = std::format(
+                "{}##mask-painter-part-{}",
+                g_painter.session->parts[index].shapeName,
+                index);
+            if (DrawCompactButton(
+                    shapeActions,
+                    label,
+                    L("mask_painter.shape_select_help"),
+                    !g_painter.saving)) {
+                g_painter.selectedPart = static_cast<int>(index);
+                g_painter.painting = false;
+            }
+        }
+    }
+
+    const auto savedHidden = static_cast<int>(
+        std::ranges::count(draft.hidden, std::uint8_t{1}));
+    const auto savedKept = static_cast<int>(
+        std::ranges::count(draft.keepVisible, std::uint8_t{1}));
+    const auto hintCount = static_cast<int>(
+        std::ranges::count(suggested, std::uint8_t{1}));
+    ImGuiMCP::TextWrapped(
+        L("mask_painter.counts_fmt").c_str(),
+        savedHidden,
+        savedKept,
+        hintCount);
+    if (part.savedStale) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+            "%s",
+            L("mask_painter.stale_mask").c_str());
+    }
+
+    const auto available = ImGuiMCP::GetContentRegionAvail();
+    const auto canvasSize = ImGuiMCP::ImVec2(
+        std::max(320.0F, available.x),
+        std::max(360.0F, std::min(560.0F, available.y - 8.0F)));
+    const auto canvasOrigin = ImGuiMCP::GetCursorScreenPos();
+    ImGuiMCP::InvisibleButton(
+        "##clip-mask-painter-canvas",
+        canvasSize);
+    const auto hovered = ImGuiMCP::IsItemHovered();
+    const auto active = ImGuiMCP::IsItemActive();
+    const auto painterCenter = CosAdaptive::Clipping::Vec3{
+        g_painter.baseCenter.x + g_painter.pan.x,
+        g_painter.baseCenter.y + g_painter.pan.y,
+        g_painter.baseCenter.z + g_painter.pan.z
+    };
+
+    auto* io = ImGuiMCP::GetIO();
+    if (io != nullptr && !g_painter.saving) {
+        const auto delta = io->MouseDelta;
+        if ((hovered || active) && ImGuiMCP::IsMouseDown(
+                                       ImGuiMCP::ImGuiMouseButton_Right) &&
+            !io->KeyShift) {
+            g_painter.yaw -= delta.x * 0.01F;
+            g_painter.pitch = std::clamp(
+                g_painter.pitch + delta.y * 0.01F,
+                -1.45F,
+                1.45F);
+        }
+        if ((hovered || active) &&
+            (ImGuiMCP::IsMouseDown(
+                 ImGuiMCP::ImGuiMouseButton_Middle) ||
+             (ImGuiMCP::IsMouseDown(
+                  ImGuiMCP::ImGuiMouseButton_Right) &&
+              io->KeyShift))) {
+            const auto basis = CosAdaptive::Clipping::MakeOrbitCamera(
+                painterCenter,
+                g_painter.yaw,
+                g_painter.pitch,
+                g_painter.distance,
+                canvasSize.x,
+                canvasSize.y);
+            const auto scale =
+                g_painter.distance /
+                std::max(1.0F, basis.focal * 2.0F);
+            g_painter.pan.x +=
+                basis.right.x * (-delta.x * scale) +
+                basis.up.x * (delta.y * scale);
+            g_painter.pan.y +=
+                basis.right.y * (-delta.x * scale) +
+                basis.up.y * (delta.y * scale);
+            g_painter.pan.z +=
+                basis.right.z * (-delta.x * scale) +
+                basis.up.z * (delta.y * scale);
+        }
+        if (hovered && io->MouseWheel != 0.0F) {
+            g_painter.distance = std::clamp(
+                g_painter.distance *
+                    std::pow(0.88F, io->MouseWheel),
+                std::max(10.0F, g_painter.modelRadius * 0.35F),
+                std::max(100.0F, g_painter.modelRadius * 8.0F));
+        }
+    }
+
+    auto camera = CosAdaptive::Clipping::MakeOrbitCamera(
+        painterCenter,
+        g_painter.yaw,
+        g_painter.pitch,
+        g_painter.distance,
+        canvasSize.x,
+        canvasSize.y);
+    camera.centerX += canvasOrigin.x;
+    camera.centerY += canvasOrigin.y;
+    g_painter.lastCameraRight = camera.right;
+    g_painter.lastCameraUp = camera.up;
+
+    const auto mouse = ImGuiMCP::GetMousePos();
+    if (!g_painter.saving &&
+        hovered &&
+        ImGuiMCP::IsMouseClicked(
+            ImGuiMCP::ImGuiMouseButton_Left) &&
+        !ImGuiMCP::IsMouseDown(
+            ImGuiMCP::ImGuiMouseButton_Right) &&
+        !ImGuiMCP::IsMouseDown(
+            ImGuiMCP::ImGuiMouseButton_Middle)) {
+        if (draft.undoHidden.size() >= 24) {
+            draft.undoHidden.erase(draft.undoHidden.begin());
+            draft.undoKeepVisible.erase(
+                draft.undoKeepVisible.begin());
+        }
+        draft.undoHidden.push_back(draft.hidden);
+        draft.undoKeepVisible.push_back(draft.keepVisible);
+        g_painter.painting = true;
+        g_painter.lastMouse = mouse;
+    }
+    if (g_painter.painting) {
+        if (!g_painter.saving &&
+            ImGuiMCP::IsMouseDown(
+                ImGuiMCP::ImGuiMouseButton_Left)) {
+            const auto restore =
+                g_painter.restoreBrush !=
+                (io != nullptr && io->KeyShift);
+            const auto picked =
+                CosAdaptive::Clipping::PickBrushTriangles(
+                    part.vertices,
+                    part.triangles,
+                    camera,
+                    g_painter.lastMouse.x,
+                    g_painter.lastMouse.y,
+                    mouse.x,
+                    mouse.y,
+                    g_painter.brushPixels,
+                    std::max(2.0F, g_painter.distance * 0.05F));
+            bool changed = false;
+            for (const auto triangle : picked.triangles) {
+                if (triangle >= draft.hidden.size()) {
+                    continue;
+                }
+                if (restore) {
+                    if (!draft.keepVisible[triangle] ||
+                        draft.hidden[triangle]) {
+                        draft.keepVisible[triangle] = 1;
+                        draft.hidden[triangle] = 0;
+                        changed = true;
+                    }
+                } else if (!draft.hidden[triangle] ||
+                           draft.keepVisible[triangle]) {
+                    draft.hidden[triangle] = 1;
+                    draft.keepVisible[triangle] = 0;
+                    changed = true;
+                }
+            }
+            draft.dirty = draft.dirty || changed;
+            g_painter.lastMouse = mouse;
+        }
+        if (ImGuiMCP::IsMouseReleased(
+                ImGuiMCP::ImGuiMouseButton_Left) ||
+            !ImGuiMCP::IsMouseDown(
+                ImGuiMCP::ImGuiMouseButton_Left)) {
+            g_painter.painting = false;
+        }
+    }
+
+    const auto* style = ImGuiMCP::GetStyle();
+    (void)style;
+    auto* drawList = ImGuiMCP::GetWindowDrawList();
+    if (drawList != nullptr) {
+        const auto canvasMax = ImGuiMCP::ImVec2(
+            canvasOrigin.x + canvasSize.x,
+            canvasOrigin.y + canvasSize.y);
+        ImGuiMCP::ImDrawListManager::PushClipRect(
+            drawList,
+            canvasOrigin,
+            canvasMax,
+            true);
+        ImGuiMCP::ImDrawListManager::AddRectFilled(
+            drawList,
+            canvasOrigin,
+            canvasMax,
+            IM_COL32(16, 18, 22, 246),
+            4.0F,
+            0);
+
+        std::vector<CosAdaptive::Clipping::BrushPoint> projectedShoe(
+            g_painter.session->shoeVertices.size());
+        if (g_painter.showShoe) {
+            for (std::size_t vertex = 0;
+                 vertex < projectedShoe.size();
+                 ++vertex) {
+                (void)camera.Project(
+                    g_painter.session->shoeVertices[vertex],
+                    projectedShoe[vertex]);
+            }
+            for (const auto& triangle :
+                 g_painter.session->shoeTriangles) {
+                const auto& a = projectedShoe[triangle[0]];
+                const auto& b = projectedShoe[triangle[1]];
+                const auto& c = projectedShoe[triangle[2]];
+                if (a.depth <= 1.0F ||
+                    b.depth <= 1.0F ||
+                    c.depth <= 1.0F) {
+                    continue;
+                }
+                const auto alpha = static_cast<int>(
+                    std::clamp(g_painter.shoeAlpha, 0.05F, 0.75F) *
+                    255.0F);
+                ImGuiMCP::ImDrawListManager::AddTriangleFilled(
+                    drawList,
+                    { a.x, a.y },
+                    { b.x, b.y },
+                    { c.x, c.y },
+                    IM_COL32(38, 150, 190, alpha));
+                if (g_painter.shoeWireframe) {
+                    const auto color = IM_COL32(50, 180, 220, 155);
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { a.x, a.y },
+                        { b.x, b.y },
+                        color,
+                        1.0F);
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { b.x, b.y },
+                        { c.x, c.y },
+                        color,
+                        1.0F);
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { c.x, c.y },
+                        { a.x, a.y },
+                        color,
+                        1.0F);
+                }
+            }
+            if (g_painter.showShoeOutline) {
+                const auto outline =
+                    IM_COL32(42, 220, 255, 230);
+                for (const auto& edge :
+                     g_painter.shoeFeatureEdges) {
+                    if (edge[0] >= projectedShoe.size() ||
+                        edge[1] >= projectedShoe.size()) {
+                        continue;
+                    }
+                    const auto& a = projectedShoe[edge[0]];
+                    const auto& b = projectedShoe[edge[1]];
+                    if (a.depth <= 1.0F || b.depth <= 1.0F) {
+                        continue;
+                    }
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { a.x, a.y },
+                        { b.x, b.y },
+                        outline,
+                        2.4F);
+                }
+            }
+        }
+
+        std::vector<CosAdaptive::Clipping::BrushPoint> projected(
+            part.vertices.size());
+        for (std::size_t vertex = 0; vertex < projected.size(); ++vertex) {
+            (void)camera.Project(part.vertices[vertex], projected[vertex]);
+        }
+        std::vector<std::pair<float, std::uint32_t>> order;
+        order.reserve(part.triangles.size());
+        for (std::uint32_t index = 0;
+             index < static_cast<std::uint32_t>(part.triangles.size());
+             ++index) {
+            const auto& triangle = part.triangles[index];
+            const auto& a = projected[triangle[0]];
+            const auto& b = projected[triangle[1]];
+            const auto& c = projected[triangle[2]];
+            if (a.depth <= 1.0F || b.depth <= 1.0F || c.depth <= 1.0F) {
+                continue;
+            }
+            order.emplace_back(
+                (a.depth + b.depth + c.depth) / 3.0F,
+                index);
+        }
+        std::ranges::sort(order, [](const auto& a_left, const auto& a_right) {
+            return a_left.first > a_right.first;
+        });
+        for (const auto& [depth, index] : order) {
+            (void)depth;
+            const auto& triangle = part.triangles[index];
+            const auto& a = projected[triangle[0]];
+            const auto& b = projected[triangle[1]];
+            const auto& c = projected[triangle[2]];
+            const bool manualHide = draft.hidden[index] != 0;
+            const bool protectedVisible =
+                draft.keepVisible[index] != 0;
+            const bool hintVisible =
+                suggested[index] != 0 &&
+                g_painter.showHint &&
+                !manualHide &&
+                !protectedVisible;
+            const bool hidden =
+                !protectedVisible && manualHide;
+            if (hidden && !g_painter.showHidden) {
+                continue;
+            }
+            ImGuiMCP::ImU32 fill = 0;
+            ImGuiMCP::ImU32 edge = 0;
+            if (manualHide) {
+                fill = IM_COL32(190, 52, 46, 90);
+                edge = IM_COL32(255, 90, 70, 210);
+            } else if (protectedVisible) {
+                fill = IM_COL32(48, 176, 92, 150);
+                edge = IM_COL32(90, 255, 135, 230);
+            } else if (hintVisible) {
+                fill = IM_COL32(255, 151, 35, 96);
+                edge = IM_COL32(255, 176, 56, 248);
+            } else {
+                const auto& v0 = part.vertices[triangle[0]];
+                const auto& v1 = part.vertices[triangle[1]];
+                const auto& v2 = part.vertices[triangle[2]];
+                const auto ux = v1.x - v0.x;
+                const auto uy = v1.y - v0.y;
+                const auto uz = v1.z - v0.z;
+                const auto vx = v2.x - v0.x;
+                const auto vy = v2.y - v0.y;
+                const auto vz = v2.z - v0.z;
+                const auto nx = uy * vz - uz * vy;
+                const auto ny = uz * vx - ux * vz;
+                const auto nz = ux * vy - uy * vx;
+                const auto length =
+                    std::sqrt(nx * nx + ny * ny + nz * nz);
+                const auto shade =
+                    length > 1.0E-6F ?
+                    std::clamp(
+                        std::abs(
+                            (nx * camera.forward.x +
+                             ny * camera.forward.y +
+                             nz * camera.forward.z) /
+                            length) *
+                                0.48F +
+                            0.40F,
+                        0.30F,
+                        0.95F) :
+                    0.55F;
+                const auto channel =
+                    static_cast<int>(205.0F * shade);
+                fill = IM_COL32(channel, channel, channel, 235);
+                edge = IM_COL32(235, 235, 235, 120);
+            }
+            if (hidden) {
+                ImGuiMCP::ImDrawListManager::AddTriangleFilled(
+                    drawList,
+                    { a.x, a.y },
+                    { b.x, b.y },
+                    { c.x, c.y },
+                    fill);
+                ImGuiMCP::ImDrawListManager::AddLine(
+                    drawList,
+                    { a.x, a.y },
+                    { b.x, b.y },
+                    edge,
+                    1.5F);
+                ImGuiMCP::ImDrawListManager::AddLine(
+                    drawList,
+                    { b.x, b.y },
+                    { c.x, c.y },
+                    edge,
+                    1.5F);
+                ImGuiMCP::ImDrawListManager::AddLine(
+                    drawList,
+                    { c.x, c.y },
+                    { a.x, a.y },
+                    edge,
+                    1.5F);
+            } else {
+                ImGuiMCP::ImDrawListManager::AddTriangleFilled(
+                    drawList,
+                    { a.x, a.y },
+                    { b.x, b.y },
+                    { c.x, c.y },
+                    fill);
+                if (protectedVisible || hintVisible) {
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { a.x, a.y },
+                        { b.x, b.y },
+                        edge,
+                        hintVisible ? 2.6F : 1.5F);
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { b.x, b.y },
+                        { c.x, c.y },
+                        edge,
+                        hintVisible ? 2.6F : 1.5F);
+                    ImGuiMCP::ImDrawListManager::AddLine(
+                        drawList,
+                        { c.x, c.y },
+                        { a.x, a.y },
+                        edge,
+                        hintVisible ? 2.6F : 1.5F);
+                }
+            }
+        }
+        if (g_painter.showStockingOutline) {
+            const auto outline =
+                IM_COL32(232, 236, 240, 176);
+            for (const auto& edge :
+                 g_painter.partFeatureEdges[
+                     static_cast<std::size_t>(
+                         g_painter.selectedPart)]) {
+                if (edge[0] >= projected.size() ||
+                    edge[1] >= projected.size()) {
+                    continue;
+                }
+                const auto& a = projected[edge[0]];
+                const auto& b = projected[edge[1]];
+                if (a.depth <= 1.0F || b.depth <= 1.0F) {
+                    continue;
+                }
+                ImGuiMCP::ImDrawListManager::AddLine(
+                    drawList,
+                    { a.x, a.y },
+                    { b.x, b.y },
+                    outline,
+                    1.15F);
+            }
+        }
+        if (!g_painter.saving && (hovered || active)) {
+            const auto restore =
+                g_painter.restoreBrush !=
+                (io != nullptr && io->KeyShift);
+            ImGuiMCP::ImDrawListManager::AddCircle(
+                drawList,
+                mouse,
+                g_painter.brushPixels,
+                restore ?
+                    IM_COL32(95, 255, 135, 240) :
+                    IM_COL32(255, 92, 74, 240),
+                40,
+                2.0F);
+        }
+        ImGuiMCP::ImDrawListManager::PopClipRect(drawList);
+    }
+    TextColoredWrapped(
+        ImGuiMCP::ImVec4(1.0F, 0.69F, 0.22F, 1.0F),
+        "%s",
+        L("mask_painter.legend_hint").c_str());
+    TextWrappedUnformatted(L("mask_painter.legend_controls"));
+}
+
 void DrawCurrentShoeClippingControls(Manager& a_manager,
                                      const Snapshot& a_snapshot)
 {
     const auto settings = a_manager.GetSettings();
-    ImGuiMCP::SeparatorText(L("settings.clipping_section").c_str());
-    bool enabled = settings.clippingExperiment;
-    const auto enabledLabel = std::format(
+    const auto runtimeStatus =
+        CosAdaptive::Clipping::Runtime::GetSingleton().GetStatus();
+    g_ui.runtimeShapeApplied = runtimeStatus.shapeFitApplied;
+    g_ui.runtimeClippingApplied = runtimeStatus.clippingApplied;
+    g_ui.safeUninstallMode = settings.safeUninstallMode;
+
+    ImGuiMCP::SeparatorText(L("settings.runtime_section").c_str());
+    if (settings.safeUninstallMode) {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.safe_pauses_equipment_controls").c_str());
+        g_ui.shapeFitDirty = false;
+        g_ui.clippingDirty = false;
+        return;
+    }
+
+    constexpr auto cardFlags =
+        ImGuiMCP::ImGuiChildFlags_Border |
+        ImGuiMCP::ImGuiChildFlags_AlwaysUseWindowPadding |
+        ImGuiMCP::ImGuiChildFlags_AutoResizeY;
+
+    ImGuiMCP::BeginChild(
+        "shape-fit-card",
+        ImGuiMCP::ImVec2(0.0F, 0.0F),
+        cardFlags,
+        0);
+    ImGuiMCP::SeparatorText(L("settings.shape_fit_title").c_str());
+    bool shapeFitEnabled = settings.shapeFitExperiment;
+    const auto shapeFitSwitchLabel = std::format(
+        "{}##shape-fit-experiment",
+        L("settings.shape_fit_title"));
+    if (ImGuiMCP::Checkbox(
+            shapeFitSwitchLabel.c_str(),
+            &shapeFitEnabled)) {
+        a_manager.SetSetting(
+            SettingId::kShapeFitExperiment,
+            shapeFitEnabled);
+    }
+    if (ImGuiMCP::IsItemHovered()) {
+        ShowWrappedTooltip(L("settings.shape_fit_experiment_help"));
+    }
+    if (!shapeFitEnabled) {
+        g_ui.shapeFitDirty = false;
+        TextDisabledWrapped(
+            "%s",
+            L("settings.shape_fit_default_off").c_str());
+    } else {
+        const auto committedStrength =
+            a_snapshot.clippingShapeFit ?
+                a_snapshot.clippingShapeFitStrength :
+                0;
+        if (g_ui.shapeFitShoeKey != a_snapshot.shoeKey ||
+            g_ui.committedShapeFitStrength != committedStrength ||
+            g_ui.committedShapeFitEnabled != a_snapshot.clippingShapeFit) {
+            g_ui.shapeFitShoeKey = a_snapshot.shoeKey;
+            g_ui.committedShapeFitStrength = committedStrength;
+            g_ui.committedShapeFitEnabled = a_snapshot.clippingShapeFit;
+            g_ui.pendingShapeFitStrength =
+                static_cast<float>(committedStrength);
+        }
+        const auto roundedShapeFit =
+            static_cast<int>(g_ui.pendingShapeFitStrength + 0.5F);
+        const auto shapeFitStrength = roundedShapeFit;
+        const bool shapeFitDraftChanged =
+            roundedShapeFit != g_ui.committedShapeFitStrength;
+        g_ui.shapeFitDirty = shapeFitDraftChanged;
+        DrawStrengthLabel(
+            "##shape-fit-strength-label",
+            L("settings.shape_fit_strength"),
+            roundedShapeFit);
+        ImGuiMCP::SetNextItemWidth(
+            std::max(
+                180.0F,
+                ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        if (shapeFitDraftChanged) {
+            ImGuiMCP::PushStyleColor(
+                ImGuiMCP::ImGuiCol_FrameBg,
+                ImGuiMCP::ImVec4(0.34F, 0.27F, 0.12F, 1.0F));
+        }
+        ImGuiMCP::SliderFloat(
+            "##shape-fit-strength",
+            &g_ui.pendingShapeFitStrength,
+            0.0F,
+            100.0F,
+            "%.0f%%");
+        if (shapeFitDraftChanged) {
+            ImGuiMCP::PopStyleColor();
+        }
+        if (ImGuiMCP::IsItemHovered()) {
+            ShowWrappedTooltip(
+                L("settings.clipping_shape_fit_strength_help"));
+        }
+        if (shapeFitStrength == 0) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.shape_fit_strength_off").c_str());
+        }
+        if (g_ui.shapeFitDirty) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+                "%s",
+                L("settings.clipping_tuning_pending").c_str());
+        }
+
+        ActionFlow shapingActions;
+        ImGuiMCP::PushStyleColor(
+            ImGuiMCP::ImGuiCol_Button,
+            ImGuiMCP::ImVec4(0.14F, 0.39F, 0.64F, 1.0F));
+        const auto canApplyShapeFit =
+            !a_snapshot.shoeKey.empty() &&
+            shapeFitStrength > 0 &&
+            g_ui.pendingSaveRequest == 0;
+        const auto shapeFitApplyLabel = std::format(
+            "{}##shape-fit-apply",
+            L("settings.shape_fit_apply"));
+        if (DrawCompactButton(
+                shapingActions,
+                shapeFitApplyLabel,
+                shapeFitStrength > 0 ?
+                    L("shoes.auto_fit_help") :
+                    L("settings.shape_fit_strength_off"),
+                canApplyShapeFit)) {
+            a_manager.AutoFitCurrent(roundedShapeFit);
+        }
+        ImGuiMCP::PopStyleColor();
+        const auto shapeFitResetLabel = std::format(
+            "{}##shape-fit-reset",
+            L("settings.shape_fit_reset"));
+        if (DrawCompactButton(
+                shapingActions,
+                shapeFitResetLabel,
+                L("settings.shape_fit_reset_help"),
+                !a_snapshot.shoeKey.empty() &&
+                    g_ui.pendingSaveRequest == 0)) {
+            g_ui.pendingShapeFitStrength = static_cast<float>(
+                CosAdaptive::kUnknownShoeShapeFitStrengthDefault);
+        }
+
+        if (runtimeStatus.shapeFitState ==
+            CosAdaptive::Clipping::ShapeFitState::applied) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F),
+                L("settings.shape_fit_status_applied_fmt").c_str(),
+                runtimeStatus.movedVertices);
+        } else if (runtimeStatus.shapeFitState ==
+                   CosAdaptive::Clipping::ShapeFitState::reduced) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+                L("settings.shape_fit_status_reduced_fmt").c_str(),
+                runtimeStatus.movedVertices);
+        } else if (runtimeStatus.shapeFitState ==
+                   CosAdaptive::Clipping::ShapeFitState::
+                       skippedForPenetration) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(1.0F, 0.70F, 0.20F, 1.0F),
+                "%s",
+                L("settings.shape_fit_status_skipped_penetration").c_str());
+        } else if (runtimeStatus.shapeFitState ==
+                   CosAdaptive::Clipping::ShapeFitState::missingFeet) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.shape_fit_status_missing_feet").c_str());
+        } else if (runtimeStatus.shapeFitState ==
+                   CosAdaptive::Clipping::ShapeFitState::noSafeVertices) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.shape_fit_status_no_safe_vertices").c_str());
+        } else if (shapeFitStrength > 0) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.shape_fit_status_pending").c_str());
+        }
+    }
+    ImGuiMCP::EndChild();
+
+    ImGuiMCP::BeginChild(
+        "clipping-card",
+        ImGuiMCP::ImVec2(0.0F, 0.0F),
+        cardFlags,
+        0);
+    ImGuiMCP::SeparatorText(L("settings.clipping_title").c_str());
+    bool clippingEnabled = settings.clippingExperiment;
+    const auto clippingSwitchLabel = std::format(
         "{}##clipping-experiment",
         L("settings.clipping_experiment"));
-    if (ImGuiMCP::Checkbox(enabledLabel.c_str(), &enabled)) {
-        a_manager.SetSetting(SettingId::kClippingExperiment, enabled);
+    if (ImGuiMCP::Checkbox(
+            clippingSwitchLabel.c_str(),
+            &clippingEnabled)) {
+        a_manager.SetSetting(
+            SettingId::kClippingExperiment,
+            clippingEnabled);
     }
     if (ImGuiMCP::IsItemHovered()) {
         ShowWrappedTooltip(L("settings.clipping_experiment_help"));
     }
-    TextDisabledWrapped(
-        "%s",
-        L("settings.clipping_experiment_help").c_str());
-    if (!settings.clippingExperiment) {
+    if (!clippingEnabled) {
+        g_ui.clippingDirty = false;
         TextDisabledWrapped(
             "%s",
             L("settings.clipping_default_off").c_str());
-        return;
-    }
-    if (a_snapshot.shoeKey.empty()) {
-        TextDisabledWrapped(
-            "%s",
-            L("settings.clipping_no_current_shoe").c_str());
-        return;
-    }
-
-    static std::string committedShoeKey;
-    static int committedSurfaceStrength = -1;
-    static int committedToeStrength = -1;
-    static bool committedIslandCleanup = true;
-    static float pendingSurfaceStrength =
-        static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
-    static float pendingToeStrength =
-        static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
-    static bool pendingIslandCleanup = true;
-    if (committedShoeKey != a_snapshot.shoeKey ||
-        committedSurfaceStrength != a_snapshot.clippingSurfaceStrength ||
-        committedToeStrength != a_snapshot.clippingToeStrength ||
-        committedIslandCleanup != a_snapshot.clippingIslandCleanup) {
-        committedShoeKey = a_snapshot.shoeKey;
-        committedSurfaceStrength = a_snapshot.clippingSurfaceStrength;
-        committedToeStrength = a_snapshot.clippingToeStrength;
-        committedIslandCleanup = a_snapshot.clippingIslandCleanup;
-        pendingSurfaceStrength = static_cast<float>(committedSurfaceStrength);
-        pendingToeStrength = static_cast<float>(committedToeStrength);
-        pendingIslandCleanup = committedIslandCleanup;
-    }
-
-    if (a_snapshot.clippingTuningSaved) {
-        TextDisabledWrapped(
-            "%s",
-            L("settings.clipping_tuning_current_saved").c_str());
     } else {
-        TextDisabledWrapped(
-            "%s",
-            L("settings.clipping_tuning_current_default").c_str());
-    }
+#if 0
+        if (g_ui.clippingShoeKey != a_snapshot.shoeKey ||
+            g_ui.committedSurfaceStrength !=
+                a_snapshot.clippingSurfaceStrength ||
+            g_ui.committedToeStrength !=
+                a_snapshot.clippingToeStrength ||
+            g_ui.committedIslandCleanup !=
+                a_snapshot.clippingIslandCleanup ||
+            g_ui.committedSurfaceCurveVersion !=
+                a_snapshot.clippingSurfaceCurveVersion) {
+            g_ui.clippingShoeKey = a_snapshot.shoeKey;
+            g_ui.committedSurfaceStrength =
+                a_snapshot.clippingSurfaceStrength;
+            g_ui.committedToeStrength =
+                a_snapshot.clippingToeStrength;
+            g_ui.committedIslandCleanup =
+                a_snapshot.clippingIslandCleanup;
+            g_ui.committedSurfaceCurveVersion =
+                a_snapshot.clippingSurfaceCurveVersion;
+            g_ui.pendingSurfaceStrength =
+                static_cast<float>(a_snapshot.clippingSurfaceStrength);
+            g_ui.pendingToeStrength =
+                static_cast<float>(a_snapshot.clippingToeStrength);
+            g_ui.pendingIslandCleanup =
+                a_snapshot.clippingIslandCleanup;
+        }
 
-    constexpr auto tuningTableFlags =
-        ImGuiMCP::ImGuiTableFlags_SizingStretchProp |
-        ImGuiMCP::ImGuiTableFlags_PadOuterX;
-    if (ImGuiMCP::BeginTable("current-shoe-clipping-tuning",
-                             2,
-                             tuningTableFlags)) {
-        ImGuiMCP::TableSetupColumn(
-            "##current-shoe-clipping-label",
-            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
-            1.2F);
-        ImGuiMCP::TableSetupColumn(
-            "##current-shoe-clipping-control",
-            ImGuiMCP::ImGuiTableColumnFlags_WidthStretch,
-            1.8F);
-
-        ImGuiMCP::TableNextRow();
-        ImGuiMCP::TableSetColumnIndex(0);
-        TextWrappedWithTooltip(
-            L("settings.clipping_island_cleanup"),
-            L("settings.clipping_island_cleanup_help"));
-        ImGuiMCP::TableSetColumnIndex(1);
+        const auto islandCleanupLabel = std::format(
+            "{}##clipping-island-cleanup",
+            L("settings.clipping_island_cleanup"));
+        const bool islandDraftChanged =
+            g_ui.pendingIslandCleanup !=
+            g_ui.committedIslandCleanup;
+        if (islandDraftChanged) {
+            ImGuiMCP::PushStyleColor(
+                ImGuiMCP::ImGuiCol_FrameBg,
+                ImGuiMCP::ImVec4(0.34F, 0.27F, 0.12F, 1.0F));
+        }
         ImGuiMCP::Checkbox(
-            "##clipping-island-cleanup",
-            &pendingIslandCleanup);
+            islandCleanupLabel.c_str(),
+            &g_ui.pendingIslandCleanup);
+        if (islandDraftChanged) {
+            ImGuiMCP::PopStyleColor();
+        }
+        if (ImGuiMCP::IsItemHovered()) {
+            ShowWrappedTooltip(
+                L("settings.clipping_island_cleanup_help"));
+        }
 
-        ImGuiMCP::TableNextRow();
-        ImGuiMCP::TableSetColumnIndex(0);
-        TextWrappedWithTooltip(
+        const auto roundedSurface =
+            static_cast<int>(g_ui.pendingSurfaceStrength + 0.5F);
+        const bool surfaceDraftChanged =
+            roundedSurface != g_ui.committedSurfaceStrength;
+        DrawStrengthLabel(
+            "##clipping-surface-strength-label",
             L("settings.clipping_surface_strength"),
-            L("settings.clipping_surface_strength_help"));
-        ImGuiMCP::TableSetColumnIndex(1);
+            roundedSurface);
         ImGuiMCP::SetNextItemWidth(
-            std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+            std::max(
+                180.0F,
+                ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        if (surfaceDraftChanged) {
+            ImGuiMCP::PushStyleColor(
+                ImGuiMCP::ImGuiCol_FrameBg,
+                ImGuiMCP::ImVec4(0.34F, 0.27F, 0.12F, 1.0F));
+        }
         ImGuiMCP::SliderFloat(
             "##clipping-surface-strength",
-            &pendingSurfaceStrength,
-            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMin),
-            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMax),
+            &g_ui.pendingSurfaceStrength,
+            0.0F,
+            100.0F,
             "%.0f%%");
+        if (surfaceDraftChanged) {
+            ImGuiMCP::PopStyleColor();
+        }
+        if (ImGuiMCP::IsItemHovered()) {
+            ShowWrappedTooltip(
+                L("settings.clipping_surface_strength_help"));
+        }
+        if (roundedSurface == 0) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_surface_strength_off").c_str());
+        }
+        if (g_ui.committedSurfaceCurveVersion <
+            CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+                "%s",
+                L("settings.clipping_old_mapping").c_str());
+        }
 
-        ImGuiMCP::TableNextRow();
-        ImGuiMCP::TableSetColumnIndex(0);
-        TextWrappedWithTooltip(
+        const auto roundedToe =
+            static_cast<int>(g_ui.pendingToeStrength + 0.5F);
+        const bool toeDraftChanged =
+            roundedToe != g_ui.committedToeStrength;
+        DrawStrengthLabel(
+            "##clipping-toe-strength-label",
             L("settings.clipping_toe_strength"),
-            L("settings.clipping_toe_strength_help"));
-        ImGuiMCP::TableSetColumnIndex(1);
+            roundedToe);
         ImGuiMCP::SetNextItemWidth(
-            std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+            std::max(
+                180.0F,
+                ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+        if (toeDraftChanged) {
+            ImGuiMCP::PushStyleColor(
+                ImGuiMCP::ImGuiCol_FrameBg,
+                ImGuiMCP::ImVec4(0.34F, 0.27F, 0.12F, 1.0F));
+        }
         ImGuiMCP::SliderFloat(
             "##clipping-toe-strength",
-            &pendingToeStrength,
-            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMin),
-            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthMax),
+            &g_ui.pendingToeStrength,
+            0.0F,
+            100.0F,
             "%.0f%%");
-        ImGuiMCP::EndTable();
-    }
+        if (toeDraftChanged) {
+            ImGuiMCP::PopStyleColor();
+        }
+        if (ImGuiMCP::IsItemHovered()) {
+            ShowWrappedTooltip(
+                L("settings.clipping_toe_strength_help"));
+        }
 
-    const auto roundedSurface =
-        static_cast<int>(pendingSurfaceStrength + 0.5F);
-    const auto roundedToe =
-        static_cast<int>(pendingToeStrength + 0.5F);
-    const bool tuningDirty =
-        roundedSurface != committedSurfaceStrength ||
-        roundedToe != committedToeStrength ||
-        pendingIslandCleanup != committedIslandCleanup;
-    if (tuningDirty) {
-        TextColoredWrapped(
-            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
-            "%s",
-            L("settings.clipping_tuning_pending").c_str());
-    } else {
+        g_ui.clippingDirty =
+            roundedSurface != g_ui.committedSurfaceStrength ||
+            roundedToe != g_ui.committedToeStrength ||
+            g_ui.pendingIslandCleanup !=
+                g_ui.committedIslandCleanup ||
+            g_ui.committedSurfaceCurveVersion <
+                CosAdaptive::kUnknownShoeClippingSurfaceCurveVersion;
+        if (g_ui.clippingDirty) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+                "%s",
+                L("settings.clipping_tuning_pending").c_str());
+        }
+
+        ActionFlow clippingActions;
+        ImGuiMCP::PushStyleColor(
+            ImGuiMCP::ImGuiCol_Button,
+            ImGuiMCP::ImVec4(0.14F, 0.39F, 0.64F, 1.0F));
+        const auto clippingApplyLabel = std::format(
+            "{}##clipping-tuning-apply",
+            L("settings.clipping_tuning_apply"));
+        if (DrawCompactButton(
+                clippingActions,
+                clippingApplyLabel,
+                L("settings.clipping_tuning_apply_help"),
+                g_ui.clippingDirty &&
+                    !a_snapshot.shoeKey.empty() &&
+                    g_ui.pendingSaveRequest == 0)) {
+            a_manager.SetClippingTuning(
+                a_snapshot.shoeKey,
+                roundedSurface,
+                roundedToe,
+                g_ui.pendingIslandCleanup);
+        }
+        ImGuiMCP::PopStyleColor();
+        const auto clippingResetLabel = std::format(
+            "{}##clipping-tuning-reset",
+            L("settings.clipping_tuning_reset"));
+        if (DrawCompactButton(
+                clippingActions,
+                clippingResetLabel,
+                L("settings.clipping_tuning_reset_help"),
+                !a_snapshot.shoeKey.empty() &&
+                    g_ui.pendingSaveRequest == 0)) {
+            g_ui.pendingSurfaceStrength = static_cast<float>(
+                CosAdaptive::
+                    kUnknownShoeClippingSurfaceStrengthDefault);
+            g_ui.pendingToeStrength = static_cast<float>(
+                CosAdaptive::kUnknownShoeClippingToeStrengthDefault);
+            g_ui.pendingIslandCleanup = false;
+        }
+        ActionFlow maskPainterActions;
+        const auto canOpenMaskPainter =
+            g_frameworkCapabilities.painterAvailable &&
+            clippingEnabled &&
+            !a_snapshot.shoeKey.empty() &&
+            !g_ui.clippingDirty &&
+            g_ui.pendingSaveRequest == 0;
+        if (DrawCompactButton(
+                maskPainterActions,
+                L("settings.clipping_mask_painter_open"),
+                g_frameworkCapabilities.painterAvailable ?
+                    L("settings.clipping_mask_painter_open_help") :
+                    L("settings.clipping_mask_painter_unavailable"),
+                canOpenMaskPainter)) {
+            BeginClipPainter();
+        }
+        if (runtimeStatus.manualHiddenTriangles != 0 ||
+            runtimeStatus.manualKeptTriangles != 0) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F),
+                L("settings.clipping_manual_status_fmt").c_str(),
+                runtimeStatus.manualHiddenTriangles,
+                runtimeStatus.manualKeptTriangles);
+        }
+
+        if (runtimeStatus.clippingState ==
+            CosAdaptive::Clipping::ClippingState::applied) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F),
+                L("settings.clipping_status_sources_fmt").c_str(),
+                runtimeStatus.hiddenTriangles,
+                runtimeStatus.surfaceDirectTriangles,
+                runtimeStatus.surfaceEdgeTriangles,
+                runtimeStatus.toeDirectTriangles,
+                runtimeStatus.toeEdgeTriangles,
+                runtimeStatus.footSoleIslandTriangles,
+                runtimeStatus.footSoleBridgeTriangles);
+        } else if (runtimeStatus.clippingState ==
+                   CosAdaptive::Clipping::ClippingState::noShoeSurface) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_status_no_shoe").c_str());
+        } else if (runtimeStatus.clippingState ==
+                   CosAdaptive::Clipping::ClippingState::noCandidate) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_status_no_candidate").c_str());
+        } else if (roundedSurface == 0 &&
+                   roundedToe == 0 &&
+                   !g_ui.pendingIslandCleanup) {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_all_modes_off").c_str());
+        } else {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_status_pending").c_str());
+        }
+#endif
         TextDisabledWrapped(
             "%s",
-            L("settings.clipping_tuning_shoe_help").c_str());
+            L("settings.clipping_manual_only_help").c_str());
+        ActionFlow maskPainterActions;
+        const auto canOpenMaskPainter =
+            g_frameworkCapabilities.painterAvailable &&
+            !a_snapshot.shoeKey.empty() &&
+            g_ui.pendingSaveRequest == 0;
+        if (DrawCompactButton(
+                maskPainterActions,
+                L("settings.clipping_mask_painter_open"),
+                g_frameworkCapabilities.painterAvailable ?
+                    L("settings.clipping_mask_painter_open_help") :
+                    L("settings.clipping_mask_painter_unavailable"),
+                canOpenMaskPainter)) {
+            BeginClipPainter();
+        }
+        if (runtimeStatus.manualHiddenTriangles != 0 ||
+            runtimeStatus.manualKeptTriangles != 0) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(0.45F, 0.90F, 0.55F, 1.0F),
+                L("settings.clipping_manual_status_fmt").c_str(),
+                runtimeStatus.manualHiddenTriangles,
+                runtimeStatus.manualKeptTriangles);
+        } else {
+            TextDisabledWrapped(
+                "%s",
+                L("settings.clipping_manual_empty").c_str());
+        }
     }
-    ImGuiMCP::BeginDisabled(!tuningDirty);
-    const auto applyLabel = std::format(
-        "{}##clipping-tuning-apply",
-        L("settings.clipping_tuning_apply"));
-    if (ImGuiMCP::Button(
-            applyLabel.c_str(),
-            ImGuiMCP::ImVec2(130.0F, 0.0F))) {
-        a_manager.SetClippingTuning(
-            a_snapshot.shoeKey,
-            roundedSurface,
-            roundedToe,
-            pendingIslandCleanup);
-    }
-    ImGuiMCP::EndDisabled();
-    ImGuiMCP::SameLine();
-    const auto resetLabel = std::format(
-        "{}##clipping-tuning-reset",
-        L("settings.clipping_tuning_reset"));
-    if (ImGuiMCP::Button(
-            resetLabel.c_str(),
-            ImGuiMCP::ImVec2(190.0F, 0.0F))) {
-        const auto defaultStrength =
-            static_cast<float>(CosAdaptive::kUnknownShoeClippingStrengthDefault);
-        pendingSurfaceStrength = defaultStrength;
-        pendingToeStrength = defaultStrength;
-        pendingIslandCleanup = true;
-        a_manager.SetClippingTuning(
-            a_snapshot.shoeKey,
-            CosAdaptive::kUnknownShoeClippingStrengthDefault,
-            CosAdaptive::kUnknownShoeClippingStrengthDefault,
-            true);
+    ImGuiMCP::EndChild();
+
+    if (ImGuiMCP::CollapsingHeader(
+            L("settings.runtime_diagnostics").c_str())) {
+        TextDisabledWrapped(
+            "%s",
+            runtimeStatus.text.empty() ?
+                L("settings.runtime_status_empty").c_str() :
+                runtimeStatus.text.c_str());
     }
 }
 #endif
@@ -635,12 +2155,28 @@ void DrawShoeManagement()
 {
     auto& manager = Manager::GetSingleton();
     const auto snapshot = manager.GetSnapshot();
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    if (g_painter.open) {
+        DrawClipMaskPainterPage(manager);
+        return;
+    }
+#endif
     if (!snapshot.dataLoaded) {
         TextWrappedUnformatted(L("shoes.not_loaded"));
         return;
     }
+    const auto menuSettings = manager.GetSettings();
+    const bool safePaused = menuSettings.safeUninstallMode;
+    g_ui.safeUninstallMode = safePaused;
+    PollPendingMorphSave(manager);
 
     DrawStatusHeader(snapshot);
+    if (safePaused) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+            "%s",
+            L("settings.safe_pauses_equipment_controls").c_str());
+    }
     ImGuiMCP::SeparatorText(L("shoes.morph_adjust").c_str());
     const auto currentFootState = FootStateDisplay(snapshot.heelElevation);
     ImGuiMCP::TextWrapped(L("shoes.foot_auto_fmt").c_str(),
@@ -655,7 +2191,8 @@ void DrawShoeManagement()
         !snapshot.previewStateStale &&
         !snapshot.previewActive &&
         !snapshot.manualCalibrationRequired &&
-        snapshot.source != "safe-uninstall";
+        snapshot.source != "safe-uninstall" &&
+        !safePaused;
     ActionFlow refreshFootAngleActions;
     if (DrawCompactButton(
             refreshFootAngleActions,
@@ -670,7 +2207,9 @@ void DrawShoeManagement()
         !snapshot.legacyConflict &&
         snapshot.stockingApplicable &&
         snapshot.profileVerified &&
-        !snapshot.previewStateStale;
+        !snapshot.previewStateStale &&
+        !safePaused &&
+        g_ui.pendingSaveRequest == 0;
     if (snapshot.previewStateStale) {
         TextDisabledWrapped("%s", L("shoes.preview_state_stale").c_str());
     }
@@ -680,15 +2219,74 @@ void DrawShoeManagement()
     if (editChannels.empty()) {
         TextDisabledWrapped("%s", L("shoes.profile_no_channels").c_str());
     }
+    auto editorKey = std::format(
+        "{}|{}|{}",
+        snapshot.profileId,
+        snapshot.stockingKey,
+        snapshot.shoeKey);
     for (const auto& channel : editChannels) {
+        editorKey += std::format("|{}", channel.name);
+    }
+    std::vector<float> committedEditorValues;
+    committedEditorValues.reserve(editChannels.size());
+    for (const auto& channel : editChannels) {
+        committedEditorValues.push_back(channel.value);
+    }
+    if (g_ui.morphEditorKey != editorKey ||
+        g_ui.morphEditorValues.size() != editChannels.size()) {
+        g_ui.morphEditorKey = std::move(editorKey);
+        g_ui.morphEditorValues = committedEditorValues;
+        g_ui.morphEditorPending = false;
+        g_ui.morphEditorAwaitingPreview = false;
+    } else if (!g_ui.morphEditorPending &&
+               g_ui.morphEditorAwaitingPreview) {
+        bool previewArrived = true;
+        for (std::size_t index = 0; index < editChannels.size(); ++index) {
+            previewArrived =
+                previewArrived &&
+                std::abs(
+                    g_ui.morphEditorValues[index] -
+                    editChannels[index].value) <= 0.0005F;
+        }
+        if (!snapshot.previewActive || previewArrived) {
+            g_ui.morphEditorValues = committedEditorValues;
+            g_ui.morphEditorAwaitingPreview = false;
+        }
+    } else if (!g_ui.morphEditorPending) {
+        g_ui.morphEditorValues = committedEditorValues;
+    }
+
+    for (std::size_t index = 0; index < editChannels.size(); ++index) {
+        const auto& channel = editChannels[index];
         const auto displayName = ChannelDisplayName(channel.name);
         ImGuiMCP::Spacing();
         TextWrappedUnformatted(displayName);
         const auto label = std::format("##morph-{}", channel.name);
-        float value = channel.value;
+        float value = g_ui.morphEditorValues[index];
         ImGuiMCP::SetNextItemWidth(std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
-        if (ImGuiMCP::SliderFloat(label.c_str(), &value, channel.min, channel.max, "%.3f")) {
+        const bool changed = ImGuiMCP::SliderFloat(
+            label.c_str(),
+            &value,
+            channel.min,
+            channel.max,
+            "%.3f");
+        if (ImGuiMCP::IsItemActivated()) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .SetMorphPreviewActive(true);
+        }
+        g_ui.morphEditorValues[index] = value;
+        if (changed) {
+            g_ui.morphEditorPending = true;
+        }
+        if (ImGuiMCP::IsItemDeactivatedAfterEdit()) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .SetMorphPreviewActive(false);
             manager.PreviewChannel(channel.name, value);
+            g_ui.morphEditorPending = false;
+            g_ui.morphEditorAwaitingPreview = true;
+        } else if (ImGuiMCP::IsItemDeactivated()) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .SetMorphPreviewActive(false);
         }
         TextDisabledWrapped(
             L("shoes.range_fmt").c_str(),
@@ -701,6 +2299,19 @@ void DrawShoeManagement()
             "%s",
             L("shoes.barefoot_angle_saved").c_str());
     }
+    g_ui.morphDirty =
+        g_ui.morphEditorPending ||
+        g_ui.morphEditorAwaitingPreview;
+    for (std::size_t index = 0;
+         index < g_ui.morphEditorValues.size() &&
+         index < committedEditorValues.size();
+         ++index) {
+        g_ui.morphDirty =
+            g_ui.morphDirty ||
+            std::abs(
+                g_ui.morphEditorValues[index] -
+                committedEditorValues[index]) > 0.0005F;
+    }
     ImGuiMCP::Spacing();
     ActionFlow morphActions;
     if (DrawCompactButton(morphActions,
@@ -711,34 +2322,79 @@ void DrawShoeManagement()
     }
     ImGuiMCP::EndDisabled();
 
-    const auto canLearn = !snapshot.shoeKey.empty() && snapshot.dataValid &&
-                          !snapshot.legacyConflict && snapshot.profileVerified &&
-                          !snapshot.previewStateStale;
+    const auto canLearn =
+        !safePaused &&
+        g_ui.pendingSaveRequest == 0 &&
+        !snapshot.shoeKey.empty() &&
+        snapshot.dataValid &&
+        !snapshot.legacyConflict &&
+        snapshot.profileVerified &&
+        !snapshot.previewStateStale;
+#ifndef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
     if (DrawCompactButton(morphActions,
                           L("shoes.learn"),
                           L("shoes.learn_help"),
                           canLearn)) {
         manager.RegisterCurrent();
     }
+#endif
     const bool canSaveBarefoot =
         snapshot.shoeKey.empty() &&
         snapshot.previewActive &&
         snapshot.stockingApplicable &&
         snapshot.profileVerified &&
-        !snapshot.previewStateStale;
-    const auto canSave =
-        snapshot.previewActive && (canLearn || canSaveBarefoot);
-    if (DrawCompactButton(morphActions,
-                          L("shoes.save_close"),
-                          L("shoes.save_close_help"),
-                          canSave)) {
-        manager.SaveCurrent();
-        CloseMainWindow();
-    }
+        !snapshot.previewStateStale &&
+        !safePaused &&
+        g_ui.pendingSaveRequest == 0;
+    const auto canSaveMorph =
+        snapshot.previewActive &&
+        (canLearn || canSaveBarefoot) &&
+        !g_ui.morphDirty;
 
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
     DrawCurrentShoeClippingControls(manager, snapshot);
+    // Closing the equipment page does not write runtime state. It must stay
+    // available once there is no unsaved Morph draft, even when optional
+    // ShapeFit or mesh cleaning has no active result.
+    const bool canCloseAppliedRuntime = !g_ui.HasUnsavedDraft();
+#else
+    const bool canCloseAppliedRuntime = false;
 #endif
+    ActionFlow saveCloseActions;
+    const auto canSave =
+        !safePaused &&
+        !g_ui.HasUnsavedDraft() &&
+        (canSaveMorph || canCloseAppliedRuntime);
+    const auto saveCloseHelp =
+        g_ui.pendingSaveRequest != 0 ?
+            L("shoes.save_close_saving_help") :
+            (g_ui.HasUnsavedDraft() ?
+                 L("shoes.save_close_dirty_help") :
+                 (canCloseAppliedRuntime && !canSaveMorph ?
+                      L("shoes.save_close_runtime_help") :
+                      L("shoes.save_close_help")));
+    if (DrawCompactButton(saveCloseActions,
+                          L("shoes.save_close"),
+                          saveCloseHelp,
+                          canSave)) {
+        if (canSaveMorph) {
+            g_ui.saveFailed = false;
+            g_ui.pendingSaveRequest = manager.SaveCurrent();
+        } else {
+            CloseMainWindow();
+        }
+    }
+    if (g_ui.pendingSaveRequest != 0) {
+        TextDisabledWrapped(
+            "%s",
+            L("shoes.save_in_progress").c_str());
+    }
+    if (g_ui.saveFailed) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.45F, 0.30F, 1.0F),
+            "%s",
+            L("shoes.save_failed_stay_open").c_str());
+    }
 
     ImGuiMCP::SeparatorText(L("shoes.current_data").c_str());
     const auto currentRow = std::ranges::find_if(snapshot.rows, [](const auto& a_row) {
@@ -754,19 +2410,7 @@ void DrawShoeManagement()
         TextColoredWrapped(
             ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
             "%s",
-            L("shoes.delete_warning").c_str());
-        const auto action = L(currentRow->builtIn ? "shoes.restore_current"
-                                                  : "shoes.delete_current");
-        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Button, ImGuiMCP::ImVec4(0.45F, 0.14F, 0.12F, 1.0F));
-        ActionFlow currentAction;
-        if (DrawCompactButton(
-                currentAction,
-                action,
-                L(currentRow->builtIn ? "shoes.restore_current_help"
-                                      : "shoes.delete_current_help"))) {
-            manager.RestoreOverride(currentRow->key);
-        }
-        ImGuiMCP::PopStyleColor();
+            L("shoes.current_action_in_table").c_str());
     }
 
     TextDisabledWrapped("%s", L("shoes.close_undo_hint").c_str());
@@ -918,14 +2562,23 @@ void DrawShoeManagement()
                                 row.builtIn ? "restore" : "delete",
                                 row.key);
                 ActionFlow actionFlow;
+                if (!row.builtIn) {
+                    ImGuiMCP::PushStyleColor(
+                        ImGuiMCP::ImGuiCol_Button,
+                        ImGuiMCP::ImVec4(0.45F, 0.14F, 0.12F, 1.0F));
+                }
                 if (DrawCompactButton(
                         actionFlow,
                         actionLabel,
                         CosAdaptive::Localization::Format(
                             row.builtIn ? "shoes.action.restore_help"
                                         : "shoes.action.delete_help",
-                            row.key))) {
+                            row.key),
+                        !safePaused)) {
                     manager.RestoreOverride(row.key);
+                }
+                if (!row.builtIn) {
+                    ImGuiMCP::PopStyleColor();
                 }
             } else {
                 ImGuiMCP::TextDisabled("—");
@@ -938,6 +2591,7 @@ void DrawShoeManagement()
 void DrawStatusAndLog()
 {
     auto& manager = Manager::GetSingleton();
+    PollPendingMorphSave(manager);
     const auto snapshot = manager.GetSnapshot();
     const auto settings = manager.GetSettings();
     const auto configDirectory = manager.ConfigDirectory().string();
@@ -1025,8 +2679,18 @@ void DrawStatusAndLog()
 void DrawProfiles()
 {
     auto& manager = Manager::GetSingleton();
+    PollPendingMorphSave(manager);
     const auto snapshot = manager.GetSnapshot();
     const auto settings = manager.GetSettings();
+    g_ui.profileSwitchGuard =
+        g_ui.HasUnsavedDraft() ||
+        snapshot.previewActive;
+    if (g_ui.profileSwitchGuard) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),
+            "%s",
+            L("profiles.unsaved_block").c_str());
+    }
 
     const auto unmatched = L("common.unmatched");
     ImGuiMCP::TextWrapped(
@@ -1062,12 +2726,14 @@ void DrawProfiles()
     }
     TextWrappedUnformatted(L("profiles.preferred_label"));
     ImGuiMCP::SetNextItemWidth(std::max(180.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+    ImGuiMCP::BeginDisabled(g_ui.profileSwitchGuard);
     if (ImGuiMCP::Combo("##preferred-profile",
                         &selectedIndex,
                         labels.data(),
                         static_cast<int>(labels.size()))) {
         manager.SetPreferredProfile(profileIds[static_cast<std::size_t>(selectedIndex)]);
     }
+    ImGuiMCP::EndDisabled();
     if (ImGuiMCP::IsItemHovered() &&
         selectedIndex >= 0 &&
         selectedIndex < static_cast<int>(profileLabels.size())) {
@@ -1078,7 +2744,8 @@ void DrawProfiles()
     ActionFlow profileActions;
     if (DrawCompactButton(profileActions,
                           L("profiles.reload"),
-                          L("profiles.reload_help"))) {
+                          L("profiles.reload_help"),
+                          !g_ui.profileSwitchGuard)) {
         manager.ReloadProfiles();
     }
 
@@ -1161,6 +2828,7 @@ void DrawProfiles()
 void DrawSettings()
 {
     auto& manager = Manager::GetSingleton();
+    PollPendingMorphSave(manager);
     auto settings = manager.GetSettings();
 
     const auto languages = CosAdaptive::Localization::AvailableLanguages();
@@ -1185,6 +2853,12 @@ void DrawSettings()
     for (const auto& label : languageLabels) {
         languageLabelPointers.emplace_back(label.c_str());
     }
+    if (settings.safeUninstallMode) {
+        TextDisabledWrapped(
+            "%s",
+            L("settings.safe_pauses_equipment_controls").c_str());
+    }
+    ImGuiMCP::BeginDisabled(settings.safeUninstallMode);
     if (!languageLabelPointers.empty()) {
         ImGuiMCP::SeparatorText(L("settings.language").c_str());
         ImGuiMCP::SetNextItemWidth(
@@ -1284,6 +2958,7 @@ void DrawSettings()
         strategy < static_cast<int>(strategyLabels.size())) {
         ShowWrappedTooltip(strategyLabels[static_cast<std::size_t>(strategy)]);
     }
+    ImGuiMCP::EndDisabled();
 
     ImGuiMCP::SeparatorText(L("settings.safe_uninstall_section").c_str());
     if (settings.safeUninstallMode) {
@@ -1356,6 +3031,11 @@ void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType a_eventType)
 
     if (a_eventType == SKSEMenuFramework::Model::EventType::kCloseMenu) {
         manager.CancelPreview();
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (g_painter.open) {
+            ResetClipPainter(true);
+        }
+#endif
     }
 }
 

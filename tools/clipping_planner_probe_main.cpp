@@ -117,6 +117,10 @@ namespace
 		{
 			return config;
 		}
+		config.surfaceEnabled =
+			a_value.value("surfaceEnabled", config.surfaceEnabled);
+		config.toeEnabled =
+			a_value.value("toeEnabled", config.toeEnabled);
 		config.maxCoverDistance =
 			a_value.value("maxCoverDistance", config.maxCoverDistance);
 		config.cellSize = a_value.value("cellSize", config.cellSize);
@@ -180,6 +184,8 @@ namespace
 	Json ToJson(const PlannerConfig& a_config)
 	{
 		return {
+			{ "surfaceEnabled", a_config.surfaceEnabled },
+			{ "toeEnabled", a_config.toeEnabled },
 			{ "maxCoverDistance", a_config.maxCoverDistance },
 			{ "cellSize", a_config.cellSize },
 			{ "minimumNormalAlignment", a_config.minimumNormalAlignment },
@@ -225,6 +231,14 @@ namespace
 					{ "toeExtendedVertices", a_result.stats.toeExtendedVertices },
 					{ "envelopeExtendedVertices", a_result.stats.envelopeExtendedVertices },
 					{ "surfaceExtendedVertices", a_result.stats.surfaceExtendedVertices },
+					{ "surfaceDirectVertices", a_result.stats.surfaceDirectVertices },
+					{ "surfaceEdgeVertices", a_result.stats.surfaceEdgeVertices },
+					{ "surfaceDirectTriangles", a_result.stats.surfaceDirectTriangles },
+					{ "surfaceEdgeTriangles", a_result.stats.surfaceEdgeTriangles },
+					{ "toeDirectVertices", a_result.stats.toeDirectVertices },
+					{ "toeEdgeVertices", a_result.stats.toeEdgeVertices },
+					{ "toeDirectTriangles", a_result.stats.toeDirectTriangles },
+					{ "toeEdgeTriangles", a_result.stats.toeEdgeTriangles },
 					{ "islandCleanupVertices", a_result.stats.islandCleanupVertices },
 					{ "islandCleanupTriangles", a_result.stats.islandCleanupTriangles },
 					{ "hiddenTriangles", a_result.hiddenTriangles.size() },

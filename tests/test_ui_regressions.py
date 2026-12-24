@@ -88,7 +88,7 @@ class UiRegressionTests(unittest.TestCase):
 
     def test_save_current_reconfirms_actual_profile_and_preview_scope(self) -> None:
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
-        start = source.index("void Manager::SaveCurrent")
+        start = source.index("auto Manager::SaveCurrent()")
         end = source.index("void Manager::RestoreBuiltin", start)
         block = source[start:end]
         self.assertIn("ResolveCurrentProfile(*player, profiles, settings)", block)
@@ -108,7 +108,7 @@ class UiRegressionTests(unittest.TestCase):
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         register_start = source.index("void Manager::RegisterCurrent")
-        register_end = source.index("void Manager::SaveCurrent", register_start)
+        register_end = source.index("auto Manager::SaveCurrent", register_start)
         register_block = source[register_start:register_end]
 
         self.assertIn("MarkPreviewSnapshotStaleLocked()", source)
@@ -213,6 +213,7 @@ class UiRegressionTests(unittest.TestCase):
             "shoes.cancel_preview",
             "shoes.learn",
             "shoes.save_close",
+            "shoes.auto_fit",
             "shoes.restore_current",
             "shoes.delete_current",
             "profiles.reload",
@@ -227,29 +228,84 @@ class UiRegressionTests(unittest.TestCase):
             for key in (
                 "shoes.cancel_preview_help",
                 "shoes.learn_help",
+                "shoes.auto_fit_help",
                 "shoes.save_close_help",
                 "profiles.reload_help",
                 "settings.safe_uninstall_help",
             ):
                 self.assertNotEqual(strings[key], strings[key.split("_help")[0]])
 
-    def test_clipping_controls_are_on_the_first_equipment_page(self) -> None:
+    def test_manual_clipping_controls_are_on_the_first_equipment_page(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         clipping = menu.index("void DrawCurrentShoeClippingControls")
         shoes = menu.index("void DrawShoeManagement", clipping)
         block = menu[clipping:shoes]
+        active = re.sub(r"#if 0.*?#endif", "", block, flags=re.DOTALL)
         for required in (
+            "shape-fit-experiment",
+            "shape-fit-strength",
+            "shape-fit-apply",
+            "shape-fit-reset",
             "clipping-experiment",
+            "clipping_mask_painter_open",
+            "clipping_manual_status_fmt",
+        ):
+            self.assertIn(required, active)
+        for removed in (
             "clipping-island-cleanup",
             "clipping-surface-strength",
             "clipping-toe-strength",
             "clipping-tuning-apply",
             "clipping-tuning-reset",
+            "manager.SetClippingTuning",
         ):
-            self.assertIn(required, block)
-        self.assertIn('BeginTable("current-shoe-clipping-tuning"', block)
+            self.assertNotIn(removed, active)
+        self.assertIn('SeparatorText(L("settings.shape_fit_title")', active)
+        self.assertIn('SeparatorText(L("settings.clipping_title")', active)
+        self.assertIn("if (!shapeFitEnabled)", active)
+        self.assertIn("if (!clippingEnabled)", active)
+        self.assertNotIn('BeginTable("current-shoe-clipping-tuning"', active)
         settings = menu.index("void DrawSettings()", shoes)
         self.assertNotIn("current-shoe-clipping-tuning", menu[settings:])
+
+    def test_morph_slider_commits_preview_only_after_release(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        start = menu.index("auto editorKey = std::format")
+        end = menu.index("if (snapshot.shoeKey.empty() && snapshot.barefootTuningSaved)", start)
+        block = menu[start:end]
+        for required in (
+            "morphEditorPending = true",
+            "IsItemDeactivatedAfterEdit()",
+            "manager.PreviewChannel(channel.name, value)",
+            "morphEditorAwaitingPreview = true",
+        ):
+            self.assertIn(required, block)
+        self.assertNotIn(
+            "if (ImGuiMCP::SliderFloat(label.c_str(), &value, channel.min, channel.max, \"%.3f\")) {\n            manager.PreviewChannel",
+            menu,
+        )
+
+    def test_saved_runtime_fit_can_close_without_empty_morph_preview(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        save_start = menu.index("const auto canSaveMorph =")
+        action_start = menu.index('L("shoes.save_close"),', save_start)
+        save_block = menu[save_start:action_start]
+        self.assertIn("snapshot.previewActive", save_block)
+        for required in (
+            "canCloseAppliedRuntime",
+            "const bool canCloseAppliedRuntime = !g_ui.HasUnsavedDraft();",
+            "(canSaveMorph || canCloseAppliedRuntime)",
+            "shoes.save_close_dirty_help",
+            "shoes.save_close_runtime_help",
+        ):
+            self.assertIn(required, save_block)
+        action_end = menu.index("if (g_ui.pendingSaveRequest != 0)", action_start)
+        action_block = menu[action_start:action_end]
+        self.assertIn("if (canSaveMorph)", action_block)
+        self.assertLess(
+            action_block.index("if (canSaveMorph)"),
+            action_block.index("manager.SaveCurrent()"),
+        )
 
     def test_barefoot_stockings_are_adjustable_and_persisted(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
@@ -278,6 +334,224 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn('L("shoes.refresh_foot_angle_help")', menu)
         self.assertIn("manager.ForceApply()", menu)
         self.assertIn('RequestApply("reason.refresh_foot_angle")', source)
+
+    def test_ui_drafts_are_central_and_reset_is_not_a_write(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("struct UiDraftState", menu)
+        self.assertIn("UiDraftState g_ui", menu)
+        self.assertNotIn("static int committedSurfaceStrength", menu)
+        self.assertNotIn("static bool morphEditorPending", menu)
+
+        clipping = menu[
+            menu.index("void DrawCurrentShoeClippingControls") :
+            menu.index("void DrawShoeManagement", menu.index("void DrawCurrentShoeClippingControls"))
+        ]
+        clipping_reset = clipping[
+            clipping.index("const auto clippingResetLabel") :
+            clipping.index("runtimeStatus.clippingState", clipping.index("const auto clippingResetLabel"))
+        ]
+        shape_reset = clipping[
+            clipping.index("const auto shapeFitResetLabel") :
+            clipping.index("runtimeStatus.shapeFitState", clipping.index("const auto shapeFitResetLabel"))
+        ]
+        self.assertNotIn("a_manager.SetClippingTuning", clipping_reset)
+        self.assertNotIn("a_manager.SetShapeFitTuning", shape_reset)
+
+    def test_save_close_waits_for_real_save_result_and_blocks_dirty_cards(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
+        header = (WORKSPACE / "src" / "CosAdaptive.h").read_text(encoding="utf-8")
+        self.assertIn("GetSaveResult", header)
+        self.assertIn("m_saveCompletedSequence", header)
+        self.assertIn("Manager::SaveCurrent", source)
+        self.assertIn("m_saveCompletedSequence.store", source)
+        self.assertIn("g_ui.pendingSaveRequest", menu)
+        self.assertIn("manager.GetSaveResult", menu)
+        self.assertIn("g_ui.HasUnsavedDraft()", menu)
+        save_block = menu[
+            menu.index("const auto canSave =") :
+            menu.index("ImGuiMCP::SeparatorText(L(\"shoes.current_data\")", menu.index("const auto canSave ="))
+        ]
+        self.assertIn("g_ui.pendingSaveRequest = manager.SaveCurrent()", save_block)
+        self.assertIn("CloseMainWindow()", save_block)
+        self.assertIn("g_ui.saveFailed", menu)
+        self.assertNotIn(
+            "manager.SaveCurrent();\n        }\n        CloseMainWindow();",
+            menu,
+        )
+
+    def test_card_layout_has_visible_slider_labels_and_no_fixed_button_width(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("DrawStrengthLabel", menu)
+        self.assertIn('L("settings.clipping_surface_strength")', menu)
+        self.assertIn('L("settings.clipping_toe_strength")', menu)
+        self.assertIn('L("settings.shape_fit_strength")', menu)
+        self.assertIn("common.off", menu)
+        self.assertIn("ImGuiChildFlags_Border", menu)
+        self.assertIn("ImGuiChildFlags_AutoResizeY", menu)
+        self.assertNotIn("ImVec2(130.0F", menu)
+        self.assertNotIn("ImVec2(190.0F", menu)
+        self.assertIn("ActionFlow", menu)
+
+    def test_profile_switch_and_safe_uninstall_are_guarded(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("profileSwitchGuard", menu)
+        self.assertIn("profiles.unsaved_block", menu)
+        self.assertIn("settings.safe_pauses_equipment_controls", menu)
+        self.assertNotIn("manager.RestoreOverride(currentRow->key)", menu)
+
+    def test_slider_zero_and_schema_guard_are_explicit(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("settings.clipping_old_mapping", menu)
+        self.assertIn("shapeFitStrength > 0", menu)
+        self.assertIn("clipping_surface_strength_off", menu)
+
+    def test_save_close_uses_a_fresh_action_flow_after_runtime_cards(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        cards = menu.index("DrawCurrentShoeClippingControls(manager, snapshot)")
+        flow = menu.index("ActionFlow saveCloseActions;", cards)
+        button = menu.index("DrawCompactButton(saveCloseActions,", flow)
+        self.assertLess(cards, flow)
+        self.assertLess(flow, button)
+        self.assertNotIn(
+            'DrawCompactButton(morphActions,\n                          L("shoes.save_close")',
+            menu,
+        )
+
+    def test_manual_mask_painter_has_adjustable_brush_and_safe_lifecycle(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        for required in (
+            "ClipPainterUi",
+            "brushPixels",
+            'L("mask_painter.brush_size")',
+            "PickBrushTriangles(",
+            "ImDrawListManager::AddTriangleFilled",
+            "ImDrawListManager::AddCircle",
+            'L("mask_painter.save_apply")',
+            'L("mask_painter.back")',
+            "ResetClipPainter(true)",
+            "g_painter.open",
+            "GetMaskPainterResult(",
+            "SaveMaskPainter(",
+            "GetMaskPainterSaveResult(",
+        ):
+            self.assertIn(required, menu)
+        self.assertIn("g_painter.brushPixels,\n                    std::max", menu)
+        self.assertIn("if (g_painter.open)", menu)
+        self.assertIn("ResetClipPainter(true);", menu[menu.index("OnMenuEvent"):])
+
+    def test_mask_painter_requires_optional_framework_exports(self) -> None:
+        header = (WORKSPACE / "src" / "MenuFrameworkCompatibility.h").read_text(
+            encoding="utf-8"
+        )
+        source = (WORKSPACE / "src" / "MenuFrameworkCompatibility.cpp").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("painterAvailable", header)
+        self.assertIn("missingPainterExports", header)
+        self.assertIn("kPainterExports", source)
+        for required in (
+            "igGetWindowDrawList",
+            "igInvisibleButton",
+            "igIsMouseDown_Nil",
+            "ImDrawList_AddTriangleFilled",
+        ):
+            self.assertIn(required, source)
+
+    def test_manual_painter_is_grouped_and_uses_shared_labeled_sliders(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        for required in (
+            "DrawLabeledSlider(",
+            '##mask-painter-brush-size',
+            '##mask-painter-shoe-alpha',
+            'L("mask_painter.hint_section")',
+            'L("mask_painter.brush_section")',
+            'L("mask_painter.display_section")',
+            '"mask_painter.calculate_hint"',
+            'L("mask_painter.adopt_hint")',
+            'L("mask_painter.show_stocking_outline")',
+            'L("mask_painter.show_shoe_outline")',
+            'L("mask_painter.show_hint")',
+            "ImGuiMCP::CollapsingHeader(",
+            "BuildFeatureEdges(",
+            "IM_COL32(255, 151, 35",
+        ):
+            self.assertIn(required, menu)
+        self.assertNotIn(
+            'ImGuiMCP::SliderFloat(\n        L("mask_painter.brush_size")',
+            menu,
+        )
+        self.assertNotIn(
+            'ImGuiMCP::SliderFloat(\n        L("mask_painter.shoe_alpha")',
+            menu,
+        )
+
+    def test_equipment_page_keeps_only_manual_clipping_controls(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        clipping_card = menu[
+            menu.index('"clipping-card"') : menu.index(
+                'L("settings.runtime_diagnostics")'
+            )
+        ]
+        clipping_card = re.sub(
+            r"#if 0.*?#endif",
+            "",
+            clipping_card,
+            flags=re.DOTALL,
+        )
+        self.assertNotIn('L("settings.clipping_surface_strength")', clipping_card)
+        self.assertNotIn('L("settings.clipping_toe_strength")', clipping_card)
+        self.assertNotIn('L("settings.clipping_island_cleanup")', clipping_card)
+        self.assertNotIn("pendingSurfaceStrength", clipping_card)
+        self.assertNotIn("pendingToeStrength", clipping_card)
+        self.assertNotIn("pendingIslandCleanup", clipping_card)
+        self.assertIn('L("settings.clipping_mask_painter_open")', clipping_card)
+        self.assertIn('L("settings.clipping_manual_status_fmt")', clipping_card)
+
+    def test_morph_slider_marks_drag_activity_for_runtime_deferral(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        morph_slider = menu[
+            menu.index('const auto label = std::format("##morph-{}"') : menu.index(
+                "TextDisabledWrapped(\n            L(\"shoes.range_fmt\")"
+            )
+        ]
+        self.assertIn("IsItemActivated()", morph_slider)
+        self.assertIn("SetMorphPreviewActive(true)", morph_slider)
+        self.assertIn("IsItemDeactivatedAfterEdit()", morph_slider)
+        self.assertIn("SetMorphPreviewActive(false)", morph_slider)
+
+    def test_hint_workflow_is_explicit_advisory_and_preserves_restore_masks(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        calculate = menu[
+            menu.index("const auto hintCalculating =") : menu.index(
+                "const auto hintStateColor"
+            )
+        ]
+        self.assertIn("RequestMaskPainterHint(", calculate)
+        self.assertIn("hintReady && !g_painter.saving", calculate)
+        self.assertIn("draft.keepVisible[triangle]", calculate)
+        self.assertIn("draft.undoHidden.push_back(draft.hidden)", calculate)
+        self.assertNotIn("SaveMaskPainter(", calculate)
+        self.assertNotIn("ResetClipPainter(", calculate)
+
+        draw = menu[
+            menu.index("const bool hintVisible =") : menu.index(
+                "if (g_painter.showStockingOutline)"
+            )
+        ]
+        self.assertIn("const bool hidden =", draw)
+        self.assertIn("!protectedVisible && manualHide;", draw)
+        self.assertIn("hintVisible", draw)
+        self.assertIn("IM_COL32(255, 151, 35", draw)
+
+        stale = menu[
+            menu.index("bool geometryChanged =") : menu.index(
+                "if (g_painter.saving)"
+            )
+        ]
+        self.assertIn("HintState::stale", stale)
+        self.assertIn("snapshot.heelElevation", stale)
+        self.assertIn("snapshot.channels", stale)
 
 
 if __name__ == "__main__":
