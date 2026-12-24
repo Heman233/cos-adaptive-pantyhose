@@ -833,7 +833,7 @@ void Manager::LoadSettings()
             ini.GetBoolValue(
                 "Experimental",
                 "EnableUnknownShoeClipping",
-                false);
+                true);
         settings.clippingSurfaceStrength = ClampClippingStrength(
             static_cast<int>(ini.GetLongValue(
                 "Experimental",

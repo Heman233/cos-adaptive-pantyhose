@@ -56,6 +56,7 @@ set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClipMaskStore.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClippingRuntime.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/MaskPainterMath.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/MeshSubdivision.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/TuningCurve.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/VertexCodec.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeShapeFit/ShapeFitPlanner.h"
@@ -162,6 +163,8 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS OR COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNT
         src/UnknownShoeClipping/ClipMaskStore.h
         src/UnknownShoeClipping/MaskPainterMath.cpp
         src/UnknownShoeClipping/MaskPainterMath.h
+        src/UnknownShoeClipping/MeshSubdivision.cpp
+        src/UnknownShoeClipping/MeshSubdivision.h
         src/UnknownShoeShapeFit/ShapeFitPlanner.cpp
         src/UnknownShoeShapeFit/ShapeFitPlanner.h
     )
@@ -240,6 +243,26 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS)
     add_test(
         NAME cos_clip_mask_painter_tests
         COMMAND cos_clip_mask_painter_tests
+    )
+
+    add_executable(cos_mesh_subdivision_tests
+        tests/native/mesh_subdivision_tests.cpp
+    )
+    target_compile_features(cos_mesh_subdivision_tests PRIVATE cxx_std_23)
+    target_compile_options(cos_mesh_subdivision_tests PRIVATE
+        /Zc:preprocessor
+        /utf-8
+        /permissive-
+        /EHsc
+        /DNOMINMAX
+        /DWIN32_LEAN_AND_MEAN
+    )
+    target_link_libraries(cos_mesh_subdivision_tests PRIVATE
+        cos_unknown_shoe_clipping_core
+    )
+    add_test(
+        NAME cos_mesh_subdivision_tests
+        COMMAND cos_mesh_subdivision_tests
     )
 
     add_executable(cos_clipping_planner_probe

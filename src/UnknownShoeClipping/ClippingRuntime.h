@@ -56,6 +56,9 @@ namespace CosAdaptive::Clipping
 	{
 		std::string shapeName;
 		std::uint64_t topology{};
+		std::uint32_t subdivision{ 1 };
+		std::vector<std::uint32_t> parentTriangle;
+		std::vector<std::uint32_t> refinedParents;
 		std::vector<Vec3> vertices;
 		std::vector<Vec3> normals;
 		std::vector<std::array<std::uint32_t, 3>> triangles;
@@ -101,8 +104,10 @@ namespace CosAdaptive::Clipping
 	{
 		std::string shapeName;
 		std::uint64_t topology{};
+		std::uint32_t subdivision{ 1 };
 		std::vector<std::uint32_t> hidden;
 		std::vector<std::uint32_t> keepVisible;
+		std::vector<std::uint32_t> refinedParents;
 	};
 
 	struct MaskPainterSaveResult
@@ -138,6 +143,8 @@ namespace CosAdaptive::Clipping
 		[[nodiscard]] std::uint64_t RequestMaskPainter();
 		[[nodiscard]] MaskPainterLoadResult GetMaskPainterResult(
 			std::uint64_t a_requestId) const;
+		void RequestMaskPainterGeometryRefresh(
+			std::uint64_t a_sessionRequestId);
 		[[nodiscard]] std::uint64_t RequestMaskPainterHint(
 			std::uint64_t a_sessionRequestId);
 		[[nodiscard]] MaskPainterHintResult GetMaskPainterHintResult(

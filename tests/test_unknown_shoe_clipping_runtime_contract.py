@@ -328,7 +328,6 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "##shape-fit-apply",
             "##shape-fit-reset",
             "##clipping-experiment",
-            "clipping_mask_painter_open",
             "clipping_manual_only_help",
             "AutoFitCurrent(",
             "shapeFitDirty",
@@ -370,9 +369,9 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("FitUnknownShoeShape = true", settings)
         self.assertIn("UnknownShoeShapeFitStrength = 50", settings)
         self.assertIn("EnableUnknownShoeShapeFit = false", settings)
-        self.assertIn("EnableUnknownShoeClipping = false", settings)
+        self.assertIn("EnableUnknownShoeClipping = true", settings)
 
-    def test_clipping_module_is_first_page_off_by_default_and_per_shoe(self) -> None:
+    def test_clipping_module_is_first_page_enabled_by_default_and_per_shoe(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         package = (
             WORKSPACE / "tools" / "package_experimental.ps1"
@@ -394,7 +393,10 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         )
         self.assertNotIn("clipping-tuning", settings_block)
 
-        clipping_start = menu.index("void DrawCurrentShoeClippingControls")
+        clipping_start = menu.index(
+            "void DrawCurrentShoeClippingControls",
+            menu.index("void DrawClipMaskPainterPage"),
+        )
         clipping_end = menu.index("void DrawShoeManagement", clipping_start)
         clipping_block = menu[clipping_start:clipping_end]
         clipping_block = re.sub(
@@ -409,17 +411,20 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             'L("settings.clipping_title")',
             "a_manager.AutoFitCurrent(",
             "a_snapshot.shoeKey",
-            "clipping_mask_painter_open",
             "pendingShapeFitStrength",
         ):
             self.assertIn(required, clipping_block)
+        self.assertNotIn("clipping_mask_painter_open", clipping_block)
         self.assertNotIn("pendingSurfaceStrength", clipping_block)
         self.assertNotIn("a_manager.SetClippingTuning(", clipping_block)
         self.assertIn(
-            "'${1}false')",
+            "@{ Key = 'EnableUnknownShoeClipping'; Value = 'true' }",
             package,
         )
-        self.assertIn("runtime_enabled_in_packaged_settings = $false", package)
+        self.assertIn(
+            "manual_clipping_enabled_in_packaged_settings = $true",
+            package,
+        )
         self.assertIn("FitUnknownShoeShape", package)
         self.assertIn("UnknownShoeShapeFitStrength", package)
         self.assertIn(
@@ -635,7 +640,9 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ):
             self.assertIn(required, header)
         for required in (
-            '"schemaVersion", 1',
+            '"schemaVersion", 3',
+            '"subdivision"',
+            '"refinedParents"',
             ".bak",
             "MoveFileExW",
             "NormalizeTriangleRanges",
@@ -655,6 +662,107 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             self.assertIn(required, runtime)
         self.assertIn("TestManualMaskMergeAndTopologyMismatch", native)
         self.assertIn("TestStoreRoundTripAndReplace", native)
+
+    def test_mesh_subdivision_is_gated_reversible_and_diagnosable(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        package = (
+            WORKSPACE / "tools" / "package_experimental.ps1"
+        ).read_text(encoding="utf-8")
+        try_block = runtime[
+            runtime.index("bool TrySubdividePartition(") :
+            runtime.index("bool ApplyPlan(")
+        ]
+        for required in (
+            "subdivision_buffer_missing",
+            "subdivision_shared_buffer_storage",
+            "subdivision_cpu_skin_arrays",
+            "a_part.bones != nullptr",
+            "a_part.weights != nullptr",
+            "a_part.vertexMap != nullptr",
+            "a_part.bonePalette != nullptr",
+            "a_part.triList != nullptr",
+            "subdivision_unsupported_vertex_flags",
+            "BuildAdaptiveMidpointTopology(",
+            "a_refinedParents",
+            "subdivision_capacity",
+            "subdivision_gpu_buffer_create_failed",
+            "subdivision_cpu_alloc_failed",
+            "a_part.vertices =",
+            "a_part.triangles =",
+            "a_copied->vertexCount =",
+        ):
+            self.assertIn(required, try_block)
+
+        for required in (
+            "a_manualRecord->identity.subdivision == 2",
+            "TrySubdividePartition(",
+            "subdivision fallback shape=",
+            "subdivision applied shape=",
+            "SelectAdaptiveRefinedParents",
+            "chooseWithMirror",
+            "BuildMirrorTriangleMap(",
+            "RefinedParentLimit",
+            "RemapFullSubdivisionRangesToAdaptive",
+            "CollapseMappedChildRangesToParents",
+            "record.refinedParents =",
+            "applied.subdivided = subdivided",
+            "if (entry.subdivided)",
+        ):
+            self.assertIn(required, runtime)
+        self.assertIn(
+            'L(part.subdivision == 2 ?\n'
+            '              "mask_painter.triangle_mode_subdivided" :\n'
+            '              "mask_painter.triangle_mode")',
+            menu,
+        )
+        self.assertNotIn("Runtime mesh subdivision is still", package)
+        self.assertIn(
+            "Local four-way midpoint subdivision is an experimental prototype",
+            package,
+        )
+        self.assertIn("not yet\n  full skeletal-weight interpolation", package)
+        self.assertIn(
+            "Symmetric brush edits are enabled by default",
+            package,
+        )
+        self.assertIn(
+            "any hidden child\n  triangle expands to its original parent triangle",
+            package,
+        )
+
+    def test_experiment_clipping_defaults_on_but_user_can_disable_it(self) -> None:
+        header = (WORKSPACE / "src" / "CosAdaptive.h").read_text(
+            encoding="utf-8"
+        )
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        settings = (WORKSPACE / "data" / "settings.ini").read_text(
+            encoding="utf-8"
+        )
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        package = (
+            WORKSPACE / "tools" / "package_experimental.ps1"
+        ).read_text(encoding="utf-8")
+        self.assertIn("bool clippingExperiment = true;", header)
+        self.assertIn(
+            '"EnableUnknownShoeClipping",\n'
+            '                true);',
+            source,
+        )
+        self.assertIn("EnableUnknownShoeClipping = true", settings)
+        self.assertIn(
+            "@{ Key = 'EnableUnknownShoeClipping'; Value = 'true' }",
+            package,
+        )
+        self.assertIn("SettingId::kClippingExperiment", menu)
+        self.assertIn(
+            "m_settings.clippingExperiment = a_value;",
+            source,
+        )
 
     def test_mask_painter_math_is_testable_and_depth_gated(self) -> None:
         header = (
@@ -733,6 +841,36 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "the mesh painter session is no longer current",
         ):
             self.assertIn(required, runtime)
+
+    def test_live_canvas_geometry_refresh_reuses_session_and_preserves_drafts(self) -> None:
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("RequestMaskPainterGeometryRefresh", header)
+        for required in (
+            "RefreshMaskPainterGeometryMain",
+            "painterGeometryRefreshQueued",
+            "CaptureAllStockingGeometries(",
+            "part.vertices = found->vertices;",
+            "painterSession.get() == current.get()",
+        ):
+            self.assertIn(required, runtime)
+        refresh_block = runtime[
+            runtime.index("void RefreshMaskPainterGeometryMain"):
+            runtime.index("void SaveMaskPainterSession")
+        ]
+        self.assertNotIn("part.triangles =", refresh_block)
+        self.assertNotIn("draft.hidden", refresh_block)
+        for required in (
+            "RequestMaskPainterGeometryRefresh(",
+            "latestGeometry.session.get() != g_painter.session.get()",
+            "g_painter.session = latestGeometry.session;",
+        ):
+            self.assertIn(required, menu)
 
 
 if __name__ == "__main__":

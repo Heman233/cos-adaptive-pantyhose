@@ -72,6 +72,17 @@ namespace CosAdaptive::Clipping
 		const float a_radius,
 		const float a_depthTolerance);
 
+	[[nodiscard]] std::vector<std::int32_t> BuildMirrorTriangleMap(
+		std::span<const Vec3> a_vertices,
+		std::span<const std::array<std::uint32_t, 3>> a_triangles,
+		float a_planeX,
+		float a_tolerance);
+
+	[[nodiscard]] std::vector<std::uint32_t>
+	ExpandMirroredTriangleSelection(
+		std::span<const std::uint32_t> a_picked,
+		std::span<const std::int32_t> a_mirrorTriangle);
+
 	// Open boundaries and sharp creases form a compact outline set for both
 	// meshes. Full triangle wireframes remain available as an explicit option.
 	[[nodiscard]] std::vector<std::array<std::uint32_t, 2>> BuildFeatureEdges(

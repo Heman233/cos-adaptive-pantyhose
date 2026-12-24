@@ -85,21 +85,22 @@ Copy-Item -LiteralPath (Join-Path $Source 'data\localization\en.json') -Destinat
 
 $settings = Get-Content -LiteralPath (Join-Path $PreserveConfigFrom 'settings.ini') -Raw
 $settings = [regex]::Replace($settings, '\r?\n', "`r`n")
-foreach ($key in @(
-    'EnableUnknownShoeShapeFit',
-    'EnableUnknownShoeClipping'
+foreach ($entry in @(
+    @{ Key = 'EnableUnknownShoeShapeFit'; Value = 'false' },
+    @{ Key = 'EnableUnknownShoeClipping'; Value = 'true' }
 )) {
+    $key = $entry.Key
     if ($settings -notmatch "(?m)^[ \t]*$key[ \t]*=") {
         if ($settings -notmatch '(?m)^[ \t]*\[Experimental\][ \t]*\r?$') {
             $settings = $settings.TrimEnd() + "`r`n`r`n[Experimental]`r`n"
         }
-        $settings += "$key = false`r`n"
+        $settings += "$key = $($entry.Value)`r`n"
     }
     else {
         $settings = [regex]::Replace(
             $settings,
             "(?m)^([ \t]*$key[ \t]*=[ \t]*)[^\r\n]*",
-            '${1}false')
+            "`${1}$($entry.Value)")
     }
 }
 $surfaceCurveVersion = if (
@@ -180,7 +181,9 @@ Scope:
   captured separately without shoe-material requirements
 
 Runtime behavior:
-- Runtime shape fitting and mesh clipping are disabled by default in this package's settings.ini.
+- Runtime shape fitting is disabled by default. Manual mesh clipping is enabled by
+  default so an unknown shoe is not mistaken for a non-working brush; unchecking
+  the setting remains a saved user choice.
 - Its module is on the first equipment page next to the heel controls.
 - The clipping runtime follows the already loaded SE/AE runtime policy
   instead of stopping on AE. AE is build- and static-validated; its
@@ -193,21 +196,65 @@ Runtime behavior:
   excessively stretched triangles. It is triggered only by its own explicit
   Apply action.
 - Mesh clipping is manual-only. The game never classifies or hides hosiery
-  triangles on its own. Open the 3D manual canvas and save a mask per
-  stocking/shoe pair in clipping-masks.json.
+  triangles on its own. Save one manual mask per stocking/shoe pair in
+  clipping-masks.json.
+- The equipment adjustment page now uses the 3D workspace as its whole-page
+  layout for a supported current shoe; there is no separate Open canvas step.
+  Wide windows use a scrollable control column beside the 3D canvas; narrow
+  windows stack them. Mask actions stay in a separate wrapping footer so Morph
+  and Mask save lifecycles remain distinct.
+- Morph slider changes preview the current character immediately while
+  dragging. A coalesced lightweight geometry refresh updates the 3D canvas
+  vertex positions without rebuilding the canvas session, planning clipping,
+  resetting manual drafts, or changing camera state.
 - The manual canvas uses red hide and green restore brushes, undo, reset view,
   and a collapsible display section. Every edit remains a draft until Save and
-  apply is clicked.
+  apply is clicked. A successful mask save keeps the unified page and 3D view
+  open for further adjustment.
+- The shoe reference has an optional x-ray layer drawn after hosiery so its
+  heel contour remains visible through remaining stocking triangles. Shape
+  buttons are explicitly labeled as internal mesh parts such as SG_stocking
+  and thigh2.
+- Brush picking now hits only the cursor triangle or a triangle whose centroid
+  enters the brush radius; touching one distant vertex no longer selects the
+  whole face. Brush size goes down to 2 px. When geometry and runtime layout
+  checks allow it, original triangles nearest the shoe shell are split into
+  four child triangles within the uint16 budget. High-density stockings keep
+  their untouched triangles at the original granularity.
+- Symmetric brush edits are enabled by default. Hide and restore strokes also
+  affect the nearest opposite triangle across the shoe-shell X symmetry plane,
+  assuming normal left/right stocking symmetry.
+- Before a mouse press, the affected triangles are pre-highlighted in red for
+  hide or green for restore without changing the mask. After a successful
+  save, newly restored triangles return to the normal gray-white surface while
+  the saved restore protection remains effective.
+- The default camera centers on the shoe bounds with a small hosiery margin,
+  looks exactly toward the model front from the +Y side, and Reset view
+  restores that same frontal view and distance.
 - "Calculate clipping hints" is an optional explicit button. Its orange result
   is only a suggestion and never hides, saves, or applies mesh. "Adopt hints"
   copies the current Shape's orange suggestions into the red manual draft
   without saving or overwriting green restored triangles.
 - Legacy clipping-tuning.json values remain on disk for compatibility but no
   longer affect runtime clipping.
-- The canvas explicitly remains in whole-triangle mode. Runtime midpoint
-  subdivision was not enabled because the current NiSkinPartition interface
-  exposes fixed-size buffers and no supported safe vertex/index reallocation
-  path; the experimental build does not present it as a polished brush.
+- Local four-way midpoint subdivision is an experimental prototype with a
+  conservative runtime gate. It falls back to original whole-triangle masks
+  when uint16 capacity, vertex flags, non-empty CPU skin arrays, allocations,
+  or D3D buffer creation cannot be verified. Success and fallback reasons are
+  written to CosAdaptivePantyhose.log.
+- When fine subdivision cannot be applied at runtime, any hidden child
+  triangle expands to its original parent triangle. This intentionally trades
+  one coarse triangle for avoiding leftover stocking mesh that the canvas
+  already showed as erased. A protected child continues to protect its parent.
+- Midpoint vertex positions, UVs, and colors are interpolated. Normal, tangent,
+  and skinning byte blocks are inherited from a valid parent vertex because
+  those encodings are not fully decode/interpolate safe here; this is not yet
+  full skeletal-weight interpolation.
+- Saved masks use schemaVersion 3 and record both subdivision=2 and the exact
+  refinedParents list, allowing runtime reconstruction without expanding the
+  whole high-density Shape. Existing schemaVersion 1 and 2 masks remain
+  readable; legacy parent masks expand to adaptive child triangles, while v2
+  child indices are remapped to the local parent set.
 - Verified paired Caenarvon stockings use a higher-priority profile with only
   the user-facing NoHeel channel. Heel is no longer shown or saved; it is
   cleared internally as legacy contamination before NoHeel is applied.
@@ -281,7 +328,7 @@ $hashPath = "$zipPath.sha256"
     zip = $zipPath
     zip_sha256 = $zipHash
     manifest = $manifestPath
-    runtime_enabled_in_packaged_settings = $false
+    manual_clipping_enabled_in_packaged_settings = $true
     manual_only_clipping = $true
     default_language = 'en'
     preserved_overrides_from = $PreserveConfigFrom

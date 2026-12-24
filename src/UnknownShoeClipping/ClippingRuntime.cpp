@@ -3,6 +3,8 @@
 #include "UnknownShoeClipping/ClippingRuntime.h"
 #include "UnknownShoeClipping/ClipMaskStore.h"
 #include "UnknownShoeClipping/ClipPlanner.h"
+#include "UnknownShoeClipping/MaskPainterMath.h"
+#include "UnknownShoeClipping/MeshSubdivision.h"
 #include "UnknownShoeClipping/TuningCurve.h"
 #include "UnknownShoeClipping/VertexCodec.h"
 #include "UnknownShoeShapeFit/ShapeFitPlanner.h"
@@ -14,6 +16,7 @@
 #include <cctype>
 #include <condition_variable>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <thread>
@@ -73,6 +76,7 @@ namespace CosAdaptive::Clipping
 			std::string shapeName;
 			std::size_t hiddenTriangles{};
 			bool positionsFullPrecision{ true };
+			bool subdivided{ false };
 		};
 
 		class RendererLock final
@@ -929,6 +933,42 @@ namespace CosAdaptive::Clipping
 			return uploaded;
 		}
 
+		REX::W32::ID3D11Buffer* CreateRuntimeSubdivisionBuffer(
+			REX::W32::ID3D11Buffer* a_like,
+			const void* a_data,
+			const std::uint32_t a_size)
+		{
+			auto* like = reinterpret_cast<::ID3D11Buffer*>(a_like);
+			auto* device = reinterpret_cast<::ID3D11Device*>(
+				RE::BSGraphics::Renderer::GetDevice());
+			if (like == nullptr ||
+			    device == nullptr ||
+			    a_data == nullptr ||
+			    a_size == 0)
+			{
+				return nullptr;
+			}
+			D3D11_BUFFER_DESC description{};
+			like->GetDesc(&description);
+			description.ByteWidth = a_size;
+			description.Usage = D3D11_USAGE_DEFAULT;
+			description.CPUAccessFlags = 0;
+			description.MiscFlags = 0;
+			description.StructureByteStride = 0;
+			const D3D11_SUBRESOURCE_DATA initial{ a_data, 0, 0 };
+			::ID3D11Buffer* created = nullptr;
+			if (FAILED(device->CreateBuffer(
+					&description,
+					&initial,
+					&created)) ||
+			    created == nullptr)
+			{
+				return nullptr;
+			}
+			return reinterpret_cast<REX::W32::ID3D11Buffer*>(
+				created);
+		}
+
 		bool SamePartitionLayout(
 			RE::NiSkinPartition* a_lhs,
 			RE::NiSkinPartition* a_rhs)
@@ -1235,6 +1275,7 @@ namespace CosAdaptive::Clipping
 		bool painterLoadSucceeded{ false };
 		std::string painterLoadMessage;
 		std::shared_ptr<const MaskPainterSession> painterSession;
+		std::atomic_bool painterGeometryRefreshQueued{ false };
 		std::uint64_t painterHintRequestSequence{};
 		std::uint64_t painterHintRequest{};
 		std::uint64_t painterHintCompleted{};
@@ -1481,6 +1522,14 @@ namespace CosAdaptive::Clipping
 					remaining.push_back(std::move(entry));
 					continue;
 				}
+				if (entry.subdivided)
+				{
+					// A rebuilt engine partition has original topology; the
+					// subdivided staging copy cannot be merged into it.
+					Retire(entry.ours);
+					++replacedCount;
+					continue;
+				}
 
 				const auto adopted = RestoreAdoptedPartition(
 					current,
@@ -1617,9 +1666,12 @@ namespace CosAdaptive::Clipping
 				{
 					const auto& part =
 						a_job.session->parts[index];
+					const auto normals = BuildSmoothNormals(
+						part.vertices,
+						part.triangles);
 					const MeshView stockingView{
 						.vertices = part.vertices,
-						.normals = part.normals,
+						.normals = normals,
 						.triangles = part.triangles,
 						.eligibleVertices = {}
 					};
@@ -1647,6 +1699,257 @@ namespace CosAdaptive::Clipping
 					std::vector<
 						std::vector<std::uint32_t>>{};
 			}
+		}
+
+		[[nodiscard]] static std::uint32_t AdaptiveRefinedParentLimit(
+			const std::size_t a_vertexCount,
+			const std::size_t a_triangleCount) noexcept
+		{
+			if (a_vertexCount > 65535U ||
+			    a_triangleCount > 65535U)
+			{
+				return 0;
+			}
+			const auto vertexBudget =
+				static_cast<std::uint32_t>(
+					(65535U - a_vertexCount) / 3U);
+			const auto triangleBudget =
+				static_cast<std::uint32_t>(
+					(65535U - a_triangleCount) / 3U);
+			return std::min({
+				static_cast<std::uint32_t>(a_triangleCount),
+				vertexBudget,
+				triangleBudget
+			});
+		}
+
+		[[nodiscard]] static std::vector<std::uint32_t>
+		SelectAdaptiveRefinedParents(
+			const std::vector<Vec3>& a_vertices,
+			const std::vector<std::array<std::uint32_t, 3>>& a_triangles,
+			const std::vector<Vec3>& a_shoeVertices,
+			const std::span<const std::uint32_t> a_existing,
+			const std::span<const std::uint32_t> a_priority)
+		{
+			const auto limit = AdaptiveRefinedParentLimit(
+				a_vertices.size(),
+				a_triangles.size());
+			if (limit == 0)
+			{
+				return {};
+			}
+			std::vector<std::uint8_t> selected(
+				a_triangles.size(),
+				0);
+			auto choose = [&](const std::uint32_t a_parent) {
+				if (a_parent < selected.size())
+				{
+					selected[a_parent] = 1;
+				}
+			};
+			for (const auto parent : a_existing)
+			{
+				choose(parent);
+			}
+			if (!a_existing.empty())
+			{
+				std::vector<std::uint32_t> result;
+				for (std::size_t parent = 0;
+				     parent < selected.size();
+				     ++parent)
+				{
+					if (selected[parent])
+					{
+						result.push_back(
+							static_cast<std::uint32_t>(parent));
+					}
+				}
+				return result;
+			}
+			if (a_triangles.size() <= limit)
+			{
+				std::vector<std::uint32_t> result(
+					a_triangles.size());
+				std::ranges::iota(result, 0U);
+				return result;
+			}
+
+			float lowX = std::numeric_limits<float>::max();
+			float highX = std::numeric_limits<float>::lowest();
+			for (const auto& vertex : a_vertices)
+			{
+				lowX = std::min(lowX, vertex.x);
+				highX = std::max(highX, vertex.x);
+			}
+			float shoeLowX = std::numeric_limits<float>::max();
+			float shoeHighX = std::numeric_limits<float>::lowest();
+			for (const auto& vertex : a_shoeVertices)
+			{
+				shoeLowX = std::min(shoeLowX, vertex.x);
+				shoeHighX = std::max(shoeHighX, vertex.x);
+			}
+			const auto symmetryPlaneX =
+				a_shoeVertices.empty() ?
+					(lowX + highX) * 0.5F :
+					(shoeLowX + shoeHighX) * 0.5F;
+			const auto mirrorTolerance =
+				std::max(0.05F, (highX - lowX) * 0.001F);
+			const auto mirrorTriangles =
+				BuildMirrorTriangleMap(
+					a_vertices,
+					a_triangles,
+					symmetryPlaneX,
+					mirrorTolerance);
+			std::size_t chosen = 0;
+			const auto chooseWithMirror =
+				[&](const std::uint32_t a_parent) {
+					if (a_parent >= selected.size() ||
+					    selected[a_parent])
+					{
+						return true;
+					}
+					auto mirror = a_parent;
+					if (a_parent < mirrorTriangles.size() &&
+					    mirrorTriangles[a_parent] >= 0)
+					{
+						mirror = static_cast<std::uint32_t>(
+							mirrorTriangles[a_parent]);
+					}
+					const auto paired =
+						mirror < selected.size() &&
+						mirror != a_parent &&
+						!selected[mirror];
+					const auto needed =
+						static_cast<std::size_t>(
+							paired ? 2U : 1U);
+					if (chosen + needed > limit)
+					{
+						return false;
+					}
+					selected[a_parent] = 1;
+					if (paired)
+					{
+						selected[mirror] = 1;
+					}
+					chosen += needed;
+					return true;
+				};
+			for (const auto parent : a_priority)
+			{
+				if (chosen >= limit)
+				{
+					break;
+				}
+				(void)chooseWithMirror(parent);
+			}
+			if (chosen >= limit)
+			{
+				std::vector<std::uint32_t> result;
+				for (std::size_t parent = 0;
+				     parent < selected.size();
+				     ++parent)
+				{
+					if (selected[parent])
+					{
+						result.push_back(
+							static_cast<std::uint32_t>(parent));
+					}
+				}
+				return result;
+			}
+
+			constexpr auto kLarge = std::numeric_limits<float>::max();
+			Vec3 shoeLow{ kLarge, kLarge, kLarge };
+			Vec3 shoeHigh{ -kLarge, -kLarge, -kLarge };
+			for (const auto& vertex : a_shoeVertices)
+			{
+				shoeLow.x = std::min(shoeLow.x, vertex.x);
+				shoeLow.y = std::min(shoeLow.y, vertex.y);
+				shoeLow.z = std::min(shoeLow.z, vertex.z);
+				shoeHigh.x = std::max(shoeHigh.x, vertex.x);
+				shoeHigh.y = std::max(shoeHigh.y, vertex.y);
+				shoeHigh.z = std::max(shoeHigh.z, vertex.z);
+			}
+			struct Candidate
+			{
+				std::uint32_t parent{};
+				float distanceSquared{};
+			};
+			std::vector<Candidate> candidates;
+			candidates.reserve(a_triangles.size());
+			for (std::size_t parent = 0;
+			     parent < a_triangles.size();
+			     ++parent)
+			{
+				if (selected[parent])
+				{
+					continue;
+				}
+				const auto& triangle = a_triangles[parent];
+				const auto& first = a_vertices[triangle[0]];
+				const auto& second = a_vertices[triangle[1]];
+				const auto& third = a_vertices[triangle[2]];
+				const Vec3 centroid{
+					(first.x + second.x + third.x) / 3.0F,
+					(first.y + second.y + third.y) / 3.0F,
+					(first.z + second.z + third.z) / 3.0F
+				};
+				float distanceSquared = 0.0F;
+				if (!a_shoeVertices.empty())
+				{
+					const auto clampedX =
+						std::clamp(centroid.x, shoeLow.x, shoeHigh.x);
+					const auto clampedY =
+						std::clamp(centroid.y, shoeLow.y, shoeHigh.y);
+					const auto clampedZ =
+						std::clamp(centroid.z, shoeLow.z, shoeHigh.z);
+					const float dx = centroid.x - clampedX;
+					const float dy = centroid.y - clampedY;
+					const float dz = centroid.z - clampedZ;
+					distanceSquared =
+						dx * dx + dy * dy + dz * dz;
+				}
+				else
+				{
+					distanceSquared = centroid.z * centroid.z;
+				}
+				candidates.push_back({
+					static_cast<std::uint32_t>(parent),
+					distanceSquared
+				});
+			}
+			std::ranges::sort(
+				candidates,
+				[](const Candidate& a_left,
+				   const Candidate& a_right) {
+					if (a_left.distanceSquared !=
+					    a_right.distanceSquared)
+					{
+						return a_left.distanceSquared <
+						       a_right.distanceSquared;
+					}
+					return a_left.parent < a_right.parent;
+				});
+			for (const auto& candidate : candidates)
+			{
+				if (chosen >= limit)
+				{
+					break;
+				}
+				(void)chooseWithMirror(candidate.parent);
+			}
+			std::vector<std::uint32_t> result;
+			for (std::size_t parent = 0;
+			     parent < selected.size();
+			     ++parent)
+			{
+				if (selected[parent])
+				{
+					result.push_back(
+						static_cast<std::uint32_t>(parent));
+				}
+			}
+			return result;
 		}
 
 		static void RebuildCulledIndices(
@@ -1688,11 +1991,10 @@ namespace CosAdaptive::Clipping
 			std::string failure;
 			std::shared_ptr<MaskPainterSession> session;
 			const auto settings = Manager::GetSingleton().GetSettings();
-			if (!settings.clippingExperiment ||
-			    settings.safeUninstallMode ||
+			if (settings.safeUninstallMode ||
 			    !settings.builtInData)
 			{
-				failure = "mesh clipping is disabled";
+				failure = "3D adjustment is disabled in the current safety state";
 			}
 
 			auto* player = RE::PlayerCharacter::GetSingleton();
@@ -1774,40 +2076,212 @@ namespace CosAdaptive::Clipping
 				session->shoeTriangles = shoe.triangles;
 				for (const auto& stocking : stockings)
 				{
-					const auto normals = BuildSmoothNormals(
-						stocking.vertices,
-						stocking.triangles);
 					MaskPainterPart part;
 					part.shapeName = stocking.shapeName;
 					part.topology = TopologySignature(
 						stocking.vertices.size(),
 						stocking.triangles);
 					part.vertices = stocking.vertices;
-					part.normals = normals;
 					part.triangles = stocking.triangles;
-					part.autoHidden.assign(
-						stocking.triangles.size(),
-						0);
-					const MaskIdentity identity{
+					const MaskIdentity baseIdentity{
 						.profileId = snapshot.profileId,
 						.stockingKey = snapshot.stockingKey,
 						.shoeKey = snapshot.shoeKey,
 						.shapeName = stocking.shapeName,
-						.topology = part.topology
+						.topology = part.topology,
+						.subdivision = 1
 					};
 					const auto lookup = maskStore.Find(
-						identity,
-						part.triangles.size());
+						baseIdentity,
+						stocking.triangles.size());
+					// uint16 indices cannot expand every parent on dense
+					// stockings. Refine the nearest shoe-area parents and
+					// persist that exact parent set for runtime replay.
+					std::vector<std::uint32_t> priorityParents;
+					if (lookup.record != nullptr &&
+					    !lookup.topologyMismatch &&
+					    lookup.record->identity.subdivision == 2 &&
+					    lookup.record->refinedParents.empty())
+					{
+						priorityParents.reserve(
+							lookup.record->hidden.size() +
+							lookup.record->keepVisible.size());
+						for (const auto child :
+						     lookup.record->hidden)
+						{
+							priorityParents.push_back(child / 4U);
+						}
+						for (const auto child :
+						     lookup.record->keepVisible)
+						{
+							priorityParents.push_back(child / 4U);
+						}
+						NormalizeTriangleRanges(
+							priorityParents,
+							stocking.triangles.size());
+					}
+					const auto requestedParents =
+						SelectAdaptiveRefinedParents(
+							stocking.vertices,
+							stocking.triangles,
+							shoe.vertices,
+							lookup.record != nullptr &&
+									!lookup.topologyMismatch &&
+									lookup.record->identity.subdivision == 2 ?
+								lookup.record->refinedParents :
+								std::vector<std::uint32_t>{},
+							priorityParents);
+					MeshSubdivision::TopologyResult subdivision;
+					std::string subdivisionReason;
+					if (!requestedParents.empty() &&
+					    MeshSubdivision::BuildAdaptiveMidpointTopology(
+							static_cast<std::uint32_t>(
+								stocking.vertices.size()),
+							stocking.triangles,
+							requestedParents,
+							subdivision,
+							subdivisionReason))
+					{
+						part.subdivision = 2;
+						part.refinedParents =
+							subdivision.refinedParents;
+						part.parentTriangle =
+							subdivision.parentTriangle;
+						part.vertices.resize(
+							subdivision.VertexCount());
+						for (std::size_t edge = 0;
+						     edge < subdivision.midpointEdges.size();
+						     ++edge)
+						{
+							const auto& endpoints =
+								subdivision.midpointEdges[edge];
+							const auto& first =
+								stocking.vertices[endpoints[0]];
+							const auto& second =
+								stocking.vertices[endpoints[1]];
+							part.vertices[
+								subdivision.originalVertexCount +
+								static_cast<std::uint32_t>(edge)] = {
+								(first.x + second.x) * 0.5F,
+								(first.y + second.y) * 0.5F,
+								(first.z + second.z) * 0.5F
+							};
+						}
+						part.triangles.clear();
+						part.triangles.reserve(
+							subdivision.triangles.size());
+						for (const auto& child :
+						     subdivision.triangles)
+						{
+							part.triangles.push_back({
+								child[0],
+								child[1],
+								child[2]
+							});
+						}
+						logger::info(
+							"[UnknownShoeClipping] subdivision canvas applied shape='{}' original_vertices={} refined_vertices={} original_triangles={} refined_triangles={} refined_parents={}",
+							stocking.shapeName,
+							stocking.vertices.size(),
+							subdivision.VertexCount(),
+							stocking.triangles.size(),
+							subdivision.triangles.size(),
+							subdivision.refinedParents.size());
+					}
+					else
+					{
+						if (subdivisionReason.empty())
+						{
+							subdivisionReason =
+								"subdivision_no_budget";
+						}
+						part.vertices = stocking.vertices;
+						part.triangles = stocking.triangles;
+						logger::warn(
+							"[UnknownShoeClipping] subdivision fallback shape='{}' reason={}",
+							stocking.shapeName,
+							subdivisionReason);
+					}
+					part.normals = BuildSmoothNormals(
+						part.vertices,
+						part.triangles);
+					part.autoHidden.assign(
+						part.triangles.size(),
+						0);
 					part.savedStale =
 						lookup.topologyMismatch &&
 						lookup.record != nullptr;
 					if (lookup.record != nullptr &&
 					    !lookup.topologyMismatch)
 					{
-						part.savedHidden =
-							lookup.record->hidden;
-						part.savedKeepVisible =
-							lookup.record->keepVisible;
+						if (lookup.record->identity.subdivision ==
+						    part.subdivision)
+						{
+							if (part.subdivision == 2 &&
+							    lookup.record->refinedParents.empty())
+							{
+								part.savedHidden =
+									MeshSubdivision::
+										RemapFullSubdivisionRangesToAdaptive(
+											lookup.record->hidden,
+											part.parentTriangle,
+											subdivision.childSlot);
+								part.savedKeepVisible =
+									MeshSubdivision::
+										RemapFullSubdivisionRangesToAdaptive(
+											lookup.record->keepVisible,
+											part.parentTriangle,
+											subdivision.childSlot);
+							}
+							else
+							{
+								part.savedHidden =
+									lookup.record->hidden;
+								part.savedKeepVisible =
+									lookup.record->keepVisible;
+							}
+						}
+						else if (part.subdivision == 2 &&
+						         lookup.record->identity.subdivision == 1)
+						{
+							part.savedHidden =
+								MeshSubdivision::
+									ExpandParentRangesToChildren(
+										lookup.record->hidden,
+										part.parentTriangle,
+										part.triangles.size());
+							part.savedKeepVisible =
+								MeshSubdivision::
+									ExpandParentRangesToChildren(
+										lookup.record->keepVisible,
+										part.parentTriangle,
+										part.triangles.size());
+						}
+						else if (part.subdivision == 1 &&
+						         lookup.record->identity.subdivision == 2)
+						{
+							if (lookup.record->refinedParents.empty())
+							{
+								const auto parentCount =
+									part.triangles.size();
+								part.savedHidden =
+									MeshSubdivision::
+										CollapseChildRangesToParents(
+											lookup.record->hidden,
+											parentCount,
+											true);
+								part.savedKeepVisible =
+									MeshSubdivision::
+										CollapseChildRangesToParents(
+											lookup.record->keepVisible,
+											parentCount,
+											false);
+							}
+							else
+							{
+								part.savedStale = true;
+							}
+						}
 						NormalizeTriangleRanges(
 							part.savedHidden,
 							part.triangles.size());
@@ -1830,6 +2304,150 @@ namespace CosAdaptive::Clipping
 						failure.empty() ?
 						std::move(session) :
 						nullptr;
+				}
+			}
+		}
+
+		void RefreshMaskPainterGeometryMain(
+			const std::uint64_t a_sessionRequestId)
+		{
+			std::shared_ptr<const MaskPainterSession> current;
+			{
+				std::scoped_lock lock{ painterMutex };
+				if (painterLoadCompleted != a_sessionRequestId ||
+				    !painterLoadSucceeded ||
+				    painterSession == nullptr)
+				{
+					return;
+				}
+				current = painterSession;
+			}
+
+			const auto settings = Manager::GetSingleton().GetSettings();
+			if (settings.safeUninstallMode || !settings.builtInData)
+			{
+				return;
+			}
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (player == nullptr)
+			{
+				return;
+			}
+			const auto biped = player->GetBiped(false);
+			if (!biped)
+			{
+				return;
+			}
+			const auto snapshot = Manager::GetSingleton().GetSnapshot();
+			const auto* stockingObject =
+				FindCurrentStockingObject(*biped, snapshot);
+			if (stockingObject == nullptr ||
+			    stockingObject->partClone == nullptr)
+			{
+				return;
+			}
+
+			const auto stockings = CaptureAllStockingGeometries(
+				stockingObject->partClone.get());
+			if (stockings.empty())
+			{
+				return;
+			}
+
+			// 只在运行时副本中替换顶点位置与法线；三角形拓扑、手动遮罩、
+			// 撤销历史和相机参数保持不变，避免重建整个画布会话。
+			auto refreshed =
+				std::make_shared<MaskPainterSession>(*current);
+			bool matched = false;
+			for (auto& part : refreshed->parts)
+			{
+				const auto found = std::ranges::find_if(
+					stockings,
+					[&](const CapturedGeometry& a_capture) {
+						return a_capture.shapeName == part.shapeName &&
+						       TopologySignature(
+								   a_capture.vertices.size(),
+								   a_capture.triangles) ==
+							   part.topology;
+					});
+				if (found == stockings.end())
+				{
+					continue;
+				}
+				if (part.subdivision == 2 &&
+				    !part.parentTriangle.empty())
+				{
+					MeshSubdivision::TopologyResult topology;
+					std::string reason;
+					if (!MeshSubdivision::BuildAdaptiveMidpointTopology(
+							static_cast<std::uint32_t>(
+								found->vertices.size()),
+							found->triangles,
+							part.refinedParents,
+							topology,
+							reason) ||
+					    topology.VertexCount() !=
+						    part.vertices.size() ||
+					    topology.triangles.size() !=
+						    part.triangles.size())
+					{
+						continue;
+					}
+					std::vector<Vec3> expanded =
+						found->vertices;
+					expanded.resize(topology.VertexCount());
+					for (std::size_t edge = 0;
+					     edge < topology.midpointEdges.size();
+					     ++edge)
+					{
+						const auto& endpoints =
+							topology.midpointEdges[edge];
+						const auto& first =
+							found->vertices[endpoints[0]];
+						const auto& second =
+							found->vertices[endpoints[1]];
+						expanded[
+							topology.originalVertexCount +
+							static_cast<std::uint32_t>(edge)] = {
+							(first.x + second.x) * 0.5F,
+							(first.y + second.y) * 0.5F,
+							(first.z + second.z) * 0.5F
+						};
+					}
+					part.vertices = std::move(expanded);
+				}
+				else
+				{
+					if (found->vertices.size() !=
+					    part.vertices.size())
+					{
+						continue;
+					}
+					part.vertices = found->vertices;
+				}
+				matched = true;
+			}
+			if (!matched)
+			{
+				return;
+			}
+
+			refreshed->heelElevation = snapshot.heelElevation;
+			refreshed->channels.clear();
+			refreshed->channels.reserve(snapshot.channels.size());
+			for (const auto& channel : snapshot.channels)
+			{
+				refreshed->channels.emplace_back(
+					channel.name,
+					channel.value);
+			}
+
+			{
+				std::scoped_lock lock{ painterMutex };
+				if (painterLoadCompleted == a_sessionRequestId &&
+				    painterSession.get() == current.get())
+				{
+					painterSession = std::move(refreshed);
 				}
 			}
 		}
@@ -1866,7 +2484,11 @@ namespace CosAdaptive::Clipping
 						session->parts,
 						[&part](const MaskPainterPart& a_part) {
 							return a_part.shapeName == part.shapeName &&
-							       a_part.topology == part.topology;
+							       a_part.topology == part.topology &&
+							       a_part.subdivision ==
+								       part.subdivision &&
+							       a_part.refinedParents ==
+								       part.refinedParents;
 						});
 					if (found == session->parts.end())
 					{
@@ -1881,11 +2503,14 @@ namespace CosAdaptive::Clipping
 						.stockingKey = session->stockingKey,
 						.shoeKey = session->shoeKey,
 						.shapeName = found->shapeName,
-						.topology = found->topology
+						.topology = found->topology,
+						.subdivision = found->subdivision
 					};
 					record.hidden = std::move(part.hidden);
 					record.keepVisible =
 						std::move(part.keepVisible);
+					record.refinedParents =
+						found->refinedParents;
 					next.Upsert(
 						std::move(record),
 						found->triangles.size());
@@ -2272,30 +2897,110 @@ namespace CosAdaptive::Clipping
 					.stockingKey = snapshot.stockingKey,
 					.shoeKey = snapshot.shoeKey,
 					.shapeName = stocking.shapeName,
-					.topology = topology
+					.topology = topology,
+					.subdivision = 1
 				};
 				const auto maskLookup = maskStore.Find(
 					maskIdentity,
 					stocking.triangles.size());
-				const auto mergedMask = MergeManualClipMask(
-					stocking.triangles.size(),
-					{},
-					maskLookup);
-				manualHiddenTriangles += mergedMask.manualHidden;
-				manualKeptTriangles += mergedMask.manualRestored;
-				if (mergedMask.stale)
-				{
-					++manualStaleShapes;
-				}
 				const bool hasManualMask =
 					maskLookup.record != nullptr &&
 					!maskLookup.topologyMismatch;
+				bool manualSubdivision =
+					hasManualMask &&
+					maskLookup.record->identity.subdivision == 2;
+				std::vector<std::uint32_t> manualHidden;
+				std::size_t manualHiddenCount = 0;
+				std::size_t manualRestoredCount = 0;
+				bool manualStale = false;
+				if (manualSubdivision)
+				{
+					std::vector<std::uint32_t> protectedParents;
+					if (maskLookup.record->refinedParents.empty())
+					{
+						manualHidden =
+							MeshSubdivision::
+								CollapseChildRangesToParents(
+									maskLookup.record->hidden,
+									stocking.triangles.size(),
+									false);
+						protectedParents =
+							MeshSubdivision::
+								CollapseChildRangesToParents(
+									maskLookup.record->keepVisible,
+									stocking.triangles.size(),
+									false);
+					}
+					else
+					{
+						MeshSubdivision::TopologyResult layout;
+						std::string layoutReason;
+						if (MeshSubdivision::
+								BuildAdaptiveMidpointTopology(
+									static_cast<std::uint32_t>(
+										stocking.vertices.size()),
+									stocking.triangles,
+									maskLookup.record->refinedParents,
+									layout,
+									layoutReason))
+						{
+							manualHidden =
+								MeshSubdivision::
+									CollapseMappedChildRangesToParents(
+										maskLookup.record->hidden,
+										layout.parentTriangle,
+										stocking.triangles.size(),
+										false);
+							protectedParents =
+								MeshSubdivision::
+									CollapseMappedChildRangesToParents(
+										maskLookup.record->keepVisible,
+										layout.parentTriangle,
+										stocking.triangles.size(),
+										false);
+						}
+						else
+						{
+							manualSubdivision = false;
+							manualStale = true;
+							logger::warn(
+								"[UnknownShoeClipping] subdivision mask layout fallback shape='{}' reason={}",
+								stocking.shapeName,
+								layoutReason);
+						}
+					}
+					for (const auto parent : protectedParents)
+					{
+						std::erase(manualHidden, parent);
+					}
+					manualHiddenCount =
+						maskLookup.record->hidden.size();
+					manualRestoredCount =
+						maskLookup.record->keepVisible.size();
+				}
+				else
+				{
+					const auto mergedMask = MergeManualClipMask(
+						stocking.triangles.size(),
+						{},
+						maskLookup);
+					manualHidden = mergedMask.hiddenTriangles;
+					manualHiddenCount = mergedMask.manualHidden;
+					manualRestoredCount = mergedMask.manualRestored;
+					manualStale = mergedMask.stale;
+				}
+				manualHiddenTriangles += manualHiddenCount;
+				manualKeptTriangles += manualRestoredCount;
+				if (manualStale)
+				{
+					++manualStaleShapes;
+				}
 				if (hasManualMask)
 				{
-					plan.hiddenTriangles =
-						mergedMask.hiddenTriangles;
+					plan.hiddenTriangles = manualHidden;
 					RebuildCulledIndices(plan, stocking.triangles);
-					if (plan.hiddenTriangles.empty())
+					if (plan.hiddenTriangles.empty() &&
+					    !manualSubdivision)
 					{
 						plan.status = PlanStatus::noCandidate;
 						plan.reason = "manual_mask_hides_nothing";
@@ -2303,7 +3008,10 @@ namespace CosAdaptive::Clipping
 					else
 					{
 						plan.status = PlanStatus::planned;
-						plan.reason = "manual_mask";
+						plan.reason =
+							manualSubdivision ?
+								"manual_mask_subdivision" :
+								"manual_mask";
 					}
 				}
 				const bool clippingPlanned =
@@ -2464,6 +3172,9 @@ namespace CosAdaptive::Clipping
 						plan,
 						fitApplied ? &combinedVertices : nullptr,
 						clippingPlanned,
+						manualSubdivision ?
+							maskLookup.record :
+							nullptr,
 						reason))
 				{
 					RestoreApplied("partial_apply_failure");
@@ -2606,11 +3317,400 @@ namespace CosAdaptive::Clipping
 				manualKeptTriangles);
 		}
 
+		bool TrySubdividePartition(
+			const CapturedGeometry& a_stocking,
+			RE::NiSkinPartition* a_copied,
+			RE::NiSkinPartition::Partition& a_part,
+			const std::span<const std::uint32_t> a_refinedParents,
+			MeshSubdivision::TopologyResult& a_topology,
+			std::string& a_reason)
+		{
+			if (a_copied == nullptr ||
+			    a_stocking.partition == nullptr ||
+			    a_stocking.partition->numPartitions == 0 ||
+			    a_part.buffData == nullptr ||
+			    a_part.buffData->vertexBuffer == nullptr ||
+			    a_part.buffData->indexBuffer == nullptr ||
+			    a_part.buffData->rawVertexData == nullptr ||
+			    a_part.buffData->rawIndexData == nullptr)
+			{
+				a_reason = "subdivision_buffer_missing";
+				return false;
+			}
+			const auto* sourceBuffers =
+				a_stocking.partition->partitions[0].buffData;
+			if (sourceBuffers == nullptr ||
+			    a_part.buffData->vertexBuffer ==
+				    sourceBuffers->vertexBuffer ||
+			    a_part.buffData->indexBuffer ==
+				    sourceBuffers->indexBuffer ||
+			    a_part.buffData->rawVertexData ==
+				    sourceBuffers->rawVertexData ||
+			    a_part.buffData->rawIndexData ==
+				    sourceBuffers->rawIndexData)
+			{
+				a_reason = "subdivision_shared_buffer_storage";
+				return false;
+			}
+			if (a_part.bones != nullptr ||
+			    a_part.weights != nullptr ||
+			    a_part.vertexMap != nullptr ||
+			    a_part.bonePalette != nullptr ||
+			    a_part.triList != nullptr ||
+			    a_part.stripLengths != nullptr ||
+			    a_part.strips != 0)
+			{
+				a_reason = "subdivision_cpu_skin_arrays";
+				return false;
+			}
+			if (a_part.vertexDesc.GetSize() !=
+			        a_part.buffData->vertexDesc.GetSize() ||
+			    a_part.vertexDesc.GetFlags() !=
+			        a_part.buffData->vertexDesc.GetFlags())
+			{
+				a_reason = "subdivision_vertex_desc_mismatch";
+				return false;
+			}
+
+			const auto flags =
+				a_part.buffData->vertexDesc.GetFlags();
+			const auto flagBits =
+				static_cast<std::uint16_t>(flags);
+			constexpr auto kAllowedFlags =
+				static_cast<std::uint16_t>(
+					RE::BSGraphics::Vertex::VF_VERTEX |
+					RE::BSGraphics::Vertex::VF_UV |
+					RE::BSGraphics::Vertex::VF_NORMAL |
+					RE::BSGraphics::Vertex::VF_TANGENT |
+					RE::BSGraphics::Vertex::VF_COLORS |
+					RE::BSGraphics::Vertex::VF_SKINNED |
+					RE::BSGraphics::Vertex::VF_FULLPREC);
+			if ((flagBits & ~kAllowedFlags) != 0 ||
+			    (flagBits &
+			     RE::BSGraphics::Vertex::VF_VERTEX) == 0)
+			{
+				a_reason = "subdivision_unsupported_vertex_flags";
+				return false;
+			}
+
+			const auto stride =
+				a_part.buffData->vertexDesc.GetSize();
+			const auto positionOffset =
+				a_part.buffData->vertexDesc
+					.GetAttributeOffset(
+						RE::BSGraphics::Vertex::VA_POSITION);
+			const auto positionSize =
+				a_stocking.positionsFullPrecision ?
+					12U :
+					6U;
+			if (stride < 6U ||
+			    stride > 256U ||
+			    positionOffset + positionSize > stride ||
+			    a_stocking.vertexCount != a_part.vertices ||
+			    a_stocking.vertexCount !=
+				    a_copied->vertexCount)
+			{
+				a_reason = "subdivision_unsafe_layout";
+				return false;
+			}
+
+			std::uint32_t uvOffset = 0;
+			if (a_part.buffData->vertexDesc.HasFlag(
+					RE::BSGraphics::Vertex::VF_UV))
+			{
+				uvOffset =
+					a_part.buffData->vertexDesc
+						.GetAttributeOffset(
+							RE::BSGraphics::Vertex::
+								VA_TEXCOORD0);
+				if (uvOffset + 4U > stride)
+				{
+					a_reason = "subdivision_uv_layout";
+					return false;
+				}
+			}
+			std::uint32_t colorOffset = 0;
+			if (a_part.buffData->vertexDesc.HasFlag(
+					RE::BSGraphics::Vertex::VF_COLORS))
+			{
+				colorOffset =
+					a_part.buffData->vertexDesc
+						.GetAttributeOffset(
+							RE::BSGraphics::Vertex::VA_COLOR);
+				if (colorOffset + 4U > stride)
+				{
+					a_reason = "subdivision_color_layout";
+					return false;
+				}
+			}
+
+			if (!MeshSubdivision::BuildAdaptiveMidpointTopology(
+					a_stocking.vertexCount,
+					a_stocking.triangles,
+					a_refinedParents,
+					a_topology,
+					a_reason))
+			{
+				return false;
+			}
+			const auto newVertexCount =
+				a_topology.VertexCount();
+			const auto newTriangleCount =
+				static_cast<std::uint32_t>(
+					a_topology.triangles.size());
+			if (newVertexCount > 65535U ||
+			    newTriangleCount > 65535U)
+			{
+				a_reason = "subdivision_capacity";
+				return false;
+			}
+
+			std::vector<std::uint8_t> vertexBytes(
+				static_cast<std::size_t>(newVertexCount) *
+					stride,
+				0);
+			std::memcpy(
+				vertexBytes.data(),
+				a_part.buffData->rawVertexData,
+				static_cast<std::size_t>(
+					a_stocking.vertexCount) *
+					stride);
+
+			for (std::size_t edge = 0;
+			     edge < a_topology.midpointEdges.size();
+			     ++edge)
+			{
+				const auto& endpoints =
+					a_topology.midpointEdges[edge];
+				const auto destinationIndex =
+					a_topology.originalVertexCount +
+					static_cast<std::uint32_t>(edge);
+				auto* destination =
+					vertexBytes.data() +
+					static_cast<std::size_t>(
+						destinationIndex) *
+						stride;
+				const auto* first =
+					a_part.buffData->rawVertexData +
+					static_cast<std::size_t>(
+						endpoints[0]) *
+						stride;
+				const auto* second =
+					a_part.buffData->rawVertexData +
+					static_cast<std::size_t>(
+						endpoints[1]) *
+						stride;
+				// 未知编码的法线、切线和蒙皮块从合法父顶点原样继承；
+				// 位置、UV 和颜色在已知布局中做中点插值。
+				std::memcpy(destination, first, stride);
+				const auto firstVertex =
+					VertexCodec::DecodePositions(
+						first,
+						1,
+						stride,
+						a_stocking.positionsFullPrecision)[0];
+				const auto secondVertex =
+					VertexCodec::DecodePositions(
+						second,
+						1,
+						stride,
+						a_stocking.positionsFullPrecision)[0];
+				const Vec3 midpoint{
+					(firstVertex.x + secondVertex.x) * 0.5F,
+					(firstVertex.y + secondVertex.y) * 0.5F,
+					(firstVertex.z + secondVertex.z) * 0.5F
+				};
+				auto* position =
+					destination + positionOffset;
+				if (a_stocking.positionsFullPrecision)
+				{
+					const float values[3]{
+						midpoint.x,
+						midpoint.y,
+						midpoint.z
+					};
+					std::memcpy(position, values, sizeof(values));
+				}
+				else
+				{
+					const std::uint16_t values[3]{
+						VertexCodec::FloatToHalf(midpoint.x),
+						VertexCodec::FloatToHalf(midpoint.y),
+						VertexCodec::FloatToHalf(midpoint.z)
+					};
+					std::memcpy(position, values, sizeof(values));
+				}
+				if (uvOffset != 0)
+				{
+					const auto* uvFirst =
+						reinterpret_cast<
+							const std::uint16_t*>(
+							first + uvOffset);
+					const auto* uvSecond =
+						reinterpret_cast<
+							const std::uint16_t*>(
+							second + uvOffset);
+					auto* uv =
+						reinterpret_cast<std::uint16_t*>(
+							destination + uvOffset);
+					for (auto component = 0;
+					     component < 2;
+					     ++component)
+					{
+						uv[component] =
+							VertexCodec::FloatToHalf(
+								(VertexCodec::HalfToFloat(
+									 uvFirst[component]) +
+								 VertexCodec::HalfToFloat(
+									 uvSecond[component])) *
+								0.5F);
+					}
+				}
+				if (colorOffset != 0)
+				{
+					for (auto component = 0;
+					     component < 4;
+					     ++component)
+					{
+						destination[colorOffset + component] =
+							static_cast<std::uint8_t>(
+								(static_cast<
+									 std::uint32_t>(
+									 first[colorOffset +
+										 component]) +
+								 static_cast<
+									 std::uint32_t>(
+									 second[colorOffset +
+										 component])) /
+								2U);
+					}
+				}
+			}
+
+			std::vector<std::uint16_t> indexBytes;
+			indexBytes.reserve(
+				a_topology.triangles.size() * 3U);
+			for (const auto& triangle :
+			     a_topology.triangles)
+			{
+				indexBytes.push_back(
+					static_cast<std::uint16_t>(
+						triangle[0]));
+				indexBytes.push_back(
+					static_cast<std::uint16_t>(
+						triangle[1]));
+				indexBytes.push_back(
+					static_cast<std::uint16_t>(
+						triangle[2]));
+			}
+
+			const auto vertexByteCount =
+				static_cast<std::uint32_t>(
+					vertexBytes.size());
+			const auto indexByteCount =
+				static_cast<std::uint32_t>(
+					indexBytes.size() *
+					sizeof(std::uint16_t));
+			auto* vertexBuffer =
+				CreateRuntimeSubdivisionBuffer(
+					a_part.buffData->vertexBuffer,
+					vertexBytes.data(),
+					vertexByteCount);
+			auto* indexBuffer =
+				CreateRuntimeSubdivisionBuffer(
+					a_part.buffData->indexBuffer,
+					indexBytes.data(),
+					indexByteCount);
+			if (vertexBuffer == nullptr ||
+			    indexBuffer == nullptr)
+			{
+				if (vertexBuffer != nullptr)
+				{
+					reinterpret_cast<::ID3D11Buffer*>(
+						vertexBuffer)
+						->Release();
+				}
+				if (indexBuffer != nullptr)
+				{
+					reinterpret_cast<::ID3D11Buffer*>(
+						indexBuffer)
+						->Release();
+				}
+				a_reason =
+					"subdivision_gpu_buffer_create_failed";
+				return false;
+			}
+
+			auto* newRawVertex =
+				RE::calloc<std::uint8_t>(
+					vertexByteCount);
+			auto* newRawIndex =
+				RE::calloc<std::uint16_t>(
+					indexBytes.size());
+			if (newRawVertex == nullptr ||
+			    newRawIndex == nullptr)
+			{
+				if (newRawVertex != nullptr)
+				{
+					RE::free(newRawVertex);
+				}
+				if (newRawIndex != nullptr)
+				{
+					RE::free(newRawIndex);
+				}
+				reinterpret_cast<::ID3D11Buffer*>(
+					vertexBuffer)
+					->Release();
+				reinterpret_cast<::ID3D11Buffer*>(
+					indexBuffer)
+					->Release();
+				a_reason = "subdivision_cpu_alloc_failed";
+				return false;
+			}
+			std::memcpy(
+				newRawVertex,
+				vertexBytes.data(),
+				vertexByteCount);
+			std::memcpy(
+				newRawIndex,
+				indexBytes.data(),
+				indexByteCount);
+
+			auto* oldVertexBuffer =
+				a_part.buffData->vertexBuffer;
+			auto* oldIndexBuffer =
+				a_part.buffData->indexBuffer;
+			auto* oldRawVertex =
+				a_part.buffData->rawVertexData;
+			auto* oldRawIndex =
+				a_part.buffData->rawIndexData;
+			a_part.buffData->vertexBuffer = vertexBuffer;
+			a_part.buffData->indexBuffer = indexBuffer;
+			a_part.buffData->rawVertexData = newRawVertex;
+			a_part.buffData->rawIndexData = newRawIndex;
+			a_part.buffData->refCount = 1;
+			a_part.vertices =
+				static_cast<std::uint16_t>(newVertexCount);
+			a_part.triangles =
+				static_cast<std::uint16_t>(newTriangleCount);
+			a_copied->vertexCount = newVertexCount;
+			reinterpret_cast<::ID3D11Buffer*>(
+				oldVertexBuffer)
+				->Release();
+			reinterpret_cast<::ID3D11Buffer*>(
+				oldIndexBuffer)
+				->Release();
+			RE::free(oldRawVertex);
+			RE::free(oldRawIndex);
+			return true;
+		}
+
 		bool ApplyPlan(
 			const CapturedGeometry& a_stocking,
 			const PlanResult& a_plan,
 			const std::vector<Vec3>* a_fittedVertices,
 			const bool a_updateIndices,
+			const ClipMaskRecord* a_manualRecord,
 			std::string& a_reason)
 		{
 			if (!a_stocking.geometry ||
@@ -2679,27 +3779,135 @@ namespace CosAdaptive::Clipping
 			}
 
 			std::vector<std::uint16_t> narrowIndices;
+			bool subdivided = false;
+			std::size_t hiddenSubTriangles = 0;
+			MeshSubdivision::TopologyResult subdivisionTopology;
 			if (a_updateIndices)
 			{
-				if (copyPart.triangles != a_plan.culledIndices.size() / 3U ||
-				    a_plan.culledIndices.size() % 3U != 0)
+				if (a_manualRecord != nullptr &&
+				    a_manualRecord->identity.subdivision == 2)
 				{
-					a_reason = "index_count_changed";
-					return false;
+					std::string subdivisionReason;
+					std::vector<std::uint32_t> fullParents;
+					auto refinedParents =
+						std::span<const std::uint32_t>{
+							a_manualRecord->refinedParents
+						};
+					if (refinedParents.empty())
+					{
+						fullParents.resize(
+							a_stocking.triangles.size());
+						std::ranges::iota(fullParents, 0U);
+						refinedParents = fullParents;
+					}
+					if (TrySubdividePartition(
+							a_stocking,
+							copied,
+							copyPart,
+							refinedParents,
+							subdivisionTopology,
+							subdivisionReason))
+					{
+						std::vector<std::uint8_t> hidden(
+							subdivisionTopology.triangles.size(),
+							0);
+						for (const auto child :
+						     a_manualRecord->hidden)
+						{
+							if (child < hidden.size())
+							{
+								hidden[child] = 1;
+							}
+						}
+						for (const auto child :
+						     a_manualRecord->keepVisible)
+						{
+							if (child < hidden.size())
+							{
+								hidden[child] = 0;
+							}
+						}
+						narrowIndices.reserve(
+							subdivisionTopology.triangles.size() *
+							3U);
+						for (std::size_t child = 0;
+						     child <
+						     subdivisionTopology.triangles.size();
+						     ++child)
+						{
+							const auto& triangle =
+								subdivisionTopology.triangles[child];
+							if (hidden[child])
+							{
+								++hiddenSubTriangles;
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[0]));
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[0]));
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[0]));
+							}
+							else
+							{
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[0]));
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[1]));
+								narrowIndices.push_back(
+									static_cast<std::uint16_t>(
+										triangle[2]));
+							}
+						}
+						subdivided = true;
+					}
+					else
+					{
+						logger::warn(
+							"[UnknownShoeClipping] subdivision fallback shape='{}' reason={}",
+							a_stocking.shapeName,
+							subdivisionReason);
+					}
 				}
-				if (!ConvertIndicesToUint16(
-						a_plan.culledIndices,
-						narrowIndices) ||
-				    narrowIndices.size() !=
-					    static_cast<std::size_t>(copyPart.triangles) * 3U)
+				if (!subdivided)
 				{
-					a_reason = "index_exceeds_uint16";
-					return false;
+					if (copyPart.triangles !=
+					        a_plan.culledIndices.size() / 3U ||
+					    a_plan.culledIndices.size() % 3U != 0)
+					{
+						a_reason = "index_count_changed";
+						return false;
+					}
+					if (!ConvertIndicesToUint16(
+							a_plan.culledIndices,
+							narrowIndices) ||
+					    narrowIndices.size() !=
+						    static_cast<std::size_t>(
+							    copyPart.triangles) *
+							    3U)
+					{
+						a_reason = "index_exceeds_uint16";
+						return false;
+					}
+					std::memcpy(
+						copyPart.buffData->rawIndexData,
+						narrowIndices.data(),
+						narrowIndices.size() *
+							sizeof(std::uint16_t));
 				}
-				std::memcpy(
-					copyPart.buffData->rawIndexData,
-					narrowIndices.data(),
-					narrowIndices.size() * sizeof(std::uint16_t));
+				else
+				{
+					// TrySubdividePartition already uploaded new buffers.
+					std::memcpy(
+						copyPart.buffData->rawIndexData,
+						narrowIndices.data(),
+						narrowIndices.size() *
+							sizeof(std::uint16_t));
+				}
 			}
 
 			RendererLock lock;
@@ -2732,6 +3940,18 @@ namespace CosAdaptive::Clipping
 				a_reason = "source_partition_changed_during_apply";
 				return false;
 			}
+			if (subdivided)
+			{
+				logger::info(
+					"[UnknownShoeClipping] subdivision applied shape='{}' old_vertices={} new_vertices={} old_triangles={} new_triangles={} refined_parents={} hidden_children={}",
+					a_stocking.shapeName,
+					a_stocking.vertexCount,
+					subdivisionTopology.VertexCount(),
+					a_stocking.triangles.size(),
+					subdivisionTopology.triangles.size(),
+					subdivisionTopology.refinedParents.size(),
+					hiddenSubTriangles);
+			}
 
 			ActivePartition applied;
 			applied.geometry = a_stocking.geometry;
@@ -2740,9 +3960,14 @@ namespace CosAdaptive::Clipping
 			applied.ours = copiedPointer;
 			applied.shapeName = a_stocking.shapeName;
 			applied.hiddenTriangles =
-				a_updateIndices ? a_plan.hiddenTriangles.size() : 0;
+				subdivided ?
+					hiddenSubTriangles :
+					(a_updateIndices ?
+						 a_plan.hiddenTriangles.size() :
+						 0);
 			applied.positionsFullPrecision =
 				a_stocking.positionsFullPrecision;
+			applied.subdivided = subdivided;
 			active.push_back(std::move(applied));
 			a_stocking.skin->skinPartition = copiedPointer;
 			return true;
@@ -2894,6 +4119,38 @@ namespace CosAdaptive::Clipping
 			result.session = m_impl->painterSession;
 		}
 		return result;
+	}
+
+	void Runtime::RequestMaskPainterGeometryRefresh(
+		const std::uint64_t a_sessionRequestId)
+	{
+		if (a_sessionRequestId == 0 ||
+		    m_impl->painterGeometryRefreshQueued.exchange(true))
+		{
+			return;
+		}
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			if (m_impl->painterLoadCompleted != a_sessionRequestId ||
+			    !m_impl->painterLoadSucceeded ||
+			    m_impl->painterSession == nullptr)
+			{
+				m_impl->painterGeometryRefreshQueued.store(false);
+				return;
+			}
+		}
+
+		auto* tasks = SKSE::GetTaskInterface();
+		if (tasks == nullptr)
+		{
+			m_impl->painterGeometryRefreshQueued.store(false);
+			return;
+		}
+		tasks->AddTask([this, a_sessionRequestId]() {
+			m_impl->RefreshMaskPainterGeometryMain(
+				a_sessionRequestId);
+			m_impl->painterGeometryRefreshQueued.store(false);
+		});
 	}
 
 	auto Runtime::RequestMaskPainterHint(

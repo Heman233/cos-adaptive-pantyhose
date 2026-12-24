@@ -237,7 +237,10 @@ class UiRegressionTests(unittest.TestCase):
 
     def test_manual_clipping_controls_are_on_the_first_equipment_page(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
-        clipping = menu.index("void DrawCurrentShoeClippingControls")
+        clipping = menu.index(
+            "void DrawCurrentShoeClippingControls",
+            menu.index("void DrawClipMaskPainterPage"),
+        )
         shoes = menu.index("void DrawShoeManagement", clipping)
         block = menu[clipping:shoes]
         active = re.sub(r"#if 0.*?#endif", "", block, flags=re.DOTALL)
@@ -247,10 +250,10 @@ class UiRegressionTests(unittest.TestCase):
             "shape-fit-apply",
             "shape-fit-reset",
             "clipping-experiment",
-            "clipping_mask_painter_open",
             "clipping_manual_status_fmt",
         ):
             self.assertIn(required, active)
+        self.assertNotIn("clipping_mask_painter_open", active)
         for removed in (
             "clipping-island-cleanup",
             "clipping-surface-strength",
@@ -268,18 +271,25 @@ class UiRegressionTests(unittest.TestCase):
         settings = menu.index("void DrawSettings()", shoes)
         self.assertNotIn("current-shoe-clipping-tuning", menu[settings:])
 
-    def test_morph_slider_commits_preview_only_after_release(self) -> None:
+    def test_morph_slider_previews_during_drag_and_commits_final_on_release(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
-        start = menu.index("auto editorKey = std::format")
-        end = menu.index("if (snapshot.shoeKey.empty() && snapshot.barefootTuningSaved)", start)
+        start = menu.index("auto DrawMorphAdjustmentSection")
+        end = menu.index("void DrawMorphSaveCloseAction", start)
         block = menu[start:end]
+        changed_start = block.index("if (changed) {")
+        release_start = block.index("if (ImGuiMCP::IsItemDeactivatedAfterEdit())")
         for required in (
             "morphEditorPending = true",
             "IsItemDeactivatedAfterEdit()",
-            "manager.PreviewChannel(channel.name, value)",
+            "a_manager.PreviewChannel(channel.name, value)",
             "morphEditorAwaitingPreview = true",
+            "RequestMaskPainterGeometryRefresh(",
         ):
             self.assertIn(required, block)
+        self.assertIn(
+            "a_manager.PreviewChannel(channel.name, value)",
+            block[changed_start:release_start],
+        )
         self.assertNotIn(
             "if (ImGuiMCP::SliderFloat(label.c_str(), &value, channel.min, channel.max, \"%.3f\")) {\n            manager.PreviewChannel",
             menu,
@@ -287,24 +297,27 @@ class UiRegressionTests(unittest.TestCase):
 
     def test_saved_runtime_fit_can_close_without_empty_morph_preview(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
-        save_start = menu.index("const auto canSaveMorph =")
+        morph_start = menu.index("auto DrawMorphAdjustmentSection")
+        save_start = menu.index("void DrawMorphSaveCloseAction", morph_start)
         action_start = menu.index('L("shoes.save_close"),', save_start)
+        morph_block = menu[morph_start:save_start]
         save_block = menu[save_start:action_start]
-        self.assertIn("snapshot.previewActive", save_block)
+        self.assertIn("a_snapshot.previewActive", morph_block)
         for required in (
             "canCloseAppliedRuntime",
-            "const bool canCloseAppliedRuntime = !g_ui.HasUnsavedDraft();",
-            "(canSaveMorph || canCloseAppliedRuntime)",
+            "const bool canCloseAppliedRuntime =",
+            "!a_maskDraftBlocksClose",
+            "(a_canSaveMorph || canCloseAppliedRuntime)",
             "shoes.save_close_dirty_help",
             "shoes.save_close_runtime_help",
         ):
             self.assertIn(required, save_block)
         action_end = menu.index("if (g_ui.pendingSaveRequest != 0)", action_start)
         action_block = menu[action_start:action_end]
-        self.assertIn("if (canSaveMorph)", action_block)
+        self.assertIn("if (a_canSaveMorph)", action_block)
         self.assertLess(
-            action_block.index("if (canSaveMorph)"),
-            action_block.index("manager.SaveCurrent()"),
+            action_block.index("if (a_canSaveMorph)"),
+            action_block.index("a_manager.SaveCurrent()"),
         )
 
     def test_barefoot_stockings_are_adjustable_and_persisted(self) -> None:
@@ -312,9 +325,14 @@ class UiRegressionTests(unittest.TestCase):
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
             encoding="utf-8"
         )
-        start = menu.index("const bool canAdjust =", menu.index("void DrawShoeManagement()"))
-        can_adjust = menu[start : menu.index("if (snapshot.previewStateStale)", start)]
-        self.assertNotIn("!snapshot.shoeKey.empty()", can_adjust)
+        start = menu.index(
+            "const bool canAdjust =",
+            menu.index("auto DrawMorphAdjustmentSection"),
+        )
+        can_adjust = menu[
+            start : menu.index("if (a_snapshot.previewStateStale)", start)
+        ]
+        self.assertNotIn("!a_snapshot.shoeKey.empty()", can_adjust)
         self.assertIn("const bool canSaveBarefoot", menu)
         for required in (
             'kBarefootScopeKey',
@@ -368,11 +386,14 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("g_ui.pendingSaveRequest", menu)
         self.assertIn("manager.GetSaveResult", menu)
         self.assertIn("g_ui.HasUnsavedDraft()", menu)
+        save_definition = menu.index("void DrawMorphSaveCloseAction")
         save_block = menu[
-            menu.index("const auto canSave =") :
-            menu.index("ImGuiMCP::SeparatorText(L(\"shoes.current_data\")", menu.index("const auto canSave ="))
+            save_definition : menu.index(
+                "void ResetClipPainter(",
+                save_definition,
+            )
         ]
-        self.assertIn("g_ui.pendingSaveRequest = manager.SaveCurrent()", save_block)
+        self.assertIn("g_ui.pendingSaveRequest = a_manager.SaveCurrent()", save_block)
         self.assertIn("CloseMainWindow()", save_block)
         self.assertIn("g_ui.saveFailed", menu)
         self.assertNotIn(
@@ -409,9 +430,12 @@ class UiRegressionTests(unittest.TestCase):
     def test_save_close_uses_a_fresh_action_flow_after_runtime_cards(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         cards = menu.index("DrawCurrentShoeClippingControls(manager, snapshot)")
-        flow = menu.index("ActionFlow saveCloseActions;", cards)
+        definition = menu.index("void DrawMorphSaveCloseAction")
+        flow = menu.index("ActionFlow saveCloseActions;", definition)
         button = menu.index("DrawCompactButton(saveCloseActions,", flow)
-        self.assertLess(cards, flow)
+        helper_call = menu.index("DrawMorphSaveCloseAction(", cards)
+        self.assertLess(definition, cards)
+        self.assertLess(cards, helper_call)
         self.assertLess(flow, button)
         self.assertNotIn(
             'DrawCompactButton(morphActions,\n                          L("shoes.save_close")',
@@ -424,6 +448,14 @@ class UiRegressionTests(unittest.TestCase):
             "ClipPainterUi",
             "brushPixels",
             'L("mask_painter.brush_size")',
+            '"mask_painter.triangle_mode_subdivided"',
+            "bool symmetry = true;",
+            "BuildMirrorTriangleMap(",
+            "ExpandMirroredTriangleSelection(",
+            'L("mask_painter.symmetry")',
+            'L("mask_painter.symmetry_help")',
+            'L("mask_painter.symmetry_partial_fmt")',
+            "symmetry map shape=",
             "PickBrushTriangles(",
             "ImDrawListManager::AddTriangleFilled",
             "ImDrawListManager::AddCircle",
@@ -505,15 +537,14 @@ class UiRegressionTests(unittest.TestCase):
         self.assertNotIn("pendingSurfaceStrength", clipping_card)
         self.assertNotIn("pendingToeStrength", clipping_card)
         self.assertNotIn("pendingIslandCleanup", clipping_card)
-        self.assertIn('L("settings.clipping_mask_painter_open")', clipping_card)
+        self.assertNotIn('L("settings.clipping_mask_painter_open")', clipping_card)
         self.assertIn('L("settings.clipping_manual_status_fmt")', clipping_card)
 
     def test_morph_slider_marks_drag_activity_for_runtime_deferral(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         morph_slider = menu[
-            menu.index('const auto label = std::format("##morph-{}"') : menu.index(
-                "TextDisabledWrapped(\n            L(\"shoes.range_fmt\")"
-            )
+            menu.index("auto DrawMorphAdjustmentSection") :
+            menu.index("void DrawMorphSaveCloseAction")
         ]
         self.assertIn("IsItemActivated()", morph_slider)
         self.assertIn("SetMorphPreviewActive(true)", morph_slider)
@@ -540,7 +571,7 @@ class UiRegressionTests(unittest.TestCase):
             )
         ]
         self.assertIn("const bool hidden =", draw)
-        self.assertIn("!protectedVisible && manualHide;", draw)
+        self.assertIn("!keepVisible && manualHide;", draw)
         self.assertIn("hintVisible", draw)
         self.assertIn("IM_COL32(255, 151, 35", draw)
 
@@ -552,6 +583,137 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("HintState::stale", stale)
         self.assertIn("snapshot.heelElevation", stale)
         self.assertIn("snapshot.channels", stale)
+
+    def test_adjustment_layout_is_bounded_and_responsive(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        page = menu[
+            menu.index("void DrawClipMaskPainterPage"):
+            menu.index(
+                "void DrawCurrentShoeClippingControls",
+                menu.index("void DrawClipMaskPainterPage"),
+            )
+        ]
+        for required in (
+            "const auto fontSize = ImGuiMCP::GetFontSize();",
+            "const auto controlsMinimum =",
+            "const auto canvasMinimum =",
+            'BeginChild(\n        "##clip-painter-workspace"',
+            'BeginChild(\n        "##clip-painter-controls"',
+            'BeginChild(\n        "##clip-painter-canvas-host"',
+            'BeginChild(\n        "##clip-painter-footer"',
+            "DrawMorphAdjustmentSection(",
+            "DrawMorphSaveCloseAction(",
+            "PainterHasUnsavedMasks()",
+            "DrawClipMaskPainterFooter()",
+            "std::max(1.0F, available.x)",
+        ):
+            self.assertIn(required, page)
+        self.assertNotIn(">= 820.0F", page)
+        self.assertNotIn("std::max(320.0F, available.x)", page)
+        self.assertNotIn("std::max(360.0F", page)
+        self.assertIn("PollPendingMorphSave(a_manager);", page)
+
+    def test_clip_painter_footer_preserves_existing_actions(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        footer = menu[
+            menu.index("auto DrawClipMaskPainterFooter()"):
+            menu.index("void DrawClipMaskPainterPage")
+        ]
+        for required in (
+            "ActionFlow topActions;",
+            "L(\"mask_painter.save_apply\")",
+            "runtime.SaveMaskPainter(",
+            "L(\"mask_painter.undo\")",
+            "L(\"mask_painter.clear_manual\")",
+            "L(\"mask_painter.reset_view\")",
+        ):
+            self.assertIn(required, footer)
+        self.assertNotIn('L("mask_painter.back")', footer)
+        self.assertNotIn("ResetClipPainter(true);", footer)
+
+    def test_equipment_page_uses_the_workspace_as_the_whole_page(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        shoes = menu[
+            menu.index("void DrawShoeManagement()"):
+            menu.index("void DrawStatusAndLog")
+        ]
+        for required in (
+            "canStartUnifiedWorkspace",
+            "BeginClipPainter();",
+            "DrawClipMaskPainterPage(manager);",
+        ):
+            self.assertIn(required, shoes)
+        self.assertNotIn("clipping_mask_painter_open", shoes)
+
+        page = menu[
+            menu.index("void DrawClipMaskPainterPage"):
+            menu.index("void DrawCurrentShoeClippingControls", menu.index("void DrawClipMaskPainterPage"))
+        ]
+        self.assertIn("DrawCurrentShoeClippingControls(a_manager, snapshot);", page)
+        self.assertIn("DrawMorphAdjustmentSection(", page)
+        self.assertIn("L(\"mask_painter.saved_stays_open\")", page)
+        self.assertNotIn(
+            "if (result.succeeded) {\n                ResetClipPainter(true);",
+            page,
+        )
+
+    def test_shoe_xray_and_shape_selector_are_visually_explicit(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        for required in (
+            "bool shoeXray = true;",
+            'L("mask_painter.shoe_xray")',
+            "IM_COL32(38, 196, 235, 26)",
+            'L("mask_painter.shape_section")',
+            'L("mask_painter.shape_selected")',
+            'L("mask_painter.shape_choose")',
+            'L("mask_painter.shape_current_fmt")',
+            "&g_painter.brushPixels,\n        2.0F,",
+        ):
+            self.assertIn(required, menu)
+
+    def test_hover_range_preview_and_saved_restore_baseline(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        hover = menu[
+            menu.index("std::vector<std::uint8_t> hoverTargets"):
+            menu.index("if (!g_painter.saving &&\n        hovered &&")
+        ]
+        self.assertIn("PickBrushTriangles(", hover)
+        self.assertIn("hoverRestore", hover)
+        self.assertNotIn("draft.hidden[triangle] =", hover)
+        self.assertNotIn("draft.keepVisible[triangle] =", hover)
+        for required in (
+            "const auto drawHoverTarget = [&]()",
+            "IM_COL32(64, 225, 112, 76)",
+            "IM_COL32(255, 92, 74, 66)",
+            "std::vector<std::uint8_t> committedKeepVisible;",
+            "savedDraft.committedKeepVisible =",
+            "const bool restorePreview =",
+            "keepVisible && !committedKeepVisible;",
+        ):
+            self.assertIn(required, menu)
+
+    def test_default_camera_focuses_close_front_on_shoe_and_hosiery(self) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        camera = menu[
+            menu.index("if (!a_session->shoeVertices.empty())"):
+            menu.index("g_painter.phase = ClipPainterUi::Phase::ready")
+        ]
+        for required in (
+            "includeVertices(focusLow, focusHigh, a_session->shoeVertices);",
+            "const auto margin = shoeExtent * 0.12F;",
+            "focusExtent * 1.35F",
+            "g_painter.defaultDistance",
+            "g_painter.yaw = kPainterFrontYaw;",
+            "g_painter.pitch = kPainterFrontPitch;",
+        ):
+            self.assertIn(required, camera)
+        self.assertIn("constexpr float kPainterFrontYaw", menu)
+        self.assertIn("constexpr float kPainterFrontPitch = 0.0F;", menu)
+        footer = menu[
+            menu.index("auto DrawClipMaskPainterFooter"):
+            menu.index("void DrawCurrentShoeClippingControls", menu.index("auto DrawClipMaskPainterFooter"))
+        ]
+        self.assertIn("g_painter.distance =\n            g_painter.defaultDistance;", footer)
 
 
 if __name__ == "__main__":

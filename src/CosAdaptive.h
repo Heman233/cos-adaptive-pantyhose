@@ -98,7 +98,7 @@ struct Settings {
     bool debugLogging = true;
     bool safeUninstallMode = false;
     bool shapeFitExperiment = false;
-    bool clippingExperiment = false;
+    bool clippingExperiment = true;
     int clippingSurfaceStrength = kUnknownShoeClippingSurfaceStrengthDefault;
     int clippingToeStrength = kUnknownShoeClippingToeStrengthDefault;
     bool clippingIslandCleanup = false;

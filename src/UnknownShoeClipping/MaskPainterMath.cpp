@@ -274,27 +274,6 @@ namespace CosAdaptive::Clipping
 					a_x0,
 					a_y0,
 					a_x1,
-					a_y1) <= a_radius ||
-				PointSegmentDistance2D(
-					candidate.a.x,
-					candidate.a.y,
-					a_x0,
-					a_y0,
-					a_x1,
-					a_y1) <= a_radius ||
-				PointSegmentDistance2D(
-					candidate.b.x,
-					candidate.b.y,
-					a_x0,
-					a_y0,
-					a_x1,
-					a_y1) <= a_radius ||
-				PointSegmentDistance2D(
-					candidate.c.x,
-					candidate.c.y,
-					a_x0,
-					a_y0,
-					a_x1,
 					a_y1) <= a_radius;
 			const auto containsCursor = PointInTriangle2D(
 				a_x1,
@@ -305,6 +284,206 @@ namespace CosAdaptive::Clipping
 			if (near || containsCursor)
 			{
 				result.triangles.push_back(candidate.triangle);
+			}
+		}
+		return result;
+	}
+
+	std::vector<std::int32_t> BuildMirrorTriangleMap(
+		const std::span<const Vec3> a_vertices,
+		const std::span<const std::array<std::uint32_t, 3>> a_triangles,
+		const float a_planeX,
+		const float a_tolerance)
+	{
+		std::vector<std::int32_t> result(
+			a_triangles.size(),
+			-1);
+		if (a_vertices.empty() ||
+		    a_triangles.empty() ||
+		    !std::isfinite(a_planeX) ||
+		    !std::isfinite(a_tolerance) ||
+		    a_tolerance <= 0.0F)
+		{
+			return result;
+		}
+
+		std::vector<Vec3> centroids;
+		centroids.reserve(a_triangles.size());
+		double totalEdgeLength = 0.0;
+		std::size_t edgeCount = 0;
+		for (const auto& triangle : a_triangles)
+		{
+			if (triangle[0] >= a_vertices.size() ||
+			    triangle[1] >= a_vertices.size() ||
+			    triangle[2] >= a_vertices.size())
+			{
+				centroids.push_back({});
+				continue;
+			}
+			const auto& first = a_vertices[triangle[0]];
+			const auto& second = a_vertices[triangle[1]];
+			const auto& third = a_vertices[triangle[2]];
+			centroids.push_back({
+				(first.x + second.x + third.x) / 3.0F,
+				(first.y + second.y + third.y) / 3.0F,
+				(first.z + second.z + third.z) / 3.0F
+			});
+			const auto addEdge = [&](const Vec3& a_left,
+			                         const Vec3& a_right) {
+				const float dx = a_left.x - a_right.x;
+				const float dy = a_left.y - a_right.y;
+				const float dz = a_left.z - a_right.z;
+				totalEdgeLength +=
+					std::sqrt(dx * dx + dy * dy + dz * dz);
+				++edgeCount;
+			};
+			addEdge(first, second);
+			addEdge(second, third);
+			addEdge(third, first);
+		}
+		const auto averageEdge =
+			edgeCount == 0 ?
+				a_tolerance :
+				static_cast<float>(totalEdgeLength /
+				                   static_cast<double>(edgeCount));
+		const auto matchTolerance =
+			std::max(a_tolerance, averageEdge * 2.5F);
+		struct Cell
+		{
+			std::int64_t y{};
+			std::int64_t z{};
+
+			bool operator==(const Cell&) const noexcept = default;
+		};
+		struct CellHash
+		{
+			std::size_t operator()(const Cell& a_cell) const noexcept
+			{
+				const auto y = static_cast<std::uint64_t>(
+					static_cast<std::uint32_t>(a_cell.y) ^
+					static_cast<std::uint32_t>(
+						static_cast<std::uint64_t>(a_cell.y) >>
+						32U));
+				const auto z = static_cast<std::uint64_t>(
+					static_cast<std::uint32_t>(a_cell.z) ^
+					static_cast<std::uint32_t>(
+						static_cast<std::uint64_t>(a_cell.z) >>
+						32U));
+				return static_cast<std::size_t>(
+					y ^ (z + 0x9e3779b97f4a7c15ULL +
+					     (y << 6U) + (y >> 2U)));
+			}
+		};
+		const auto cellSize = std::max(matchTolerance, 0.0001F);
+		const auto cell = [cellSize](const Vec3& a_point) {
+			return Cell{
+				static_cast<std::int64_t>(
+					std::floor(a_point.y / cellSize)),
+				static_cast<std::int64_t>(
+					std::floor(a_point.z / cellSize))
+			};
+		};
+		std::unordered_map<Cell, std::vector<std::uint32_t>, CellHash>
+			spatial;
+		spatial.reserve(a_triangles.size());
+		for (std::size_t triangle = 0;
+		     triangle < centroids.size();
+		     ++triangle)
+		{
+			spatial[cell(centroids[triangle])].push_back(
+				static_cast<std::uint32_t>(triangle));
+		}
+
+		for (std::size_t triangle = 0;
+		     triangle < a_triangles.size();
+		     ++triangle)
+		{
+			const auto& source = centroids[triangle];
+			const auto target = Vec3{
+				2.0F * a_planeX - source.x,
+				source.y,
+				source.z
+			};
+			const auto targetCell = cell(target);
+			float bestDistance =
+				std::numeric_limits<float>::max();
+			std::int32_t best = -1;
+			for (auto dy = -1; dy <= 1; ++dy)
+			{
+				for (auto dz = -1; dz <= 1; ++dz)
+				{
+					const auto found = spatial.find(Cell{
+						targetCell.y + dy,
+						targetCell.z + dz
+					});
+					if (found == spatial.end())
+					{
+						continue;
+					}
+					for (const auto candidate : found->second)
+					{
+						const auto& point = centroids[candidate];
+						const float sourceSide =
+							source.x - a_planeX;
+						const float candidateSide =
+							point.x - a_planeX;
+						if (std::abs(sourceSide) >
+							    matchTolerance &&
+						    sourceSide * candidateSide > 0.0F)
+						{
+							continue;
+						}
+						const float dx = point.x - target.x;
+						const float dyPoint = point.y - target.y;
+						const float dzPoint = point.z - target.z;
+						const float distance =
+							dx * dx +
+							dyPoint * dyPoint +
+							dzPoint * dzPoint;
+						if (distance < bestDistance)
+						{
+							bestDistance = distance;
+							best = static_cast<std::int32_t>(
+								candidate);
+						}
+					}
+				}
+			}
+			result[triangle] = best;
+		}
+		return result;
+	}
+
+	std::vector<std::uint32_t> ExpandMirroredTriangleSelection(
+		const std::span<const std::uint32_t> a_picked,
+		const std::span<const std::int32_t> a_mirrorTriangle)
+	{
+		std::vector<std::uint8_t> selected(
+			a_mirrorTriangle.size(),
+			0);
+		for (const auto triangle : a_picked)
+		{
+			if (triangle >= selected.size())
+			{
+				continue;
+			}
+			selected[triangle] = 1;
+			const auto mirror = a_mirrorTriangle[triangle];
+			if (mirror >= 0 &&
+			    static_cast<std::size_t>(mirror) < selected.size())
+			{
+				selected[static_cast<std::size_t>(mirror)] = 1;
+			}
+		}
+		std::vector<std::uint32_t> result;
+		for (std::size_t triangle = 0;
+		     triangle < selected.size();
+		     ++triangle)
+		{
+			if (selected[triangle])
+			{
+				result.push_back(
+					static_cast<std::uint32_t>(triangle));
 			}
 		}
 		return result;

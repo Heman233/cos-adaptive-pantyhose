@@ -1,21 +1,25 @@
 #include "UnknownShoeClipping/ClipMaskStore.h"
 #include "UnknownShoeClipping/MaskPainterMath.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include <vector>
 
 using CosAdaptive::Clipping::BrushPoint;
 using CosAdaptive::Clipping::BuildFeatureEdges;
+using CosAdaptive::Clipping::BuildMirrorTriangleMap;
 using CosAdaptive::Clipping::ClipMaskRecord;
 using CosAdaptive::Clipping::ClipMaskStore;
 using CosAdaptive::Clipping::DecodeTriangleRanges;
 using CosAdaptive::Clipping::EncodeTriangleRanges;
+using CosAdaptive::Clipping::ExpandMirroredTriangleSelection;
 using CosAdaptive::Clipping::MakeOrbitCamera;
 using CosAdaptive::Clipping::MaskIdentity;
 using CosAdaptive::Clipping::MergeManualClipMask;
@@ -133,10 +137,14 @@ namespace
 		ClipMaskStore store;
 		ClipMaskRecord record;
 		record.identity = Identity();
+		record.identity.subdivision = 2;
 		record.hidden = { 2, 3, 3 };
 		record.keepVisible = { 4 };
+		record.refinedParents = { 1, 5 };
 		Require(store.Upsert(record, 10), "first record should change store");
-		auto lookup = store.Find(Identity(), 10);
+		auto lookupIdentity = Identity();
+		lookupIdentity.subdivision = 2;
+		auto lookup = store.Find(lookupIdentity, 10);
 		Require(
 			lookup.record != nullptr &&
 				!lookup.topologyMismatch,
@@ -153,13 +161,15 @@ namespace
 		ClipMaskStore loaded;
 		const auto result = loaded.Load(path);
 		Require(result.ok, "mask store load should succeed");
-		const auto found = loaded.Find(Identity(), 10);
+		const auto found = loaded.Find(lookupIdentity, 10);
 		Require(
 			found.record != nullptr &&
 				found.record->hidden ==
 					std::vector<std::uint32_t>{ 2, 3 } &&
 				found.record->keepVisible ==
-					std::vector<std::uint32_t>{ 4 },
+					std::vector<std::uint32_t>{ 4 } &&
+				found.record->refinedParents ==
+					std::vector<std::uint32_t>{ 1, 5 },
 			"mask store round-trip must preserve ranges");
 
 		ClipMaskRecord changed;
@@ -175,8 +185,105 @@ namespace
 		std::filesystem::remove_all(directory, ec);
 	}
 
+	void TestStoreLoadsSchemaV1()
+	{
+		const auto stamp =
+			std::chrono::steady_clock::now().time_since_epoch().count();
+		const auto directory =
+			std::filesystem::temp_directory_path() /
+			std::format("cos-adaptive-mask-v1-test-{}", stamp);
+		std::filesystem::create_directories(directory);
+		const auto path = directory / "clipping-masks.json";
+		{
+			std::ofstream output{
+				path,
+				std::ios::binary | std::ios::trunc
+			};
+			output << R"({
+  "schemaVersion": 1,
+  "masks": [{
+    "profileId": "cos-caenarvon",
+    "stockingKey": "[caenarvon] cosplay.esp|000B67",
+    "shoeKey": "[coco] shoes.esp|000123",
+    "shapeName": "foot",
+    "topology": "0000000000001234",
+    "hidden": "2-3",
+    "keepVisible": "4"
+  }]
+})";
+		}
+		ClipMaskStore loaded;
+		const auto result = loaded.Load(path);
+		Require(result.ok, "schemaVersion 1 mask store must stay readable");
+		const auto found = loaded.Find(Identity(), 10);
+		Require(
+			found.record != nullptr &&
+				found.record->identity.subdivision == 1 &&
+				found.record->hidden ==
+					std::vector<std::uint32_t>{ 2, 3 },
+			"v1 masks must retain parent-triangle semantics");
+		std::error_code ec;
+		std::filesystem::remove_all(directory, ec);
+	}
+
+	void TestStoreLoadsSchemaV2()
+	{
+		const auto stamp =
+			std::chrono::steady_clock::now().time_since_epoch().count();
+		const auto directory =
+			std::filesystem::temp_directory_path() /
+			std::format("cos-adaptive-mask-v2-test-{}", stamp);
+		std::filesystem::create_directories(directory);
+		const auto path = directory / "clipping-masks.json";
+		{
+			std::ofstream output{
+				path,
+				std::ios::binary | std::ios::trunc
+			};
+			output << R"({
+  "schemaVersion": 2,
+  "masks": [{
+    "profileId": "cos-caenarvon",
+    "stockingKey": "[caenarvon] cosplay.esp|000B67",
+    "shoeKey": "[coco] shoes.esp|000123",
+    "shapeName": "foot",
+    "subdivision": 2,
+    "topology": "0000000000001234",
+    "hidden": "4-6",
+    "keepVisible": "7"
+  }]
+})";
+		}
+		ClipMaskStore loaded;
+		const auto result = loaded.Load(path);
+		Require(result.ok, "schemaVersion 2 mask store must stay readable");
+		auto identity = Identity();
+		identity.subdivision = 2;
+		const auto found = loaded.Find(identity, 10);
+		Require(
+			found.record != nullptr &&
+				found.record->identity.subdivision == 2 &&
+				found.record->hidden ==
+					std::vector<std::uint32_t>{ 4, 5, 6 } &&
+				found.record->refinedParents.empty(),
+			"v2 masks must remain legacy full-subdivision masks");
+		std::error_code ec;
+		std::filesystem::remove_all(directory, ec);
+	}
+
 	void TestOrbitProjectionAndBrushPick()
 	{
+		const auto frontCamera = MakeOrbitCamera(
+			Vec3{ 0.0F, 0.0F, 0.0F },
+			3.14159265358979323846F,
+			0.0F,
+			100.0F,
+			800.0F,
+			600.0F);
+		Require(
+			frontCamera.eye.y > 0.0F &&
+				frontCamera.forward.y < 0.0F,
+			"the default frontal yaw must place the camera on +Y and look toward -Y");
 		const auto camera = MakeOrbitCamera(
 			Vec3{ 0.0F, 0.0F, 0.0F },
 			0.0F,
@@ -264,6 +371,89 @@ namespace
 			foldedEdges.size() == 5,
 			"shared edge between perpendicular faces must remain visible");
 	}
+
+	void TestBrushDoesNotSelectDistantCentroidFromNearVertex()
+	{
+		const auto camera = MakeOrbitCamera(
+			Vec3{ 0.0F, 0.0F, 0.0F },
+			0.0F,
+			0.0F,
+			100.0F,
+			800.0F,
+			600.0F);
+		const std::vector<Vec3> vertices{
+			{ -30.0F, 0.0F, -30.0F },
+			{ 30.0F, 0.0F, -30.0F },
+			{ 0.0F, 0.0F, 30.0F }
+		};
+		const std::array<std::array<std::uint32_t, 3>, 1> triangles{{
+			{ 0, 1, 2 }
+		}};
+		std::array<BrushPoint, 4> projected{};
+		Require(camera.Project(vertices[0], projected[0]), "vertex must project");
+		Require(camera.Project(vertices[1], projected[1]), "vertex must project");
+		Require(camera.Project(vertices[2], projected[2]), "vertex must project");
+		Require(
+			camera.Project(
+				Vec3{
+					(vertices[0].x + vertices[1].x + vertices[2].x) / 3.0F,
+					(vertices[0].y + vertices[1].y + vertices[2].y) / 3.0F,
+					(vertices[0].z + vertices[1].z + vertices[2].z) / 3.0F
+				},
+				projected[3]),
+			"centroid must project");
+		const float dx = projected[0].x - projected[3].x;
+		const float dy = projected[0].y - projected[3].y;
+		const float length = std::max(0.001F, std::sqrt(dx * dx + dy * dy));
+		const float x = projected[0].x + dx / length * 4.0F;
+		const float y = projected[0].y + dy / length * 4.0F;
+		const auto picked = PickBrushTriangles(
+			vertices,
+			triangles,
+			camera,
+			x,
+			y,
+			x,
+			y,
+			6.0F,
+			5.0F);
+		Require(
+			picked.triangles.empty(),
+			"near a vertex must not hide a triangle whose centroid is outside the brush");
+	}
+
+	void TestSymmetricBrushMapsOnlyMatchingTriangles()
+	{
+		const std::array<Vec3, 9> vertices{{
+			{ -2.0F, 0.0F, 0.0F },
+			{ -3.0F, 1.0F, 0.0F },
+			{ -3.0F, -1.0F, 0.0F },
+			{ 2.04F, 0.02F, 0.0F },
+			{ 3.03F, 1.02F, 0.01F },
+			{ 2.97F, -0.98F, -0.01F },
+			{ -9.0F, 100.0F, 100.0F },
+			{ -10.0F, 101.0F, 100.0F },
+			{ -10.0F, 99.0F, 100.0F }
+		}};
+		const std::array<std::array<std::uint32_t, 3>, 3> triangles{{
+			{ 0, 1, 2 },
+			{ 3, 4, 5 },
+			{ 6, 7, 8 }
+		}};
+		const auto mirror =
+			BuildMirrorTriangleMap(vertices, triangles, 0.0F, 0.001F);
+		Require(
+			mirror.size() == 3 &&
+				mirror[0] == 1 &&
+				mirror[1] == 0 &&
+				mirror[2] == -1,
+			"mirror map must pair nearby mirrored triangles and reject unmatched ones");
+		const std::array<std::uint32_t, 1> picked{ 0 };
+		Require(
+			ExpandMirroredTriangleSelection(picked, mirror) ==
+				std::vector<std::uint32_t>{ 0, 1 },
+			"symmetric brush selection must include the opposite-side triangle");
+	}
 }
 
 int main()
@@ -272,8 +462,12 @@ int main()
 	TestTopologySignatureUsesTopologyOnly();
 	TestManualMaskMergeAndTopologyMismatch();
 	TestStoreRoundTripAndReplace();
+	TestStoreLoadsSchemaV1();
+	TestStoreLoadsSchemaV2();
 	TestOrbitProjectionAndBrushPick();
 	TestFeatureEdgesKeepBoundariesAndSharpCreases();
+	TestBrushDoesNotSelectDistantCentroidFromNearVertex();
+	TestSymmetricBrushMapsOnlyMatchingTriangles();
 	std::cout << "All clip mask painter tests passed\n";
 	return 0;
 }

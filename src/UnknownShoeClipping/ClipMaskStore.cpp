@@ -167,6 +167,17 @@ namespace CosAdaptive::Clipping
 					JsonSupport::StringOr(item, "shoeKey");
 				record.identity.shapeName =
 					JsonSupport::StringOr(item, "shapeName");
+				record.identity.subdivision =
+					static_cast<std::uint32_t>(
+						JsonSupport::IntOr(
+							item,
+							"subdivision",
+							1));
+				if (record.identity.subdivision != 1U &&
+				    record.identity.subdivision != 2U)
+				{
+					continue;
+				}
 				const auto topologyText =
 					JsonSupport::StringOr(item, "topology");
 				if (const auto parsed = ParseHexUint64(topologyText);
@@ -184,11 +195,17 @@ namespace CosAdaptive::Clipping
 				record.keepVisible = DecodeTriangleRanges(
 					JsonSupport::StringOr(item, "keepVisible"),
 					std::numeric_limits<std::size_t>::max());
+				record.refinedParents = DecodeTriangleRanges(
+					JsonSupport::StringOr(item, "refinedParents"),
+					std::numeric_limits<std::size_t>::max());
 				NormalizeTriangleRanges(
 					record.hidden,
 					std::numeric_limits<std::size_t>::max());
 				NormalizeTriangleRanges(
 					record.keepVisible,
+					std::numeric_limits<std::size_t>::max());
+				NormalizeTriangleRanges(
+					record.refinedParents,
 					std::numeric_limits<std::size_t>::max());
 				if (record.hidden.empty() &&
 				    record.keepVisible.empty())
@@ -369,6 +386,7 @@ namespace CosAdaptive::Clipping
 	{
 		NormalizeTriangleRanges(a_record.hidden, a_triangleCount);
 		NormalizeTriangleRanges(a_record.keepVisible, a_triangleCount);
+		NormalizeTriangleRanges(a_record.refinedParents, a_triangleCount);
 		std::vector<std::uint32_t> overlap;
 		std::ranges::set_intersection(
 			a_record.hidden,
@@ -443,8 +461,20 @@ namespace CosAdaptive::Clipping
 					loaded.backupError)
 			};
 		}
-		if (!loaded.value.is_object() ||
-		    JsonSupport::IntOr(loaded.value, "schemaVersion", 0) != 1)
+		if (!loaded.value.is_object())
+		{
+			return {
+				.ok = false,
+				.message = "unsupported clipping mask schemaVersion"
+			};
+		}
+		const auto schemaVersion =
+			JsonSupport::IntOr(
+				loaded.value,
+				"schemaVersion",
+				0);
+		if (schemaVersion != 1 && schemaVersion != 2 &&
+		    schemaVersion != 3)
 		{
 			return {
 				.ok = false,
@@ -453,6 +483,14 @@ namespace CosAdaptive::Clipping
 		}
 		for (auto& record : ParseRecords(loaded.value))
 		{
+			if (schemaVersion <= 2)
+			{
+				if (schemaVersion == 1)
+				{
+					record.identity.subdivision = 1;
+				}
+				record.refinedParents.clear();
+			}
 			Upsert(
 				std::move(record),
 				std::numeric_limits<std::size_t>::max());
@@ -481,6 +519,7 @@ namespace CosAdaptive::Clipping
 				{ "stockingKey", record.identity.stockingKey },
 				{ "shoeKey", record.identity.shoeKey },
 				{ "shapeName", record.identity.shapeName },
+				{ "subdivision", record.identity.subdivision },
 				{
 					"topology",
 					std::format(
@@ -491,11 +530,15 @@ namespace CosAdaptive::Clipping
 				{
 					"keepVisible",
 					EncodeTriangleRanges(record.keepVisible)
+				},
+				{
+					"refinedParents",
+					EncodeTriangleRanges(record.refinedParents)
 				}
 			});
 		}
 		const nlohmann::json root{
-			{ "schemaVersion", 1 },
+			{ "schemaVersion", 3 },
 			{ "masks", std::move(masks) }
 		};
 		std::string output = root.dump(2);

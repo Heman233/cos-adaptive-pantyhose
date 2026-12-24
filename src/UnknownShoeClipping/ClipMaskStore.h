@@ -20,6 +20,7 @@ namespace CosAdaptive::Clipping
 		std::string shoeKey;
 		std::string shapeName;
 		std::uint64_t topology{};
+		std::uint32_t subdivision{ 1 };
 	};
 
 	struct ClipMaskRecord
@@ -27,6 +28,7 @@ namespace CosAdaptive::Clipping
 		MaskIdentity identity;
 		std::vector<std::uint32_t> hidden;
 		std::vector<std::uint32_t> keepVisible;
+		std::vector<std::uint32_t> refinedParents;
 	};
 
 	struct ClipMaskLookup
