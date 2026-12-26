@@ -361,6 +361,7 @@ public:
     void DeleteOverride();
     void DeleteShoeData(std::string_view a_key);
     void ForceApply();
+    void RefreshStockingMesh();
     void SetSetting(SettingId a_setting, bool a_value);
     void SetClippingTuning(
         std::string_view a_shoeKey,
@@ -434,6 +435,7 @@ private:
     void QueueTask(std::function<void()> a_task);
     void AppendActivity(std::string a_message);
     void DiscardPendingCalibrationHeightLocked();
+    void RollbackPendingCalibrationBeforeMeshRefresh();
     [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
     void ClearPreviewStateLocked();
     void ClearPreviewLocked();

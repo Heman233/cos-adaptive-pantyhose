@@ -165,6 +165,9 @@ struct ClipPainterUi {
     ImGuiMCP::ImVec2 lastMouse{ 0.0F, 0.0F };
     CosAdaptive::Clipping::Vec3 lastCameraRight;
     CosAdaptive::Clipping::Vec3 lastCameraUp;
+    std::chrono::steady_clock::time_point lastGeometryRefresh{};
+    bool pendingFinalGeometryRefresh = false;
+    std::chrono::steady_clock::time_point finalGeometryRefreshDeadline{};
     std::string contextKey;
 };
 
@@ -854,11 +857,38 @@ auto DrawMorphAdjustmentSection(Manager& a_manager,
             g_ui.morphEditorPending = true;
             // 拖动期间立即提交 Morph 预览；Manager 会把连续请求合并成一次待执行任务。
             a_manager.PreviewChannel(channel.name, value);
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            if (g_painter.open &&
+                g_painter.phase == ClipPainterUi::Phase::ready) {
+                const auto now =
+                    std::chrono::steady_clock::now();
+                if (g_painter.lastGeometryRefresh ==
+                        std::chrono::steady_clock::time_point{} ||
+                    now - g_painter.lastGeometryRefresh >=
+                        std::chrono::milliseconds{ 50 }) {
+                    g_painter.lastGeometryRefresh = now;
+                    CosAdaptive::Clipping::Runtime::GetSingleton()
+                        .RequestMaskPainterGeometryRefresh(
+                            g_painter.loadRequest);
+                }
+            }
+#endif
         }
         if (ImGuiMCP::IsItemDeactivatedAfterEdit()) {
             CosAdaptive::Clipping::Runtime::GetSingleton()
                 .SetMorphPreviewActive(false);
             a_manager.PreviewChannel(channel.name, value);
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            if (g_painter.open &&
+                g_painter.phase == ClipPainterUi::Phase::ready) {
+                const auto now =
+                    std::chrono::steady_clock::now();
+                g_painter.lastGeometryRefresh = now;
+                g_painter.pendingFinalGeometryRefresh = true;
+                g_painter.finalGeometryRefreshDeadline =
+                    now + std::chrono::milliseconds{ 80 };
+            }
+#endif
             g_ui.morphEditorPending = false;
             g_ui.morphEditorAwaitingPreview = true;
         } else if (ImGuiMCP::IsItemDeactivated()) {
@@ -1516,6 +1546,15 @@ void DrawClipMaskPainterPage(Manager& a_manager)
         ResetClipPainter(true);
         return;
     }
+    if (g_painter.pendingFinalGeometryRefresh) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= g_painter.finalGeometryRefreshDeadline) {
+            g_painter.pendingFinalGeometryRefresh = false;
+            g_painter.lastGeometryRefresh = now;
+            runtime.RequestMaskPainterGeometryRefresh(
+                g_painter.loadRequest);
+        }
+    }
     // 实时联动：只接收刷新后的顶点与法线快照，不覆盖手动遮罩草稿或撤销历史。
     const auto latestGeometry =
         runtime.GetMaskPainterResult(g_painter.loadRequest);
@@ -1526,21 +1565,18 @@ void DrawClipMaskPainterPage(Manager& a_manager)
         latestGeometry.session->parts.size() ==
             g_painter.session->parts.size()) {
         g_painter.session = latestGeometry.session;
-        if (g_painter.partFeatureEdges.size() !=
-            g_painter.session->parts.size()) {
-            g_painter.partFeatureEdges.resize(
-                g_painter.session->parts.size());
-            for (std::size_t index = 0;
-                 index < g_painter.session->parts.size();
-                 ++index) {
-                const auto& refreshedPart =
-                    g_painter.session->parts[index];
-                g_painter.partFeatureEdges[index] =
-                    CosAdaptive::Clipping::BuildFeatureEdges(
-                        refreshedPart.vertices,
-                        refreshedPart.triangles,
-                        0.88F);
-            }
+        g_painter.partFeatureEdges.resize(
+            g_painter.session->parts.size());
+        for (std::size_t index = 0;
+             index < g_painter.session->parts.size();
+             ++index) {
+            const auto& refreshedPart =
+                g_painter.session->parts[index];
+            g_painter.partFeatureEdges[index] =
+                CosAdaptive::Clipping::BuildFeatureEdges(
+                    refreshedPart.vertices,
+                    refreshedPart.triangles,
+                    0.88F);
         }
     }
     if (g_painter.session->profileId != snapshot.profileId ||
@@ -3034,17 +3070,20 @@ void DrawCurrentShoeClippingControls(Manager& a_manager,
             g_ui.shapeFitDirty = false;
             a_manager.AutoCalibrateCurrent();
         }
-        const auto shapeFitResetLabel = std::format(
-            "{}##shape-fit-reset",
-            L("settings.shape_fit_reset"));
+        const auto shapeFitRefreshMeshLabel = std::format(
+            "{}##shape-fit-refresh-mesh",
+            L("settings.shape_fit_refresh_mesh"));
+        const bool canRefreshStockingMesh =
+            a_snapshot.stockingApplicable &&
+            a_snapshot.profileVerified &&
+            !a_snapshot.previewStateStale &&
+            g_ui.pendingSaveRequest == 0;
         if (DrawCompactButton(
                 shapingActions,
-                shapeFitResetLabel,
-                L("settings.shape_fit_reset_help"),
-                !a_snapshot.shoeKey.empty() &&
-                    g_ui.pendingSaveRequest == 0)) {
-            g_ui.pendingShapeFitStrength = static_cast<float>(
-                CosAdaptive::kUnknownShoeShapeFitStrengthDefault);
+                shapeFitRefreshMeshLabel,
+                L("settings.shape_fit_refresh_mesh_help"),
+                canRefreshStockingMesh)) {
+            a_manager.RefreshStockingMesh();
         }
 
         if (runtimeStatus.fitTargetPartitions != 0)

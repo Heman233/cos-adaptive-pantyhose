@@ -228,6 +228,17 @@ Runtime behavior:
   dragging. A coalesced lightweight geometry refresh updates the 3D canvas
   vertex positions without rebuilding the canvas session, planning clipping,
   resetting manual drafts, or changing camera state.
+- The geometry refresh queue retains the newest canvas-session request. A
+  refresh arriving while an older session is still busy is applied after the
+  newest session becomes ready instead of being re-queued under a stale ID.
+- During slider drags the menu directly requests coalesced canvas geometry
+  refreshes at most once every 50 ms and posts one final refresh 80 ms after
+  release. Immediately after each successful SKEE ApplyBodyMorphs call, the
+  same game-thread task captures the new vertices and replaces the canvas
+  session without another scheduling hop.
+- If the active runtime partition is locally subdivided while the canvas
+  intentionally uses the base topology, the refresh maps the refined result
+  back to the original base vertices so real-time observation still updates.
 - The adjustment page has one primary footer save action. A pending foot-fit
   result is shown directly in that button; one click commits the captured height,
   calculated foot-fit result, and any dirty manual mask, then clears the pending
@@ -237,6 +248,15 @@ Runtime behavior:
   Repeated calibration therefore does not compound the previous foot-fit result.
   Height and foot-fit data are written only by the manual save action; switching
   shoes before saving restores the previous saved height.
+- "Refresh hosiery mesh" also works while barefoot when the current hosiery has
+  a verified profile. If auto calibration is still unresolved, refresh first
+  cancels that unsaved calibration and restores the previous height and override
+  before rebuilding the clean foot reference.
+- Mesh refresh writes foot vertex positions only. It preserves the existing
+  normals, tangents, bitangent signs, and tube shading, preventing color changes.
+- "Restore defaults" computes the Profile/shoe-rule default independently from
+  player height overrides, and repeated clicks at the same value do not resend
+  an identical Morph.
 - The manual canvas uses red hide and green restore brushes, undo, reset view,
   and a collapsible display section. Every edit remains a draft until the
   page's primary save action is clicked. A successful mask save keeps the

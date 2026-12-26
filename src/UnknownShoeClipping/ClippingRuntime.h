@@ -105,6 +105,7 @@ namespace CosAdaptive::Clipping
 		std::string shapeName;
 		std::uint64_t topology{};
 		std::uint64_t runtimeTopology{};
+		std::uint64_t refinedRuntimeTopology{};
 		std::uint32_t subdivision{ 1 };
 		std::vector<std::uint32_t> parentTriangle;
 		std::vector<std::uint32_t> refinedParents;
@@ -227,6 +228,8 @@ namespace CosAdaptive::Clipping
 			std::uint64_t a_requestId) const;
 		void SetMorphPreviewActive(bool a_active);
 		void RefreshMaskPainterAfterMorphUpdate();
+		[[nodiscard]] bool RefreshCurrentStockingMesh(
+			std::string_view a_reason);
 		void ResetShapeFitSession();
 		void OnBarefootSnapshot(std::string_view a_reason);
 		void RequestPostLoadRecovery();

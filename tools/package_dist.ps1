@@ -100,6 +100,7 @@ Copy-Item -LiteralPath $dll -Destination (Join-Path $pluginsDir 'CosAdaptivePant
 Assert-DllVersion -DllPath (Join-Path $pluginsDir 'CosAdaptivePantyhose.dll') -ExpectedVersion $projectVersion
 
 Copy-Item -LiteralPath (Join-Path $Source 'data\baseline.json') -Destination (Join-Path $configDir 'baseline.json') -Force
+Copy-Item -LiteralPath (Join-Path $Source 'data\foot-reference-cache.json') -Destination (Join-Path $configDir 'foot-reference-cache.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'data\overrides.json') -Destination (Join-Path $configDir 'overrides.json') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'data\settings.ini') -Destination (Join-Path $configDir 'settings.ini') -Force
 Copy-Item -LiteralPath (Join-Path $Source 'evidence\asset-morph-index.json') -Destination (Join-Path $configDir 'asset-morph-index.json') -Force
@@ -134,6 +135,7 @@ $expectedReleaseFiles = @(
     'SKSE/Plugins/CosAdaptivePantyhose.dll',
     'SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json',
     'SKSE/Plugins/CosAdaptivePantyhose/baseline.json',
+    'SKSE/Plugins/CosAdaptivePantyhose/foot-reference-cache.json',
     'SKSE/Plugins/CosAdaptivePantyhose/localization/en.json',
     'SKSE/Plugins/CosAdaptivePantyhose/localization/zh-CN.json',
     'SKSE/Plugins/CosAdaptivePantyhose/overrides.json',

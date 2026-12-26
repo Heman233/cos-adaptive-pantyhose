@@ -326,7 +326,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ]
         self.assertNotIn("BeginManualShapeFitTakeover(", preview)
         self.assertIn(
-            'RequestApply("reason.live_preview", true);',
+            'RequestApply("reason.live_preview", false);',
             preview,
         )
         restore = source[
@@ -334,7 +334,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             source.index("void Manager::CancelPreview()")
         ]
         self.assertIn(
-            'RequestApply("reason.restore_default_preview", true);',
+            'RequestApply("reason.restore_default_preview", false);',
             restore,
         )
         cancel = source[
@@ -343,7 +343,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ]
         self.assertNotIn("ResetShapeFitSession();", cancel)
         self.assertIn(
-            'RequestApply("reason.cancel_preview", true);',
+            'RequestApply("reason.cancel_preview", false);',
             cancel,
         )
         self.assertIn(
@@ -430,7 +430,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "clearedChannels",
             "ApplyChannels(",
             "SetFootReferenceState(",
-            'runtime.RestoreNow("auto_calibrate_clean_base")',
+            'RefreshCurrentStockingMesh(\n'
+            '                "auto_calibrate_clean_base")',
             "autoCalibrationTransaction",
         ):
             self.assertIn(required, calibrate)
@@ -932,7 +933,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "ClearPreviewStateLocked();",
             "m_snapshot.previewStateStale = false;",
             "SetFootReferenceState(",
-            'runtime.RestoreNow("auto_calibrate_clean_base")',
+            'RefreshCurrentStockingMesh(\n'
+            '                "auto_calibrate_clean_base")',
             'runtime.RequestShapeFitCalibration(\n'
             '            "auto_calibrate_requested",\n'
             '            autoCalibrationTransaction)',
@@ -1077,7 +1079,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "##shape-fit-experiment",
             "##shape-fit-strength",
-            "##shape-fit-reset",
+            "##shape-fit-refresh-mesh",
             "##clipping-experiment",
             "clipping_manual_only_help",
             "shapeFitOnlyDraft",
@@ -1706,20 +1708,72 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "RefreshMaskPainterGeometryMain",
             "painterGeometryRefreshQueued",
+            "std::atomic<std::uint64_t>",
+            "painterGeometryRefreshPendingRequest{ 0 }",
+            "const auto laterRequest",
             "CaptureAllStockingGeometries(",
             "part.vertices = found->vertices;",
             "runtimeTopology",
+            "refinedRuntimeTopology",
+            "baseProjectionFromRefinedRuntime",
+            "part.vertices.assign(",
+            "part.normals = BuildSmoothNormals(",
             "painterSession.get() == current.get()",
             "RefreshMaskPainterAfterMorphUpdate",
             "RequestPainterRefreshAfterApply();",
             "canvas geometry refreshed",
         ):
             self.assertIn(required, runtime)
+        refresh_request = runtime[
+            runtime.index("void Runtime::RequestMaskPainterGeometryRefresh"):
+            runtime.index(
+                "auto Runtime::RequestMaskPainterHint",
+                runtime.index(
+                    "void Runtime::RequestMaskPainterGeometryRefresh"
+                ),
+            )
+        ]
+        for required in (
+            "painterGeometryRefreshPendingRequest",
+            "compare_exchange_weak(",
+            ".exchange(",
+            "memory_order_acq_rel",
+            "const auto laterRequest",
+        ):
+            self.assertIn(required, refresh_request)
+        self.assertNotIn(
+            "std::atomic_bool painterGeometryRefreshPending{ false }",
+            runtime,
+        )
         for required in (
             "RefreshMaskPainterAfterMorphUpdate();",
             "a_refreshCanvasAfterMorph",
         ):
             self.assertIn(required, skee)
+        self.assertLess(
+            skee.index("bodyMorph->ApplyBodyMorphs(actor, false);"),
+            skee.index(
+                "RefreshMaskPainterAfterMorphUpdate();",
+                skee.index("bodyMorph->ApplyBodyMorphs(actor, false);"),
+            ),
+        )
+        morph_refresh = runtime[
+            runtime.index("void Runtime::RefreshMaskPainterAfterMorphUpdate()"):
+            runtime.index(
+                "auto Runtime::RefreshCurrentStockingMesh(",
+                runtime.index(
+                    "void Runtime::RefreshMaskPainterAfterMorphUpdate()"
+                ),
+            )
+        ]
+        self.assertIn(
+            "m_impl->RefreshMaskPainterGeometryMain(request);",
+            morph_refresh,
+        )
+        self.assertNotIn(
+            "RequestPainterRefreshAfterApply();",
+            morph_refresh,
+        )
         self.assertNotIn("PrepareManualHeightOverlay", skee)
         self.assertNotIn("FinishManualHeightOverlay", skee)
         refresh_block = runtime[
@@ -1731,9 +1785,147 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "latestGeometry.session.get() != g_painter.session.get()",
             "g_painter.session = latestGeometry.session;",
+            "lastGeometryRefresh",
+            "pendingFinalGeometryRefresh",
+            "finalGeometryRefreshDeadline",
+            "std::chrono::milliseconds{ 50 }",
+            "std::chrono::milliseconds{ 80 }",
+            "RequestMaskPainterGeometryRefresh(",
         ):
             self.assertIn(required, menu)
-        self.assertNotIn("RequestMaskPainterGeometryRefresh(", menu)
+        self.assertIn(
+            "runtime.RequestMaskPainterGeometryRefresh(\n"
+            "                g_painter.loadRequest);",
+            menu,
+        )
+
+    def test_force_refresh_rebuilds_clean_stocking_base(self) -> None:
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        manager_header = (WORKSPACE / "src" / "CosAdaptive.h").read_text(
+            encoding="utf-8"
+        )
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        chinese = json.loads(
+            (WORKSPACE / "data" / "localization" / "zh-CN.json").read_text(
+                encoding="utf-8"
+            )
+        )["strings"]
+        self.assertIn("RefreshCurrentStockingMesh(", header)
+        self.assertIn("RefreshStockingMesh()", manager_header)
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            manager_header,
+        )
+        refresh_block = runtime[
+            runtime.index("bool RefreshCurrentStockingMesh("):
+            runtime.index("Runtime::Runtime()", runtime.index("bool RefreshCurrentStockingMesh("))
+        ]
+        for required in (
+            "ClearShapeFitSession();",
+            "RestoreApplied(a_reason)",
+            "LoadPackagedFlatFootReferences();",
+            "CaptureAllStockingGeometries(",
+            "FootReferenceMatches(",
+            "candidate[slice.vertexIndices[local]] =",
+            "match->flatVertices[local]",
+            "ApplyPlan(",
+            "active.pop_back();",
+            "Retire(applied.original);",
+            "geometryCacheRefresh.store(true);",
+        ):
+            self.assertIn(required, refresh_block)
+        self.assertNotIn("BuildSmoothNormals(", refresh_block)
+        refresh_apply = refresh_block[
+            refresh_block.index("if (!ApplyPlan("):
+            refresh_block.index(
+                "force refresh write failed shape=",
+                refresh_block.index("if (!ApplyPlan("),
+            )
+        ]
+        self.assertIn("&candidate,", refresh_apply)
+        self.assertNotIn("&normals", refresh_apply)
+        auto_calibrate = manager[
+            manager.index("void Manager::AutoCalibrateCurrent()"):
+            manager.index("void Manager::OnAutoCalibrationResolved(", manager.index("void Manager::AutoCalibrateCurrent()"))
+        ]
+        self.assertIn(
+            'RefreshCurrentStockingMesh(\n                "auto_calibrate_clean_base")',
+            auto_calibrate,
+        )
+        safe_uninstall = manager[
+            manager.index("void Manager::SafeUninstall()"):
+            manager.index(
+                "void Manager::ResumeAutomaticAdaptation()",
+                manager.index("void Manager::SafeUninstall()"),
+            )
+        ]
+        self.assertIn(
+            'RefreshCurrentStockingMesh(\n                "safe_uninstall")',
+            safe_uninstall,
+        )
+        rollback = manager[
+            manager.index(
+                "void Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+            ):
+            manager.index(
+                "void Manager::MarkPreviewSnapshotStaleLocked()",
+                manager.index(
+                    "void Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+                ),
+            )
+        ]
+        for required in (
+            "m_pendingCalibrationHeight",
+            "pending.previousOverride",
+            "pending.previousAppliedChannels",
+            "m_overrides[*scopedKey] = *pending.previousOverride;",
+            "ApplyChannels(",
+            "SetFootReferenceState(",
+        ):
+            self.assertIn(required, rollback)
+        manual_refresh = manager[
+            manager.index("void Manager::RefreshStockingMesh()"):
+            manager.index(
+                "void Manager::SetSetting(",
+                manager.index("void Manager::RefreshStockingMesh()"),
+            )
+        ]
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            manual_refresh,
+        )
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            safe_uninstall,
+        )
+        self.assertIn("void Manager::RefreshStockingMesh()", manager)
+        self.assertIn('L("settings.shape_fit_refresh_mesh")', menu)
+        self.assertIn('L("settings.shape_fit_refresh_mesh_help")', menu)
+        self.assertIn("a_manager.RefreshStockingMesh();", menu)
+        self.assertNotIn("settings.shape_fit_reset", menu)
+        refresh_button = menu[
+            menu.index("const auto shapeFitRefreshMeshLabel"):
+            menu.index(
+                "runtimeStatus.fitTargetPartitions",
+                menu.index("const auto shapeFitRefreshMeshLabel"),
+            )
+        ]
+        self.assertIn("const bool canRefreshStockingMesh", refresh_button)
+        self.assertIn("a_snapshot.stockingApplicable", refresh_button)
+        self.assertIn("a_snapshot.profileVerified", refresh_button)
+        self.assertNotIn("!a_snapshot.shoeKey.empty()", refresh_button)
+        self.assertEqual(
+            chinese["settings.shape_fit_refresh_mesh"],
+            "刷新丝袜网格",
+        )
 
     def test_persistent_canvas_accepts_barefoot_and_layers_appearance_masks(self) -> None:
         header = (

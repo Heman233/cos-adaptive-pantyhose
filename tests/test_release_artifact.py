@@ -90,6 +90,7 @@ class ReleaseArtifactTests(unittest.TestCase):
                 "SKSE/Plugins/CosAdaptivePantyhose.dll",
                 "SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/baseline.json",
+                "SKSE/Plugins/CosAdaptivePantyhose/foot-reference-cache.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/localization/en.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/localization/zh-CN.json",
                 "SKSE/Plugins/CosAdaptivePantyhose/overrides.json",

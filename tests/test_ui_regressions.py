@@ -318,7 +318,7 @@ class UiRegressionTests(unittest.TestCase):
             "shape-fit-experiment",
             "shape-fit-strength",
             "shape-fit-auto-calibrate",
-            "shape-fit-reset",
+            "shape-fit-refresh-mesh",
             "shape_fit_pending_save_close",
             "clipping-experiment",
             "clipping_manual_status_fmt",
@@ -355,9 +355,13 @@ class UiRegressionTests(unittest.TestCase):
             "IsItemDeactivatedAfterEdit()",
             "a_manager.PreviewChannel(channel.name, value)",
             "morphEditorAwaitingPreview = true",
+            "lastGeometryRefresh",
+            "pendingFinalGeometryRefresh",
+            "std::chrono::milliseconds{ 50 }",
+            "std::chrono::milliseconds{ 80 }",
+            "RequestMaskPainterGeometryRefresh(",
         ):
             self.assertIn(required, block)
-        self.assertNotIn("RequestMaskPainterGeometryRefresh(", block)
         self.assertIn(
             "a_manager.PreviewChannel(channel.name, value)",
             block[changed_start:release_start],
@@ -391,10 +395,29 @@ class UiRegressionTests(unittest.TestCase):
             "m_snapshot.defaultChannels",
             "currentPreview->channels",
             "m_snapshot.previewActive = true",
-            'RequestApply("reason.restore_default_preview", true)',
+            'RequestApply("reason.restore_default_preview", false)',
             'runtime_recompute=0',
+            "previewChanged = !m_snapshot.previewActive",
+            "std::abs(previewIter->second -",
+            "previewChanged && m_settings.realTimePreview",
         ):
             self.assertIn(required, restore)
+        resolver = source[
+            source.index("ShoeResolution resolution;"):
+            source.index("ClippingTuning clippingTuning{")
+        ]
+        self.assertLess(
+            resolver.index("const auto defaultHeelElevation"),
+            resolver.index("if (shoeOverride.has_value()"),
+        )
+        default_channels = source[
+            source.index("snapshot.defaultChannelSource = \"profile\";"):
+            source.index(
+                "snapshot.defaultChannelSource = \"preview\";",
+                source.index('snapshot.defaultChannelSource = "profile";'),
+            )
+        ]
+        self.assertIn("defaultHeelElevation.value_or(0.0F)", default_channels)
         self.assertNotIn("BeginManualShapeFitTakeover(", restore)
         for required in (
             'snapshot.defaultChannelSource = "profile"',
@@ -449,14 +472,14 @@ class UiRegressionTests(unittest.TestCase):
             "MorphWritePolicy::Intent::kNormal",
             "SetMorphPreviewActive(false)",
             "restoreQueued",
-            'RequestApply("reason.cancel_preview", true)',
+            'RequestApply("reason.cancel_preview", false)',
         ):
             self.assertIn(required, source)
         self.assertIn("state->restoreChannels", cancel_block)
         self.assertIn("ApplyChannels(", cancel_block)
         self.assertIn("SetMorphPreviewActive(false)", cancel_block)
         self.assertIn(
-            'RequestApply("reason.cancel_preview", true)',
+            'RequestApply("reason.cancel_preview", false)',
             cancel_block,
         )
 
@@ -524,12 +547,18 @@ class UiRegressionTests(unittest.TestCase):
             clipping.index("const auto clippingResetLabel") :
             clipping.index("runtimeStatus.clippingState", clipping.index("const auto clippingResetLabel"))
         ]
-        shape_reset = clipping[
-            clipping.index("const auto shapeFitResetLabel") :
-            clipping.index("runtimeStatus.shapeFitState", clipping.index("const auto shapeFitResetLabel"))
+        shape_refresh = clipping[
+            clipping.index("const auto shapeFitRefreshMeshLabel") :
+            clipping.index(
+                "runtimeStatus.shapeFitState",
+                clipping.index("const auto shapeFitRefreshMeshLabel"),
+            )
         ]
         self.assertNotIn("a_manager.SetClippingTuning", clipping_reset)
-        self.assertNotIn("a_manager.SetShapeFitTuning", shape_reset)
+        self.assertNotIn("a_manager.SetShapeFitTuning", shape_refresh)
+        self.assertIn("a_manager.RefreshStockingMesh();", shape_refresh)
+        self.assertIn("a_snapshot.stockingApplicable", shape_refresh)
+        self.assertNotIn("!a_snapshot.shoeKey.empty()", shape_refresh)
 
     def test_save_close_waits_for_real_save_result_and_blocks_dirty_cards(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")

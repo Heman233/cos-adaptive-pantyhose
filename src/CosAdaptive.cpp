@@ -2786,22 +2786,7 @@ void Manager::EvaluatePlayer(
     resolution.detail = Localization::Tr("resolution.detail.no_parser");
     resolution.reason = Localization::Tr("resolution.reason.low_confidence");
 
-    if (shoeOverride.has_value() &&
-        (!shoeOverride->channels.empty() || shoeOverride->heelElevation.has_value())) {
-        resolution.heelElevation = shoeOverride->heelElevation;
-        resolution.learnedChannels = shoeOverride->channels;
-        resolution.category =
-            shoeOverride->mode == "registered_external" ? "external" : "manual_override";
-        resolution.source = "manual";
-        resolution.detail =
-            Localization::Tr(
-                shoeOverride->mode == "registered_external"
-                    ? "shoes.filter.external"
-                    : "shoes.filter.player");
-        resolution.reason = Localization::Tr("resolution.reason.player_saved");
-        resolution.confidence = 1.0F;
-    }
-    if (resolution.source == "unresolved" && baseline.has_value()) {
+    if (baseline.has_value()) {
         resolution.heelElevation = baseline->heelElevation;
         resolution.category = baseline->category;
         resolution.source = "formkey";
@@ -2902,6 +2887,23 @@ void Manager::EvaluatePlayer(
         resolution.source = "barefoot";
         resolution.detail = Localization::Tr("resolution.detail.no_feet");
         resolution.reason = Localization::Tr("resolution.reason.barefoot");
+        resolution.confidence = 1.0F;
+    }
+    const auto defaultHeelElevation = resolution.heelElevation;
+
+    if (shoeOverride.has_value() &&
+        (!shoeOverride->channels.empty() || shoeOverride->heelElevation.has_value())) {
+        resolution.heelElevation = shoeOverride->heelElevation;
+        resolution.learnedChannels = shoeOverride->channels;
+        resolution.category =
+            shoeOverride->mode == "registered_external" ? "external" : "manual_override";
+        resolution.source = "manual";
+        resolution.detail =
+            Localization::Tr(
+                shoeOverride->mode == "registered_external"
+                    ? "shoes.filter.external"
+                    : "shoes.filter.player");
+        resolution.reason = Localization::Tr("resolution.reason.player_saved");
         resolution.confidence = 1.0F;
     }
     if (preview.has_value() && preview->heelElevation.has_value()) {
@@ -3052,13 +3054,13 @@ void Manager::EvaluatePlayer(
     snapshot.manualCalibrationReadUnavailable = manualCalibrationReadUnavailable;
     if (selectedProfile != nullptr &&
         snapshot.profileVerified &&
-        resolution.heelElevation.has_value()) {
+        defaultHeelElevation.has_value()) {
         snapshot.defaultChannelSource = "profile";
         snapshot.defaultChannels.reserve(selectedProfile->channels.size());
         for (const auto& channel : selectedProfile->channels) {
             const auto value = EvaluateChannel(
                 channel,
-                resolution.heelElevation.value_or(0.0F));
+                defaultHeelElevation.value_or(0.0F));
             snapshot.defaultChannels.push_back(MorphValue{
                 channel.name,
                 channel.min,
@@ -3417,6 +3419,82 @@ void Manager::DiscardPendingCalibrationHeightLocked()
     m_pendingCalibrationHeight.reset();
 }
 
+void Manager::RollbackPendingCalibrationBeforeMeshRefresh()
+{
+    std::vector<MorphValue> restoreChannels;
+    bool restoreAppliedState = false;
+    bool hasNoHeel = false;
+    float noheel = 0.0F;
+    {
+        std::scoped_lock lock{m_mutex};
+        if (!m_pendingCalibrationHeight.has_value()) {
+            return;
+        }
+        auto pending = std::move(*m_pendingCalibrationHeight);
+        m_pendingCalibrationHeight.reset();
+        if (pending.previousOverride.has_value()) {
+            if (const auto scopedKey = OverrideScope::MakeScopedKey(
+                    pending.profileId,
+                    pending.shoeKey);
+                scopedKey.has_value()) {
+                m_overrides[*scopedKey] = *pending.previousOverride;
+            }
+        }
+
+        restoreAppliedState =
+            CaseFoldAscii(m_snapshot.profileId) ==
+                CaseFoldAscii(pending.profileId) &&
+            CaseFoldAscii(m_snapshot.shoeKey) ==
+                CaseFoldAscii(pending.shoeKey);
+        ClearPreviewStateLocked();
+        restoreChannels = std::move(pending.previousAppliedChannels);
+        std::unordered_map<std::string, float> restoreValues;
+        restoreValues.reserve(restoreChannels.size());
+        for (const auto& channel : restoreChannels) {
+            restoreValues[channel.name] = channel.value;
+        }
+        for (auto& channel : m_snapshot.channels) {
+            if (!channel.managed) {
+                continue;
+            }
+            if (const auto iter = restoreValues.find(channel.name);
+                iter != restoreValues.end()) {
+                channel.value = iter->second;
+            }
+        }
+        if (m_snapshot.currentHasNoheel) {
+            constexpr auto noheelName =
+                std::string_view{kNoHeelMorph};
+            for (const auto& channel : restoreChannels) {
+                if (CaseFoldAscii(channel.name) ==
+                    CaseFoldAscii(noheelName)) {
+                    hasNoHeel = true;
+                    noheel = channel.value;
+                    break;
+                }
+            }
+            m_snapshot.currentNoheel = noheel;
+        }
+        m_snapshot.previewStateStale = false;
+    }
+
+    if (!restoreAppliedState) {
+        return;
+    }
+    if (auto* player = RE::PlayerCharacter::GetSingleton();
+        player != nullptr) {
+        ApplyChannels(
+            *player,
+            restoreChannels,
+            false,
+            MorphWritePolicy::Intent::kNormal,
+            false);
+    }
+    Clipping::Runtime::GetSingleton().SetFootReferenceState(
+        hasNoHeel,
+        noheel);
+}
+
 void Manager::MarkPreviewSnapshotStaleLocked()
 {
     m_preview.MarkSnapshotStale();
@@ -3479,13 +3557,14 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
         previewEnabled = m_settings.realTimePreview;
     }
     if (previewEnabled) {
-        RequestApply("reason.live_preview", true);
+        RequestApply("reason.live_preview", false);
     }
 }
 
 void Manager::PreviewDefaultChannels()
 {
     bool previewEnabled = false;
+    bool previewChanged = false;
     std::string defaultSource;
     std::size_t defaultCount = 0;
     {
@@ -3528,7 +3607,15 @@ void Manager::PreviewDefaultChannels()
         if (currentPreview == nullptr) {
             return;
         }
+        previewChanged = !m_snapshot.previewActive;
         for (const auto& defaultChannel : m_snapshot.defaultChannels) {
+            const auto previewIter =
+                currentPreview->channels.find(defaultChannel.name);
+            if (previewIter == currentPreview->channels.end() ||
+                std::abs(previewIter->second -
+                         defaultChannel.value) > 0.0005F) {
+                previewChanged = true;
+            }
             currentPreview->channels[defaultChannel.name] =
                 defaultChannel.value;
             auto iter = std::ranges::find_if(
@@ -3556,14 +3643,15 @@ void Manager::PreviewDefaultChannels()
             m_snapshot.defaultChannels.front().value;
         defaultSource = m_snapshot.defaultChannelSource;
         defaultCount = m_snapshot.defaultChannels.size();
-        previewEnabled = m_settings.realTimePreview;
+        previewEnabled =
+            previewChanged && m_settings.realTimePreview;
     }
     logger::debug(
         "[DefaultBaseline] source={} channels={} runtime_recompute=0",
         defaultSource.empty() ? "unknown" : defaultSource,
         defaultCount);
     if (previewEnabled) {
-        RequestApply("reason.restore_default_preview", true);
+        RequestApply("reason.restore_default_preview", false);
     }
 }
 
@@ -3614,12 +3702,12 @@ void Manager::CancelPreview()
                         MorphWritePolicy::Intent::kNormal,
                         false);
                 }
-                RequestApply("reason.cancel_preview", true);
+                RequestApply("reason.cancel_preview", false);
             });
         }
         AppendActivity(Localization::Tr("activity.preview_cancelled"));
         if (!restoreQueued) {
-            RequestApply("reason.cancel_preview", true);
+            RequestApply("reason.cancel_preview", false);
         }
     }
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
@@ -4031,7 +4119,12 @@ void Manager::AutoCalibrateCurrent()
         }
 
         auto& runtime = Clipping::Runtime::GetSingleton();
-        runtime.RestoreNow("auto_calibrate_clean_base");
+        if (!runtime.RefreshCurrentStockingMesh(
+                "auto_calibrate_clean_base"))
+        {
+            runtime.RestoreNow(
+                "auto_calibrate_clean_base");
+        }
         if (auto* player =
                 RE::PlayerCharacter::GetSingleton();
             player != nullptr)
@@ -4863,6 +4956,26 @@ void Manager::ForceApply()
     RequestApply("reason.refresh_foot_angle", true);
 }
 
+void Manager::RefreshStockingMesh()
+{
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    QueueTask([this]() {
+        RollbackPendingCalibrationBeforeMeshRefresh();
+        const bool refreshed =
+            Clipping::Runtime::GetSingleton()
+                .RefreshCurrentStockingMesh(
+                    "manual_refresh");
+        AppendActivity(Localization::Tr(
+            refreshed ?
+                "activity.stocking_mesh_refreshed" :
+                "activity.stocking_mesh_refresh_failed"));
+        RequestApply(
+            "reason.stocking_mesh_refreshed",
+            false);
+    });
+#endif
+}
+
 void Manager::SetSetting(SettingId a_setting, bool a_value)
 {
     QueueTask([this, a_setting, a_value]() {
@@ -5140,7 +5253,14 @@ void Manager::SafeUninstall()
             return;
         }
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-        Clipping::Runtime::GetSingleton().RestoreNow("safe_uninstall");
+        auto& runtime =
+            Clipping::Runtime::GetSingleton();
+        RollbackPendingCalibrationBeforeMeshRefresh();
+        if (!runtime.RefreshCurrentStockingMesh(
+                "safe_uninstall"))
+        {
+            runtime.RestoreNow("safe_uninstall");
+        }
 #endif
 
         std::unordered_set<std::string> morphNames{std::string{kNoHeelMorph}};

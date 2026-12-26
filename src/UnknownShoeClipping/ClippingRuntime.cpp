@@ -2304,6 +2304,8 @@ namespace CosAdaptive::Clipping
 		std::string painterLoadMessage;
 		std::shared_ptr<const MaskPainterSession> painterSession;
 		std::atomic_bool painterGeometryRefreshQueued{ false };
+		std::atomic<std::uint64_t>
+			painterGeometryRefreshPendingRequest{ 0 };
 		std::uint64_t painterHintRequestSequence{};
 		std::uint64_t painterHintRequest{};
 		std::uint64_t painterHintCompleted{};
@@ -5461,6 +5463,14 @@ namespace CosAdaptive::Clipping
 								"[UnknownShoeClipping] canvas follows runtime base topology shape='{}' refined_children={}",
 								stocking.shapeName,
 								subdivision.triangles.size());
+							part.refinedParents =
+								subdivision.refinedParents;
+							part.parentTriangle =
+								subdivision.parentTriangle;
+							part.refinedRuntimeTopology =
+								TopologySignature(
+									subdivision.VertexCount(),
+									subdivision.triangles);
 						}
 						else
 						{
@@ -5707,6 +5717,7 @@ namespace CosAdaptive::Clipping
 					session->parts.size());
 			}
 
+			std::uint64_t refreshPendingRequest = 0;
 			{
 				std::scoped_lock lock{ painterMutex };
 				if (painterLoadRequest == a_requestId)
@@ -5718,7 +5729,19 @@ namespace CosAdaptive::Clipping
 						failure.empty() ?
 						std::move(session) :
 						nullptr;
+					if (painterLoadSucceeded)
+					{
+						refreshPendingRequest =
+							painterGeometryRefreshPendingRequest
+								.exchange(0);
+					}
 				}
+			}
+			if (refreshPendingRequest != 0)
+			{
+				Runtime::GetSingleton()
+					.RequestMaskPainterGeometryRefresh(
+						a_requestId);
 			}
 		}
 
@@ -5790,6 +5813,7 @@ namespace CosAdaptive::Clipping
 					});
 				const bool alreadyRefined =
 					found != stockings.end();
+				bool baseProjectionFromRefinedRuntime = false;
 				if (!alreadyRefined)
 				{
 					found = std::ranges::find_if(
@@ -5801,6 +5825,21 @@ namespace CosAdaptive::Clipping
 								       part.topology;
 						});
 				}
+				if (found == stockings.end() &&
+				    part.refinedRuntimeTopology != 0)
+				{
+					found = std::ranges::find_if(
+						stockings,
+						[&](const CapturedGeometry& a_capture) {
+							return a_capture.shapeName ==
+								       part.shapeName &&
+							       captureTopology(a_capture) ==
+								       part
+									       .refinedRuntimeTopology;
+						});
+					baseProjectionFromRefinedRuntime =
+						found != stockings.end();
+				}
 				if (found == stockings.end())
 				{
 					continue;
@@ -5808,6 +5847,19 @@ namespace CosAdaptive::Clipping
 				if (alreadyRefined)
 				{
 					part.vertices = found->vertices;
+				}
+				else if (baseProjectionFromRefinedRuntime)
+				{
+					if (found->vertices.size() <
+					    part.vertices.size())
+					{
+						continue;
+					}
+					part.vertices.assign(
+						found->vertices.begin(),
+						found->vertices.begin() +
+							static_cast<std::ptrdiff_t>(
+								part.vertices.size()));
 				}
 				else if (part.subdivision == 2 &&
 				    !part.parentTriangle.empty())
@@ -5860,10 +5912,16 @@ namespace CosAdaptive::Clipping
 					}
 					part.vertices = found->vertices;
 				}
+				part.normals = BuildSmoothNormals(
+					part.vertices,
+					part.triangles);
 				matched = true;
 			}
 			if (!matched)
 			{
+				logger::debug(
+					"[UnknownShoeClipping] canvas geometry refresh found no matching runtime topology request={}",
+					a_sessionRequestId);
 				return;
 			}
 
@@ -5891,6 +5949,12 @@ namespace CosAdaptive::Clipping
 			{
 				logger::debug(
 					"[UnknownShoeClipping] canvas geometry refreshed request={}",
+					a_sessionRequestId);
+			}
+			else
+			{
+				logger::debug(
+					"[UnknownShoeClipping] canvas geometry refresh discarded because the session changed request={}",
 					a_sessionRequestId);
 			}
 		}
@@ -8029,6 +8093,147 @@ namespace CosAdaptive::Clipping
 			a_stocking.skin->skinPartition = copiedPointer;
 			return true;
 		}
+
+		bool RefreshCurrentStockingMesh(
+			const std::string_view a_reason)
+		{
+			ClearShapeFitSession();
+			if (!RestoreApplied(a_reason))
+			{
+				logger::warn(
+					"[UnknownShoeClipping] force refresh could not restore the previous partition reason={}",
+					a_reason);
+				return false;
+			}
+
+			auto& manager = Manager::GetSingleton();
+			const auto snapshot = manager.GetSnapshot();
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			const auto biped =
+				player != nullptr ?
+					player->GetBiped(false) :
+					nullptr;
+			if (biped == nullptr ||
+			    !snapshot.stockingApplicable ||
+			    !snapshot.profileVerified)
+			{
+				logger::warn(
+					"[UnknownShoeClipping] force refresh unavailable reason={}",
+					a_reason);
+				return false;
+			}
+			auto* stockingObject =
+				FindCurrentStockingObject(
+					*biped,
+					snapshot);
+			if (stockingObject == nullptr)
+			{
+				logger::warn(
+					"[UnknownShoeClipping] force refresh found no verified stocking reason={}",
+					a_reason);
+				return false;
+			}
+
+			LoadPackagedFlatFootReferences();
+			auto stockings = CaptureAllStockingGeometries(
+				stockingObject->partClone.get());
+			std::size_t refreshed = 0;
+			for (auto& stocking : stockings)
+			{
+				if (!HasUsableWeightVectors(
+					    stocking.footWeights,
+					    stocking.toeWeights,
+					    stocking.vertices.size()))
+				{
+					continue;
+				}
+				const auto slice =
+					BuildFootReferenceSlice(
+						stocking.triangles,
+						stocking.footWeights,
+						stocking.toeWeights);
+				if (slice.topology == 0)
+				{
+					continue;
+				}
+				const auto key =
+					BuildFlatFootReferenceBucketKey(
+						snapshot.profileId,
+						slice.topology);
+				const auto iter =
+					flatFootReferenceCache.find(key);
+				if (iter == flatFootReferenceCache.end())
+				{
+					continue;
+				}
+				const auto match =
+					std::ranges::find_if(
+						iter->second,
+						[&](const auto& a_cached) {
+							return FootReferenceMatches(
+								a_cached,
+								slice,
+								stocking.footWeights,
+								stocking.toeWeights);
+						});
+				if (match == iter->second.end())
+				{
+					continue;
+				}
+
+				auto candidate = stocking.vertices;
+				for (std::size_t local = 0;
+				     local < slice.vertexIndices.size();
+				     ++local)
+				{
+					candidate[slice.vertexIndices[local]] =
+						match->flatVertices[local];
+				}
+				PlanResult refreshPlan;
+				std::string applyReason;
+				if (!ApplyPlan(
+						stocking,
+						refreshPlan,
+						&candidate,
+						nullptr,
+						nullptr,
+						false,
+						nullptr,
+						applyReason))
+				{
+					logger::warn(
+						"[UnknownShoeClipping] force refresh write failed shape='{}' reason={} detail={}",
+						stocking.shapeName,
+						a_reason,
+						applyReason);
+					continue;
+				}
+				if (!active.empty() &&
+				    active.back().geometry ==
+					    stocking.geometry)
+				{
+					auto applied =
+						std::move(active.back());
+					active.pop_back();
+					Retire(applied.original);
+				}
+				++refreshed;
+			}
+
+			geometryCacheRefresh.store(true);
+			logger::info(
+				"[UnknownShoeClipping] force refreshed stocking base reason={} shapes={}",
+				a_reason,
+				refreshed);
+			if (refreshed != 0)
+			{
+				SetStatus(
+					"idle: stocking mesh refreshed",
+					ShapeFitState::disabled,
+					ClippingState::disabled);
+			}
+			return refreshed != 0;
+		}
 	};
 
 	Runtime::Runtime()
@@ -8443,14 +8648,32 @@ namespace CosAdaptive::Clipping
 	void Runtime::RequestMaskPainterGeometryRefresh(
 		const std::uint64_t a_sessionRequestId)
 	{
-		if (a_sessionRequestId == 0 ||
-		    m_impl->painterGeometryRefreshQueued.exchange(true))
+		if (a_sessionRequestId == 0)
+		{
+			return;
+		}
+		auto pending = m_impl->painterGeometryRefreshPendingRequest.load(
+			std::memory_order_relaxed);
+		while (pending < a_sessionRequestId &&
+		       !m_impl->painterGeometryRefreshPendingRequest
+					.compare_exchange_weak(
+						pending,
+						a_sessionRequestId,
+						std::memory_order_acq_rel,
+						std::memory_order_relaxed))
+		{
+		}
+		if (m_impl->painterGeometryRefreshQueued.exchange(true))
 		{
 			return;
 		}
 		{
 			std::scoped_lock lock{ m_impl->painterMutex };
-			if (m_impl->painterLoadCompleted != a_sessionRequestId ||
+			const auto latestRequest =
+				m_impl->painterGeometryRefreshPendingRequest.load(
+					std::memory_order_acquire);
+			if (latestRequest == 0 ||
+			    m_impl->painterLoadCompleted != latestRequest ||
 			    !m_impl->painterLoadSucceeded ||
 			    m_impl->painterSession == nullptr)
 			{
@@ -8465,10 +8688,51 @@ namespace CosAdaptive::Clipping
 			m_impl->painterGeometryRefreshQueued.store(false);
 			return;
 		}
-		tasks->AddTask([this, a_sessionRequestId]() {
-			m_impl->RefreshMaskPainterGeometryMain(
-				a_sessionRequestId);
+		tasks->AddTask([this]() {
+			const auto requested =
+				m_impl->painterGeometryRefreshPendingRequest.exchange(
+					0,
+					std::memory_order_acq_rel);
+			bool ready = false;
+			if (requested != 0)
+			{
+				std::scoped_lock lock{ m_impl->painterMutex };
+				ready =
+					m_impl->painterLoadCompleted == requested &&
+					m_impl->painterLoadSucceeded &&
+					m_impl->painterSession != nullptr;
+			}
+			if (ready)
+			{
+				m_impl->RefreshMaskPainterGeometryMain(
+					requested);
+			}
+			else if (requested != 0)
+			{
+				auto pending = m_impl
+					->painterGeometryRefreshPendingRequest
+					.load(std::memory_order_relaxed);
+				while (pending < requested &&
+				       !m_impl
+							->painterGeometryRefreshPendingRequest
+							.compare_exchange_weak(
+								pending,
+								requested,
+								std::memory_order_acq_rel,
+								std::memory_order_relaxed))
+				{
+				}
+			}
 			m_impl->painterGeometryRefreshQueued.store(false);
+			const auto laterRequest =
+				m_impl->painterGeometryRefreshPendingRequest
+					.load(std::memory_order_acquire);
+			if (laterRequest != 0)
+			{
+				Runtime::GetSingleton()
+					.RequestMaskPainterGeometryRefresh(
+						laterRequest);
+			}
 		});
 	}
 
@@ -8576,7 +8840,34 @@ namespace CosAdaptive::Clipping
 
 	void Runtime::RefreshMaskPainterAfterMorphUpdate()
 	{
-		m_impl->RequestPainterRefreshAfterApply();
+		std::uint64_t request = 0;
+		{
+			std::scoped_lock lock{ m_impl->painterMutex };
+			if (m_impl->painterLoadCompleted != 0 &&
+			    m_impl->painterLoadSucceeded &&
+			    m_impl->painterSession != nullptr)
+			{
+				request = m_impl->painterLoadCompleted;
+			}
+		}
+		if (request != 0)
+		{
+			// QueueModelUpdate 已把本函数安排到游戏主线程；在
+			// ApplyBodyMorphs 之后直接刷新，避免再次排队时画布仍读到
+			// 本次 Morph 写入前的旧顶点。
+			m_impl->RefreshMaskPainterGeometryMain(request);
+		}
+	}
+
+	auto Runtime::RefreshCurrentStockingMesh(
+		const std::string_view a_reason) -> bool
+	{
+		if (!m_impl->ready.load())
+		{
+			return false;
+		}
+		m_impl->CancelPostLoadRecovery();
+		return m_impl->RefreshCurrentStockingMesh(a_reason);
 	}
 
 	void Runtime::ResetShapeFitSession()
