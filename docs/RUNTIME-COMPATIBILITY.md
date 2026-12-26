@@ -1,6 +1,6 @@
-# Adjustable Pantyhose v2.5.2 运行时兼容说明
+# Adjustable Pantyhose v2.7.0 运行时兼容说明
 
-> 发布版本：`2.5.2`
+> 发布版本：`2.7.0` 实验候选
 > 构建类型：CommonLibSSE-NG `flatrim`，单个 DLL 同时面向 SE 与 AE  
 > 明确不支持：Skyrim VR、NPC、AutoProbe 和兼容数据库
 
@@ -9,7 +9,7 @@
 | 运行时 | 版本 | 当前证据 |
 |---|---|---|
 | Skyrim SE | `1.5.97` | `verified-morph`；现有核心玩家流程和 v2.5.1 菜单框架路径已由用户实机复测 |
-| Skyrim AE 1.6.x 白名单 | 见下表 | `verified-morph`；2.5.1 AE 用户实机兼容证明 + 2.5.2 静态回归 |
+| Skyrim AE 1.6.x 白名单 | 见下表 | `verified-morph`；2.5.1 AE 用户实机兼容证明 + 2.6.1 静态回归 |
 | Skyrim AE | `1.7.104` | `static-compatible`；已构建并静态验证，允许完整功能路径；尚未实机验证，不标为 fully supported |
 | Skyrim AE | `1.7.99` | `blocked-missing-skee-evidence`；当前策略在初始化前拒绝 |
 | Skyrim AE | `1.6.678`（Epic） | 明确拒绝；不因连续版本区间自动放行 |
@@ -21,29 +21,29 @@
 | 版本 | 加载 | 等级 | 说明 |
 |---|---:|---|---|
 | `1.5.97` | 允许 | `verified-morph` | 现有 morph 功能基线 |
-| `1.6.317` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.318` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.323` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.342` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.353` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.629` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.640` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.659` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.317` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.318` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.323` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.342` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.353` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.629` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.640` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.659` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
 | `1.6.678` | 拒绝 | `rejected-epic` | Epic/Windows Store 不在支持策略内 |
-| `1.6.1130` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.1170` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
-| `1.6.1179` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.5.2 静态回归 |
+| `1.6.1130` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.1170` | 允许 | `verified-morph` | 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
+| `1.6.1179` | 允许 | `verified-morph` | GOG 完整 Morph/Preview 路径；2.5.1 AE 用户证明 + 2.6.1 静态回归 |
 | `1.7.99` | 拒绝 | `blocked-missing-skee-evidence` | 缺匹配 RaceMenu/SKEE 公开证据 |
 | `1.7.104` | 允许 | `static-compatible` | 构建与静态验证通过；允许完整 Morph/Preview 路径；尚未实机验证 |
 | 其他版本 | 拒绝 | `rejected-unlisted` | 不在显式白名单 |
 
-AE 1.6.x 的完整路径沿用 `2.5.1` 已获得的 AE 用户实机兼容证明；`2.5.2` 的
+AE 1.6.x 的完整路径沿用 `2.5.1` 已获得的 AE 用户实机兼容证明；`2.6.1` 的
 RuntimePolicy、Namespaced Morph 读取、Preview 与 Override 隔离增量通过静态和
 原生行为测试后放行。该策略不把支持外推到未列出的 1.6.x、Epic 1.6.678 或 1.7.x。
 
 ## `candidate-init-only` 保留语义
 
-当前 2.5.2 发布策略没有使用这个等级，但保留其已完成的行为门禁，供未来新增运行时
+当前 2.6.1 发布策略没有使用这个等级，但保留其已完成的行为门禁，供未来新增运行时
 在尚未完成构建/静态放行时使用：
 
 - 允许 DLL 加载、读取配置/profile、探测 SKEE 与菜单框架、打开诊断界面和写日志。
@@ -117,13 +117,13 @@ v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文�
 - 发布构建必须同时导出 `SKSEPlugin_Load`、`SKSEPlugin_Query` 和
   `SKSEPlugin_Version`。
 - DLL 必须包含版本标记：
-  `CosAdaptivePantyhose version marker: 2.5.2`。
+  `CosAdaptivePantyhose version marker: 2.7.0`。
 - DLL 必须包含运行时标记：
   `CosAdaptivePantyhose runtime family: SE+AE`。
 
 ## AE 验证边界
 
-1. 白名单 AE 1.6.x 已由 `2.5.1` 用户实机使用证明兼容；`2.5.2` 静态回归通过后
+1. 白名单 AE 1.6.x 已由 `2.5.1` 用户实机使用证明兼容；`2.6.1` 静态回归通过后
    允许完整 Morph/Preview 路径，不再要求每个小版本重新阻断功能。
 2. `1.7.104` 不要求实机完成后再发布；发布门槛是构建、产物和静态行为测试通过。
 3. 发布后实机验证应确认日志出现 `Runtime family: SE+AE`、`Runtime policy` 和实际
@@ -146,20 +146,35 @@ v2.5.2 保留 v2.5.1 的能力探测，不再把“`SKSEMenuFramework.dll` 文�
 - Skyrim SE `1.5.97` 玩家。
 - v2.5.0 的 English 默认语言、中英文切换、未知鞋手动适配、保存/恢复和长文本布局。
 - v2.5.1 在现有框架 `3.14.0` 和 `api-compatible` 路径上的实机复测。
-- AE 1.6.x 白名单由 `2.5.1` 用户实机兼容证明覆盖，`2.5.2` 增量通过静态回归。
+- AE 1.6.x 白名单由 `2.5.1` 用户实机兼容证明覆盖，`2.6.1` 增量通过静态回归。
 - AE `1.7.104` 已通过构建、产物和静态行为测试，允许列入发布包；实机表现待志愿者反馈。
+- v2.7.0 实验版运行时脚形贴合逻辑已由用户实机确认效果良好；该结论只用于当前
+  实验扩展，不扩展为稳定版跨资产支持承诺。
 
 仍待验证：
 
-- v2.5.2 在 SE `1.5.97` 上对 RuntimePolicy、Namespaced `GetMorph` 和 Profile
-  Override 隔离的运行时回归。
+- v2.6.1 的常驻画布、光脚外观遮罩、无鞋壳回退与分层合成在 SE `1.5.97`
+  上的运行时回归。
+- v2.7.0 其他非脚形贴合改动的换鞋、读档、动画和长期稳定性仅按后续实际反馈
+  增补回归，不作为当前实验扩展开关的前置审批。
 - v2.5.2 post-review 的 Candidate Runtime 写入门禁、Safe Uninstall 清理路径和
   `(profileId, shoe FormKey)` Preview 隔离原生行为测试已通过；仍需游戏实机回归。
 - 旧版和较新 API 兼容模式下的实际菜单注册。
 - v2.5.1 缺少可选菜单能力时的降级行为。
 - AE `1.7.104` 的实机 SKEE 初始化、写入回读、换鞋、读档和视觉表现；这些不是
   静态兼容版本的发布前置条件。
-- NPC/随从、AutoProbe、兼容数据库和 VR；这些不属于 v2.5.2 发布范围。
+- NPC/随从、AutoProbe、兼容数据库和 VR；这些不属于 v2.7.0 实验范围。
+
+## 脚形贴合实验边界
+
+- 脚形贴合属于实验性运行时扩展，只修改插件持有的可逆网格副本；
+- 该实验功能默认关闭，需在设置页手动开启；强度 `0%` 等同于关闭，不修改
+  原 NIF/TRI、MO2 或存档；
+- 不兼容输入只停止脚形贴合，高度、手动遮罩、光脚外观层和网格清理继续独立工作；
+- 旧的权重/最近面投影路径已因变色与形状错误移出活动路径；当前实现为
+  `exact_reference_shape_transfer_v2`，构建与原生测试通过，游戏内视觉待复验；
+- 不把实验效果外推为所有鞋、袜子、动画、NPC 或稳定版支持范围；
+- 稳定版是否收录、是否默认开启，以及是否需要更大兼容矩阵，均在本实验之外决定。
 
 ## 数据兼容边界
 

@@ -827,7 +827,7 @@ void Manager::LoadSettings()
         settings.shapeFitExperiment =
             ini.GetBoolValue(
                 "Experimental",
-                "EnableUnknownShoeShapeFit",
+                "EnableFootTargetBindingFit",
                 false);
         settings.clippingExperiment =
             ini.GetBoolValue(
@@ -993,6 +993,12 @@ void Manager::LoadShapeFitTuning()
         if (!ReadJson(path, root) || !root.is_object()) {
             logger::warn(
                 "shape-fit tuning is unreadable; legacy or default values remain active");
+        } else if (const auto schemaVersion =
+                       JsonInt(root, "schemaVersion", 1);
+                   schemaVersion < 1 || schemaVersion > 2) {
+            logger::warn(
+                "shape-fit tuning schema {} is unsupported; default values remain active",
+                schemaVersion);
         } else if (const auto shoes = root.find("shoes");
                    shoes != root.end() && shoes->is_object()) {
             Settings defaults;
@@ -1009,15 +1015,18 @@ void Manager::LoadShapeFitTuning()
                 if (key.empty()) {
                     continue;
                 }
+                const auto strength = ClampShapeFitStrength(
+                    JsonInt(
+                        iter.value(),
+                        "strength",
+                        defaults.clippingShapeFitStrength));
                 loaded[key] = ShapeFitTuning{
                     JsonBool(
                         iter.value(),
                         "enabled",
-                        defaults.clippingShapeFit),
-                    ClampShapeFitStrength(JsonInt(
-                        iter.value(),
-                        "strength",
-                        defaults.clippingShapeFitStrength))
+                        defaults.clippingShapeFit) &&
+                        strength > 0,
+                    strength
                 };
             }
         }
@@ -2035,6 +2044,10 @@ auto Manager::SaveSettingsLocked() -> bool
         m_settings.clippingExperiment);
     ini.SetBoolValue(
         "Experimental",
+        "EnableFootTargetBindingFit",
+        m_settings.shapeFitExperiment);
+    ini.SetBoolValue(
+        "Experimental",
         "EnableUnknownShoeShapeFit",
         m_settings.shapeFitExperiment);
     ini.SetLongValue(
@@ -2115,7 +2128,8 @@ auto Manager::SaveShapeFitTuningLocked() -> bool
         };
     }
     const json root{
-        { "schemaVersion", 1 },
+        { "schemaVersion", 2 },
+        { "algorithm", "exact_reference_shape_transfer_v2" },
         { "shoes", std::move(shoes) }
     };
     std::string output = root.dump(2);
@@ -2174,7 +2188,9 @@ void Manager::QueueTask(std::function<void()> a_task)
     taskInterface->AddTask(std::move(a_task));
 }
 
-void Manager::RequestApply(std::string_view a_reason)
+void Manager::RequestApply(
+    std::string_view a_reason,
+    const bool a_suppressRuntimeEvaluation)
 {
     if (!m_loaded.load()) {
         return;
@@ -2184,13 +2200,18 @@ void Manager::RequestApply(std::string_view a_reason)
     }
 
     std::string reason{Localization::Tr(a_reason)};
-    QueueTask([this, reason = std::move(reason)]() {
+    QueueTask([this,
+               reason = std::move(reason),
+               a_suppressRuntimeEvaluation]() {
         m_applyPending.store(false);
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (player == nullptr) {
             return;
         }
-        EvaluatePlayer(*player, reason);
+        EvaluatePlayer(
+            *player,
+            reason,
+            a_suppressRuntimeEvaluation);
     });
 }
 
@@ -2198,6 +2219,7 @@ void Manager::OnPostLoadGame(bool a_success)
 {
     {
         std::scoped_lock lock{m_mutex};
+        DiscardPendingCalibrationHeightLocked();
         ClearPreviewLocked();
     }
     if (!a_success) {
@@ -2211,6 +2233,7 @@ void Manager::OnNewGame()
 {
     {
         std::scoped_lock lock{m_mutex};
+        DiscardPendingCalibrationHeightLocked();
         ClearPreviewLocked();
     }
     RequestApply("reason.new_game");
@@ -2224,6 +2247,7 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
     if (a_armor == nullptr) {
         {
             std::scoped_lock lock{m_mutex};
+            DiscardPendingCalibrationHeightLocked();
             MarkPreviewSnapshotStaleLocked();
         }
         RequestApply("reason.equip_changed");
@@ -2252,6 +2276,7 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
 
     {
         std::scoped_lock lock{m_mutex};
+        DiscardPendingCalibrationHeightLocked();
         MarkPreviewSnapshotStaleLocked();
     }
 
@@ -2270,7 +2295,8 @@ void Manager::OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equ
 void Manager::ApplyChannels(RE::Actor& a_player,
                             const std::vector<MorphValue>& a_channels,
                             bool a_mustUpdate,
-                            MorphWritePolicy::Intent a_intent)
+                            MorphWritePolicy::Intent a_intent,
+                            const bool a_requestRuntimeEvaluation)
 {
     std::unordered_map<std::string, float> targets;
     for (const auto& channel : a_channels) {
@@ -2347,9 +2373,19 @@ void Manager::ApplyChannels(RE::Actor& a_player,
                     targetIter != targets.end() ? targetIter->second : 0.0F);
             }
             if (!names.empty()) {
-                skee.QueueModelUpdate(a_player);
+                skee.QueueModelUpdate(
+                    a_player,
+                    true,
+                    a_requestRuntimeEvaluation);
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-                Clipping::Runtime::GetSingleton().RequestEvaluation("morph_update");
+                if (a_requestRuntimeEvaluation) {
+                    Clipping::Runtime::GetSingleton().RequestEvaluation(
+                        "morph_update");
+                } else {
+                    logger::debug(
+                        "[Lifecycle] height-only morph runtime request suppressed names={}",
+                        names.size());
+                }
 #endif
                 logger::info("[Lifecycle] ChannelCommit complete names={}", names.size());
             }
@@ -2396,10 +2432,81 @@ auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow
 {
     std::scoped_lock lock{m_mutex};
     std::vector<ShoeRow> rows;
-    rows.reserve(m_baselineShoes.size() + m_overrides.size());
+    rows.reserve(
+        m_baselineShoes.size() + m_overrides.size());
 
     std::unordered_set<std::string> seen;
     const auto currentKey = NormalizeFormKey(a_snapshot.shoeKey);
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    std::unordered_map<std::string, Clipping::PersistedShapeFitShoe>
+        shapeFitCacheRows;
+    std::unordered_map<std::string, Clipping::PersistedMaskShoe>
+        clippingMaskRows;
+    if (!a_snapshot.profileId.empty()) {
+        auto& runtime =
+            Clipping::Runtime::GetSingleton();
+        for (auto shoe :
+             runtime.GetPersistedShapeFitShoes()) {
+            if (CaseFoldAscii(shoe.profileId) !=
+                CaseFoldAscii(a_snapshot.profileId)) {
+                continue;
+            }
+            const auto normalizedKey =
+                NormalizeFormKey(shoe.shoeKey);
+            if (!normalizedKey.empty()) {
+                shapeFitCacheRows[normalizedKey] =
+                    std::move(shoe);
+            }
+        }
+        for (auto mask :
+             runtime.GetPersistedMaskShoes()) {
+            if (CaseFoldAscii(mask.profileId) !=
+                CaseFoldAscii(a_snapshot.profileId)) {
+                continue;
+            }
+            const auto normalizedKey =
+                NormalizeFormKey(mask.shoeKey);
+            if (!normalizedKey.empty()) {
+                clippingMaskRows[normalizedKey] =
+                    std::move(mask);
+            }
+        }
+    }
+#endif
+    const auto attachShapeFitCache =
+        [&](ShoeRow& a_row, const std::string& a_normalizedKey) {
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            const auto iter =
+                shapeFitCacheRows.find(a_normalizedKey);
+            if (iter != shapeFitCacheRows.end()) {
+                a_row.hasShapeFitCache = true;
+                a_row.shapeFitStrength =
+                    iter->second.strength;
+                a_row.shapeFitMovedVertices =
+                    iter->second.movedVertices;
+            }
+            const auto maskIter =
+                clippingMaskRows.find(a_normalizedKey);
+            if (maskIter != clippingMaskRows.end()) {
+                a_row.hasClippingMasks = true;
+                a_row.clippingMaskRecords =
+                    maskIter->second.recordCount;
+                a_row.clippingMaskHiddenTriangles =
+                    maskIter->second
+                        .hiddenTriangles;
+            }
+#else
+            (void)a_row;
+            (void)a_normalizedKey;
+#endif
+            a_row.hasShapeFitTuning =
+                m_shapeFitTuning.contains(
+                    a_normalizedKey);
+            a_row.hasClippingTuning =
+                m_clippingTuning.contains(
+                    a_normalizedKey);
+        };
+
     for (const auto& [key, baseline] : m_baselineShoes) {
         ShoeRow row;
         row.key = baseline.key;
@@ -2430,6 +2537,7 @@ auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow
         if (row.current) {
             row.pathChanged = ResolvePathChanged(baseline, override, a_snapshot.shoeModels);
         }
+        attachShapeFitCache(row, key);
 
         seen.insert(key);
         rows.emplace_back(std::move(row));
@@ -2457,6 +2565,51 @@ auto Manager::BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow
         row.enabled = override.enabled;
         row.current = key == currentKey;
         row.hasOverride = true;
+        attachShapeFitCache(row, key);
+        rows.emplace_back(std::move(row));
+    }
+
+    std::unordered_set<std::string> savedShoeKeys;
+    for (const auto& [key, _] : m_shapeFitTuning) {
+        savedShoeKeys.insert(key);
+    }
+    for (const auto& [key, _] : m_clippingTuning) {
+        savedShoeKeys.insert(key);
+    }
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    for (const auto& [key, _] : shapeFitCacheRows) {
+        savedShoeKeys.insert(key);
+    }
+    for (const auto& [key, _] : clippingMaskRows) {
+        savedShoeKeys.insert(key);
+    }
+#endif
+    for (const auto& key : savedShoeKeys) {
+        if (seen.contains(key)) {
+            continue;
+        }
+        ShoeRow row;
+        row.key = key;
+        row.name = key;
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (const auto cached =
+                shapeFitCacheRows.find(key);
+            cached != shapeFitCacheRows.end()) {
+            row.key = cached->second.shoeKey;
+            row.name =
+                cached->second.shoeName.empty() ?
+                    cached->second.shoeKey :
+                    cached->second.shoeName;
+            row.updatedAt = cached->second.updatedAt;
+        }
+#endif
+        row.source = "玩家鞋履数据";
+        row.category = "player_shoe_data";
+        row.enabled = true;
+        row.current = key == currentKey;
+        row.builtIn = m_baselineShoes.contains(key);
+        attachShapeFitCache(row, key);
+        seen.insert(key);
         rows.emplace_back(std::move(row));
     }
 
@@ -2481,8 +2634,10 @@ auto Manager::BuildProfileRows(std::string_view a_selected,
             ProfileRow row;
             row.id = profile.id;
             row.name = profile.name;
+            row.sourcePath = profile.sourcePath;
             row.priority = profile.priority;
             row.enabled = profile.enabled;
+            row.builtIn = profile.builtIn;
             row.selected = !selected.empty() && CaseFoldAscii(profile.id) == selected;
             row.matchesCurrent = ProfileMatches(profile,
                                                 a_stockingKey,
@@ -2504,7 +2659,10 @@ auto Manager::BuildProfileRows(std::string_view a_selected,
 }
 
 
-void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
+void Manager::EvaluatePlayer(
+    RE::Actor& a_player,
+    std::string_view a_reason,
+    const bool a_suppressRuntimeEvaluation)
 {
     const auto primaryStockingIdentity = MakeArmorIdentity(
         a_player.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kCalves));
@@ -2820,7 +2978,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         clippingTuning.surfaceCurveVersion);
     Clipping::Runtime::GetSingleton().SetShapeFitTuning(
         shapeFitTuning.enabled,
-        shapeFitTuning.strength);
+        shapeFitTuning.strength,
+        false);
 #endif
     snapshot.source = resolution.source;
     snapshot.sourceDetail = resolution.detail;
@@ -2891,6 +3050,57 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         }
     }
     snapshot.manualCalibrationReadUnavailable = manualCalibrationReadUnavailable;
+    if (selectedProfile != nullptr &&
+        snapshot.profileVerified &&
+        resolution.heelElevation.has_value()) {
+        snapshot.defaultChannelSource = "profile";
+        snapshot.defaultChannels.reserve(selectedProfile->channels.size());
+        for (const auto& channel : selectedProfile->channels) {
+            const auto value = EvaluateChannel(
+                channel,
+                resolution.heelElevation.value_or(0.0F));
+            snapshot.defaultChannels.push_back(MorphValue{
+                channel.name,
+                channel.min,
+                channel.max,
+                std::clamp(value, channel.min, channel.max),
+                true,
+            });
+        }
+    }
+    if (snapshot.defaultChannels.empty() &&
+        selectedProfile != nullptr &&
+        snapshot.profileVerified &&
+        preview.has_value() &&
+        !preview->restoreChannels.empty()) {
+        snapshot.defaultChannelSource = "preview";
+        for (const auto& [name, value] : preview->restoreChannels) {
+            const auto iter = std::ranges::find_if(
+                snapshot.channels,
+                [&](const auto& channel) {
+                    return CaseFoldAscii(channel.name) ==
+                           CaseFoldAscii(name);
+                });
+            const float minimum =
+                iter != snapshot.channels.end() ? iter->min : -10.0F;
+            const float maximum =
+                iter != snapshot.channels.end() ? iter->max : 10.0F;
+            snapshot.defaultChannels.push_back(MorphValue{
+                name,
+                minimum,
+                maximum,
+                std::clamp(value, minimum, maximum),
+                true,
+            });
+        }
+    }
+    if (snapshot.defaultChannels.empty() &&
+        selectedProfile != nullptr &&
+        snapshot.profileVerified &&
+        !snapshot.channels.empty()) {
+        snapshot.defaultChannelSource = "applied";
+        snapshot.defaultChannels = snapshot.channels;
+    }
     if (preview.has_value()) {
         for (const auto& [name, value] : preview->channels) {
             auto iter = std::ranges::find_if(snapshot.channels, [&](const auto& channel) {
@@ -2971,6 +3181,34 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         snapshot.status += Localization::Tr("status.append.static_compatible_runtime");
     }
 
+    bool autoCalibrationBaselineActive = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        autoCalibrationBaselineActive =
+            m_pendingCalibrationHeight.has_value() &&
+            m_pendingCalibrationHeight->transactionId != 0 &&
+            CaseFoldAscii(
+                m_pendingCalibrationHeight->profileId) ==
+                CaseFoldAscii(snapshot.profileId) &&
+            CaseFoldAscii(
+                m_pendingCalibrationHeight->shoeKey) ==
+                CaseFoldAscii(
+                    NormalizeFormKey(snapshot.shoeKey));
+    }
+    if (autoCalibrationBaselineActive)
+    {
+        for (auto& channel : snapshot.channels)
+        {
+            if (channel.managed)
+            {
+                channel.value = 0.0F;
+            }
+        }
+        snapshot.previewStateStale = false;
+        snapshot.status = Localization::Tr(
+            "status.auto_calibrate_preparing");
+    }
+
     const auto noheelIter = std::ranges::find_if(snapshot.channels, [](const auto& channel) {
         return CaseFoldAscii(channel.name) == "noheel";
     });
@@ -2978,6 +3216,13 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
     if (snapshot.currentHasNoheel) {
         snapshot.currentNoheel = noheelIter->value;
     }
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    Clipping::Runtime::GetSingleton().SetFootReferenceState(
+        snapshot.currentHasNoheel &&
+            !snapshot.previewActive &&
+            !settings.safeUninstallMode,
+        snapshot.currentNoheel);
+#endif
 
     if (selectedProfile != nullptr && !shoeIdentity.normalizedKey.empty()) {
         std::scoped_lock lock{m_mutex};
@@ -3026,7 +3271,12 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 MorphWritePolicy::Intent::kNormal);
         }
     } else if (shouldUpdate) {
-        if (snapshot.manualCalibrationReadUnavailable) {
+        if (autoCalibrationBaselineActive)
+        {
+            logger::debug(
+                "[Apply] Automatic calibration baseline is active for '{}'; keeping the temporary zero-height snapshot",
+                shoeIdentity.key);
+        } else if (snapshot.manualCalibrationReadUnavailable) {
             logger::warn(
                 "[Apply] Manual calibration is blocked for '{}'; the exact SKEE "
                 "namespace value could not be read",
@@ -3040,7 +3290,8 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
                 a_player,
                 snapshot.channels,
                 selectedProfile != nullptr,
-                MorphWritePolicy::Intent::kNormal);
+                MorphWritePolicy::Intent::kNormal,
+                !a_suppressRuntimeEvaluation);
         }
     }
 
@@ -3063,6 +3314,18 @@ void Manager::EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason)
         m_snapshot = std::move(snapshot);
     }
     const auto finalSnapshot = GetSnapshot();
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    if (shoeIdentity.normalizedKey.empty())
+    {
+        // A barefoot snapshot is an authoritative state boundary. Restore the
+        // base stocking partition immediately instead of leaving shoe-scoped
+        // foot-fit geometry active until the next debounced evaluation.
+        Clipping::Runtime::GetSingleton().OnBarefootSnapshot(
+            "barefoot_snapshot");
+        Clipping::Runtime::GetSingleton().RequestEvaluation(
+            "barefoot_snapshot_reapply");
+    }
+#endif
     if (settings.debugLogging) {
         logger::debug(
             "[Apply] reason='{}' stocking='{}' profile='{}' applicable={} shoe='{}' "
@@ -3118,12 +3381,40 @@ auto Manager::NormalMorphWritesAllowed() const -> bool
         MorphWritePolicy::Intent::kNormal);
 }
 
-void Manager::ClearPreviewLocked()
+void Manager::ClearPreviewStateLocked()
 {
     m_preview.Clear();
     m_snapshot.previewActive = false;
-    m_snapshot.previewStateStale = true;
     m_snapshot.previewValue = 0.0F;
+}
+
+void Manager::ClearPreviewLocked()
+{
+    ClearPreviewStateLocked();
+    m_snapshot.previewStateStale = true;
+}
+
+void Manager::DiscardPendingCalibrationHeightLocked()
+{
+    if (!m_pendingCalibrationHeight.has_value())
+    {
+        return;
+    }
+    const auto& pending = *m_pendingCalibrationHeight;
+    if (pending.previousOverride.has_value())
+    {
+        const auto scopedKey =
+            OverrideScope::MakeScopedKey(
+                pending.profileId,
+                pending.shoeKey);
+        if (scopedKey.has_value() &&
+            !m_overrides.contains(*scopedKey))
+        {
+            m_overrides[*scopedKey] =
+                *pending.previousOverride;
+        }
+    }
+    m_pendingCalibrationHeight.reset();
 }
 
 void Manager::MarkPreviewSnapshotStaleLocked()
@@ -3156,7 +3447,13 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
         auto* currentPreview = m_preview.GetMutable();
         if (currentPreview == nullptr ||
             !currentPreview->Matches(identity->profileId, identity->normalizedShoeKey)) {
-            m_preview.Set(PreviewScope::State{*identity, {}, std::nullopt});
+            PreviewScope::State initial{*identity, {}, std::nullopt, {}};
+            for (const auto& channel : m_snapshot.channels) {
+                if (channel.managed) {
+                    initial.restoreChannels[channel.name] = channel.value;
+                }
+            }
+            m_preview.Set(std::move(initial));
             currentPreview = m_preview.GetMutable();
         }
         if (currentPreview == nullptr) {
@@ -3182,24 +3479,155 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
         previewEnabled = m_settings.realTimePreview;
     }
     if (previewEnabled) {
-        RequestApply("reason.live_preview");
+        RequestApply("reason.live_preview", true);
+    }
+}
+
+void Manager::PreviewDefaultChannels()
+{
+    bool previewEnabled = false;
+    std::string defaultSource;
+    std::size_t defaultCount = 0;
+    {
+        std::scoped_lock lock{m_mutex};
+        if (m_snapshot.profileId.empty() ||
+            m_snapshot.stockingKey.empty() ||
+            m_snapshot.defaultChannels.empty()) {
+            return;
+        }
+        const std::string scopeShoeKey =
+            m_snapshot.shoeKey.empty() ?
+                std::string{kBarefootScopeKey} :
+                NormalizeFormKey(m_snapshot.shoeKey);
+        const auto identity = PreviewScope::MakeIdentity(
+            m_snapshot.profileId,
+            scopeShoeKey);
+        if (!identity.has_value() ||
+            !m_preview.SnapshotFresh()) {
+            return;
+        }
+        auto* currentPreview = m_preview.GetMutable();
+        if (currentPreview == nullptr ||
+            !currentPreview->Matches(
+                identity->profileId,
+                identity->normalizedShoeKey)) {
+            PreviewScope::State initial{
+                *identity,
+                {},
+                std::nullopt,
+                {}
+            };
+            for (const auto& channel : m_snapshot.channels) {
+                if (channel.managed) {
+                    initial.restoreChannels[channel.name] = channel.value;
+                }
+            }
+            m_preview.Set(std::move(initial));
+            currentPreview = m_preview.GetMutable();
+        }
+        if (currentPreview == nullptr) {
+            return;
+        }
+        for (const auto& defaultChannel : m_snapshot.defaultChannels) {
+            currentPreview->channels[defaultChannel.name] =
+                defaultChannel.value;
+            auto iter = std::ranges::find_if(
+                m_snapshot.channels,
+                [&](const auto& item) {
+                    return CaseFoldAscii(item.name) ==
+                           CaseFoldAscii(defaultChannel.name);
+                });
+            if (iter != m_snapshot.channels.end()) {
+                iter->value = std::clamp(
+                    defaultChannel.value,
+                    iter->min,
+                    iter->max);
+                iter->managed = true;
+            } else {
+                m_snapshot.channels.push_back(defaultChannel);
+            }
+            if (CaseFoldAscii(defaultChannel.name) == "noheel") {
+                m_snapshot.currentHasNoheel = true;
+                m_snapshot.currentNoheel = defaultChannel.value;
+            }
+        }
+        m_snapshot.previewActive = true;
+        m_snapshot.previewValue =
+            m_snapshot.defaultChannels.front().value;
+        defaultSource = m_snapshot.defaultChannelSource;
+        defaultCount = m_snapshot.defaultChannels.size();
+        previewEnabled = m_settings.realTimePreview;
+    }
+    logger::debug(
+        "[DefaultBaseline] source={} channels={} runtime_recompute=0",
+        defaultSource.empty() ? "unknown" : defaultSource,
+        defaultCount);
+    if (previewEnabled) {
+        RequestApply("reason.restore_default_preview", true);
     }
 }
 
 void Manager::CancelPreview()
 {
     bool hadPreview = false;
+    std::vector<MorphValue> restoreChannels;
     {
         std::scoped_lock lock{m_mutex};
         hadPreview = m_preview.HasState();
         if (hadPreview) {
+            if (const auto* state = m_preview.Get(); state != nullptr) {
+                for (const auto& [name, value] : state->restoreChannels) {
+                    const auto iter = std::ranges::find_if(
+                        m_snapshot.channels,
+                        [&](const auto& channel) {
+                            return CaseFoldAscii(channel.name) ==
+                                   CaseFoldAscii(name);
+                        });
+                    const float minimum =
+                        iter != m_snapshot.channels.end() ? iter->min : -10.0F;
+                    const float maximum =
+                        iter != m_snapshot.channels.end() ? iter->max : 10.0F;
+                    restoreChannels.push_back(MorphValue{
+                        name,
+                        minimum,
+                        maximum,
+                        std::clamp(value, minimum, maximum),
+                        true
+                    });
+                }
+            }
             ClearPreviewLocked();
         }
     }
     if (hadPreview) {
+        bool restoreQueued = false;
+        if (!restoreChannels.empty()) {
+            restoreQueued = true;
+            QueueTask([this,
+                       restoreChannels = std::move(restoreChannels)]() {
+                if (auto* player = RE::PlayerCharacter::GetSingleton();
+                    player != nullptr) {
+                    ApplyChannels(
+                        *player,
+                        restoreChannels,
+                        true,
+                        MorphWritePolicy::Intent::kNormal,
+                        false);
+                }
+                RequestApply("reason.cancel_preview", true);
+            });
+        }
         AppendActivity(Localization::Tr("activity.preview_cancelled"));
-        RequestApply("reason.cancel_preview");
+        if (!restoreQueued) {
+            RequestApply("reason.cancel_preview", true);
+        }
     }
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    // IsItemActivated arms the freeze before a slider produces an edited
+    // value. Closing the menu in that state creates no Preview state, so the
+    // freeze must be disarmed even when hadPreview was false.
+    Clipping::Runtime::GetSingleton().SetMorphPreviewActive(false);
+#endif
 }
 
 
@@ -3247,10 +3675,12 @@ void Manager::RegisterCurrent()
             if (m_snapshot.stockingApplicable) {
                 heelElevation = m_snapshot.heelElevation;
             }
+            auto restoreValues = values;
             m_preview.Set(PreviewScope::State{
                 *identity,
                 std::move(values),
                 heelElevation,
+                std::move(restoreValues),
             });
             m_snapshot.previewActive = true;
             previewEnabled = m_settings.realTimePreview;
@@ -3263,7 +3693,7 @@ void Manager::RegisterCurrent()
     }
     AppendActivity(Localization::Tr("activity.register_created"));
     if (previewEnabled) {
-        RequestApply("reason.establish_calibration");
+        RequestApply("reason.establish_calibration", true);
     }
 }
 
@@ -3332,11 +3762,7 @@ void Manager::AutoFitCurrent(const int a_strength)
         }
         auto& runtime = Clipping::Runtime::GetSingleton();
         runtime.SetShapeFitTuning(true, strength);
-#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-                runtime.RequestEvaluation(
-                    "shape_fit_tuning_changed");
-#endif
-        runtime.RequestEvaluation("auto_fit_button");
+        runtime.RequestShapeFitCalibration("auto_fit_requested");
         AppendActivity(
             Localization::Tr("activity.auto_fit_requested"));
     });
@@ -3346,7 +3772,410 @@ void Manager::AutoFitCurrent(const int a_strength)
 #endif
 }
 
-auto Manager::SaveCurrent() -> std::uint64_t
+void Manager::AutoCalibrateCurrent()
+{
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    constexpr auto strength = kUnknownShoeShapeFitStrengthDefault;
+    QueueTask([this]() {
+        bool valid = false;
+        bool saved = false;
+        std::string displayName;
+        std::vector<MorphValue> clearedChannels;
+        std::uint64_t autoCalibrationTransaction = 0;
+        bool hasNoHeelBaseline = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            const auto normalizedShoeKey =
+                CaseFoldAscii(NormalizeFormKey(m_snapshot.shoeKey));
+            const auto scopedKey =
+                OverrideScope::MakeScopedKey(
+                    m_snapshot.profileId,
+                    normalizedShoeKey);
+            valid =
+                m_snapshot.dataValid &&
+                !m_snapshot.legacyConflict &&
+                m_snapshot.profileVerified &&
+                !m_snapshot.previewStateStale &&
+                !m_snapshot.shoeKey.empty() &&
+                scopedKey.has_value() &&
+                !m_settings.safeUninstallMode;
+            if (valid)
+            {
+                displayName =
+                    m_snapshot.shoeName.empty() ?
+                        m_snapshot.shoeKey :
+                        m_snapshot.shoeName;
+                std::unordered_set<std::string> channelNames{
+                    std::string{kNoHeelMorph}
+                };
+                for (const auto& [name, _] : m_lastApplied)
+                    channelNames.insert(name);
+                for (const auto& channel : m_snapshot.channels)
+                {
+                    if (channel.managed)
+                        channelNames.insert(channel.name);
+                }
+                clearedChannels.reserve(channelNames.size());
+                for (const auto& name : channelNames)
+                {
+                    clearedChannels.push_back(
+                        MorphValue{
+                            name,
+                            0.0F,
+                            0.0F,
+                            0.0F,
+                            true
+                        });
+                }
+                std::vector<MorphValue> previousAppliedChannels;
+                previousAppliedChannels.reserve(m_lastApplied.size());
+                for (const auto& [name, value] : m_lastApplied)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        continue;
+                    }
+                    previousAppliedChannels.push_back(
+                        MorphValue{
+                            name,
+                            0.0F,
+                            0.0F,
+                            value,
+                            true
+                        });
+                }
+
+                const auto previousSettings = m_settings;
+                std::optional<ShapeFitTuning> previousTuning;
+                if (const auto iter =
+                        m_shapeFitTuning.find(normalizedShoeKey);
+                    iter != m_shapeFitTuning.end())
+                {
+                    previousTuning = iter->second;
+                }
+
+                PendingCalibrationHeight pending;
+                pending.profileId = m_snapshot.profileId;
+                pending.shoeKey = normalizedShoeKey;
+                const auto existingPending =
+                    m_pendingCalibrationHeight.has_value() &&
+                    CaseFoldAscii(
+                        m_pendingCalibrationHeight->profileId) ==
+                        CaseFoldAscii(m_snapshot.profileId) &&
+                    CaseFoldAscii(
+                        m_pendingCalibrationHeight->shoeKey) ==
+                        CaseFoldAscii(normalizedShoeKey);
+                if (existingPending)
+                {
+                    pending = *m_pendingCalibrationHeight;
+                }
+                else
+                {
+                    if (const auto iter =
+                            m_overrides.find(*scopedKey);
+                        iter != m_overrides.end())
+                    {
+                        pending.previousOverride =
+                            iter->second;
+                    }
+
+                    const auto identity =
+                        PreviewScope::MakeIdentity(
+                            m_snapshot.profileId,
+                            normalizedShoeKey);
+                    const auto* currentPreview =
+                        m_preview.Get();
+                    if (identity.has_value() &&
+                        currentPreview != nullptr &&
+                        currentPreview->Matches(
+                            identity->profileId,
+                            identity->normalizedShoeKey) &&
+                        !currentPreview->channels.empty())
+                    {
+                        pending.channels =
+                            currentPreview->channels;
+                        pending.heelElevation =
+                            currentPreview->heelElevation;
+                    }
+                    else if (
+                        pending.previousOverride.has_value() &&
+                        !pending.previousOverride
+                             ->channels.empty())
+                    {
+                        pending.channels =
+                            pending.previousOverride
+                                ->channels;
+                        pending.heelElevation =
+                            pending.previousOverride
+                                ->heelElevation;
+                    }
+                    else
+                    {
+                        for (const auto& channel :
+                             m_snapshot.channels)
+                        {
+                            if (channel.managed &&
+                                std::isfinite(
+                                    channel.value))
+                            {
+                                pending.channels[
+                                    channel.name] =
+                                    channel.value;
+                            }
+                        }
+                        if (m_snapshot.stockingApplicable)
+                        {
+                            pending.heelElevation =
+                                m_snapshot.heelElevation;
+                        }
+                    }
+                }
+                if (!existingPending)
+                {
+                    pending.previousAppliedChannels =
+                        std::move(previousAppliedChannels);
+                }
+                pending.transactionId =
+                    ++m_autoCalibrationTransactionSequence;
+                autoCalibrationTransaction =
+                    pending.transactionId;
+
+                const auto identity =
+                    PreviewScope::MakeIdentity(
+                        m_snapshot.profileId,
+                        normalizedShoeKey);
+                const auto* currentPreview =
+                    m_preview.Get();
+                if (identity.has_value() &&
+                    currentPreview != nullptr &&
+                    currentPreview->Matches(
+                        identity->profileId,
+                        identity->normalizedShoeKey) &&
+                    !currentPreview->channels.empty())
+                {
+                    pending.channels =
+                        currentPreview->channels;
+                    pending.heelElevation =
+                        currentPreview->heelElevation;
+                }
+
+                m_settings.shapeFitExperiment = true;
+                m_settings.clippingShapeFit = true;
+                m_shapeFitTuning[normalizedShoeKey] =
+                    ShapeFitTuning{ true, strength };
+
+                const auto tuningSaved = SaveShapeFitTuningLocked();
+                const auto settingsSaved =
+                    tuningSaved && SaveSettingsLocked();
+                saved = tuningSaved && settingsSaved;
+                if (saved)
+                {
+                    m_snapshot.clippingShapeFit = true;
+                    m_snapshot.clippingShapeFitStrength = strength;
+                    m_snapshot.shapeFitTuningSaved = true;
+                    m_pendingCalibrationHeight =
+                        std::move(pending);
+                    m_overrides.erase(*scopedKey);
+                    ClearPreviewStateLocked();
+                    for (auto& channel :
+                         m_snapshot.channels)
+                    {
+                        if (channel.managed &&
+                            channelNames.contains(channel.name))
+                        {
+                            channel.value = 0.0F;
+                        }
+                    }
+                    if (m_snapshot.currentHasNoheel)
+                    {
+                        m_snapshot.currentNoheel = 0.0F;
+                    }
+                    m_snapshot.previewStateStale = false;
+                    m_snapshot.status = Localization::Tr(
+                        "status.auto_calibrate_preparing");
+                    hasNoHeelBaseline =
+                        m_snapshot.currentHasNoheel;
+                }
+                else
+                {
+                    m_settings = previousSettings;
+                    if (previousTuning.has_value())
+                    {
+                        m_shapeFitTuning[normalizedShoeKey] =
+                            *previousTuning;
+                    }
+                    else
+                    {
+                        m_shapeFitTuning.erase(normalizedShoeKey);
+                    }
+                    (void)SaveSettingsLocked();
+                    if (tuningSaved)
+                    {
+                        (void)SaveShapeFitTuningLocked();
+                    }
+                }
+            }
+        }
+
+        if (!valid)
+        {
+            AppendActivity(Localization::Tr(
+                "activity.auto_calibrate_unavailable"));
+            return;
+        }
+        if (!saved)
+        {
+            AppendActivity(Localization::Tr(
+                "activity.auto_fit_requested_save_failed"));
+            return;
+        }
+
+        auto& runtime = Clipping::Runtime::GetSingleton();
+        runtime.RestoreNow("auto_calibrate_clean_base");
+        if (auto* player =
+                RE::PlayerCharacter::GetSingleton();
+            player != nullptr)
+        {
+            ApplyChannels(
+                *player,
+                clearedChannels,
+                false,
+                MorphWritePolicy::Intent::kNormal,
+                false);
+        }
+        runtime.SetFootReferenceState(
+            hasNoHeelBaseline,
+            0.0F);
+        // Explicit calibration always discards the completed session and
+        // runs a fresh calculation. A stale "applied" status must not turn
+        // the user's recovery action into a silent no-op.
+        runtime.SetShapeFitTuning(true, strength);
+        runtime.RequestShapeFitCalibration(
+            "auto_calibrate_requested",
+            autoCalibrationTransaction);
+        AppendActivity(Localization::Format(
+            "activity.auto_calibrate_requested",
+            displayName));
+    });
+#else
+    RegisterCurrent();
+#endif
+}
+
+void Manager::OnAutoCalibrationResolved(
+    const std::uint64_t a_transactionId,
+    const bool a_succeeded,
+    const std::string_view a_reason)
+{
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    std::vector<MorphValue> restoreChannels;
+    bool hasNoHeel = false;
+    float noheel = 0.0F;
+    {
+        std::scoped_lock lock{m_mutex};
+        if (!m_pendingCalibrationHeight.has_value() ||
+            m_pendingCalibrationHeight->transactionId !=
+                a_transactionId)
+        {
+            return;
+        }
+        if (a_succeeded)
+        {
+            m_pendingCalibrationHeight->transactionId = 0;
+            return;
+        }
+
+        auto pending =
+            std::move(*m_pendingCalibrationHeight);
+        m_pendingCalibrationHeight.reset();
+        if (pending.previousOverride.has_value())
+        {
+            if (const auto scopedKey =
+                    OverrideScope::MakeScopedKey(
+                        pending.profileId,
+                        pending.shoeKey);
+                scopedKey.has_value())
+            {
+                m_overrides[*scopedKey] =
+                    *pending.previousOverride;
+            }
+        }
+
+        ClearPreviewStateLocked();
+        restoreChannels =
+            std::move(pending.previousAppliedChannels);
+        std::unordered_map<std::string, float> restoreValues;
+        restoreValues.reserve(restoreChannels.size());
+        for (const auto& channel : restoreChannels)
+        {
+            restoreValues[channel.name] =
+                channel.value;
+        }
+        for (auto& channel : m_snapshot.channels)
+        {
+            if (!channel.managed)
+            {
+                continue;
+            }
+            if (const auto iter =
+                    restoreValues.find(channel.name);
+                iter != restoreValues.end())
+            {
+                channel.value = iter->second;
+            }
+        }
+        if (m_snapshot.currentHasNoheel)
+        {
+            constexpr auto noheelName =
+                std::string_view{kNoHeelMorph};
+            for (const auto& channel :
+                 restoreChannels)
+            {
+                if (CaseFoldAscii(channel.name) ==
+                    CaseFoldAscii(noheelName))
+                {
+                    hasNoHeel = true;
+                    noheel = channel.value;
+                    break;
+                }
+            }
+            m_snapshot.currentNoheel = noheel;
+        }
+        m_snapshot.previewStateStale = false;
+        m_snapshot.status = Localization::Tr(
+            "status.auto_calibrate_failed_restored");
+    }
+
+    if (auto* player =
+            RE::PlayerCharacter::GetSingleton();
+        player != nullptr)
+    {
+        ApplyChannels(
+            *player,
+            restoreChannels,
+            false,
+            MorphWritePolicy::Intent::kNormal,
+            false);
+    }
+    auto& runtime =
+        Clipping::Runtime::GetSingleton();
+    runtime.SetFootReferenceState(
+        hasNoHeel,
+        noheel);
+    runtime.RequestEvaluation(
+        "auto_calibrate_rollback");
+    AppendActivity(Localization::Format(
+        "activity.auto_calibrate_failed_restored",
+        a_reason));
+#else
+    (void)a_transactionId;
+    (void)a_succeeded;
+    (void)a_reason;
+#endif
+}
+
+auto Manager::SaveCurrent(
+    const std::optional<int> a_shapeFitStrength) -> std::uint64_t
 {
     const auto requestId = m_saveRequestSequence.fetch_add(1U) + 1U;
     if (SKSE::GetTaskInterface() == nullptr) {
@@ -3356,7 +4185,12 @@ auto Manager::SaveCurrent() -> std::uint64_t
             std::memory_order_release);
         return requestId;
     }
-    QueueTask([this, requestId]() {
+    const auto requestedShapeFitStrength =
+        a_shapeFitStrength.has_value() ?
+            std::optional<int>{ClampShapeFitStrength(
+                *a_shapeFitStrength)} :
+            std::nullopt;
+    QueueTask([this, requestId, requestedShapeFitStrength]() {
         bool succeeded = false;
         [&]() {
         if (!NormalMorphWritesAllowed()) {
@@ -3484,13 +4318,60 @@ auto Manager::SaveCurrent() -> std::uint64_t
                 Localization::Tr("activity.save_barefoot_angle_failed"));
             if (saved) {
                 succeeded = true;
-                RequestApply("reason.apply_after_save");
+                RequestApply("reason.apply_after_save", true);
             }
             return;
         }
         if (NormalizeFormKey(snapshot.shoeKey) != identity.normalizedKey) {
             AppendActivity(Localization::Tr("activity.save_failed.preview_scope_changed"));
             return;
+        }
+
+        std::optional<ShapeFitTuning> previousShapeFit;
+        bool shapeFitSaved = !requestedShapeFitStrength.has_value();
+        if (requestedShapeFitStrength.has_value()) {
+            std::scoped_lock lock{m_mutex};
+            if (const auto iter =
+                    m_shapeFitTuning.find(identity.normalizedKey);
+                iter != m_shapeFitTuning.end()) {
+                previousShapeFit = iter->second;
+            }
+            const auto enabled = *requestedShapeFitStrength > 0;
+            m_shapeFitTuning[identity.normalizedKey] = ShapeFitTuning{
+                enabled,
+                *requestedShapeFitStrength
+            };
+            shapeFitSaved = SaveShapeFitTuningLocked();
+            if (shapeFitSaved) {
+                m_snapshot.clippingShapeFit = enabled;
+                m_snapshot.clippingShapeFitStrength =
+                    *requestedShapeFitStrength;
+                m_snapshot.shapeFitTuningSaved = true;
+            } else if (previousShapeFit.has_value()) {
+                m_shapeFitTuning[identity.normalizedKey] =
+                    *previousShapeFit;
+            } else {
+                m_shapeFitTuning.erase(identity.normalizedKey);
+            }
+        }
+        if (!shapeFitSaved) {
+            AppendActivity(Localization::Format(
+                "activity.shape_fit_tuning_save_failed",
+                Localization::Tr(
+                    *requestedShapeFitStrength > 0 ?
+                        "common.yes" :
+                        "common.no"),
+                *requestedShapeFitStrength));
+            return;
+        }
+        if (requestedShapeFitStrength.has_value()) {
+            AppendActivity(Localization::Format(
+                "activity.shape_fit_tuning_changed",
+                Localization::Tr(
+                    *requestedShapeFitStrength > 0 ?
+                        "common.yes" :
+                        "common.no"),
+                *requestedShapeFitStrength));
         }
 
         std::unordered_map<std::string, float> channels;
@@ -3508,13 +4389,91 @@ auto Manager::SaveCurrent() -> std::uint64_t
                 heelElevation = matchingPreview->heelElevation;
                 previewMatches = true;
             }
+            else if (
+                m_pendingCalibrationHeight.has_value() &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->profileId) ==
+                    CaseFoldAscii(currentProfileId) &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->shoeKey) ==
+                    CaseFoldAscii(identity.normalizedKey))
+            {
+                channels =
+                    m_pendingCalibrationHeight->channels;
+                heelElevation =
+                    m_pendingCalibrationHeight->heelElevation;
+                previewMatches = !channels.empty();
+            }
         }
-        if (!previewMatches) {
-            AppendActivity(Localization::Tr("activity.save_failed.preview_scope_changed"));
-            return;
-        }
-        if (channels.empty()) {
-            AppendActivity(Localization::Tr("activity.save_failed.no_channels"));
+        const bool morphRequested =
+            previewMatches && !channels.empty();
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        const auto shapeFitRuntimeStatus =
+            Clipping::Runtime::GetSingleton()
+                .GetStatus();
+        const bool shapeFitSavePending =
+            shapeFitRuntimeStatus.shapeFitSavePending;
+        const bool pendingShapeFitMatchesRequest =
+            shapeFitSavePending &&
+            (!requestedShapeFitStrength.has_value() ||
+             shapeFitRuntimeStatus
+                     .shapeFitSavePendingStrength ==
+                 *requestedShapeFitStrength);
+#endif
+        if (!morphRequested) {
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            if (pendingShapeFitMatchesRequest) {
+                succeeded =
+                    Clipping::Runtime::GetSingleton()
+                        .CommitPendingShapeFitResult(
+                            currentProfileId,
+                            currentStockingIdentity
+                                .normalizedKey,
+                            identity.normalizedKey);
+                AppendActivity(Localization::Format(
+                    succeeded ?
+                        "activity.shape_fit_result_saved" :
+                        "activity.shape_fit_result_save_failed",
+                    identity.name.empty() ?
+                        identity.editorId :
+                        identity.name));
+                if (succeeded) {
+                    {
+                        std::scoped_lock lock{m_mutex};
+                        if (m_pendingCalibrationHeight.has_value() &&
+                            CaseFoldAscii(
+                                m_pendingCalibrationHeight
+                                    ->profileId) ==
+                                CaseFoldAscii(currentProfileId) &&
+                            CaseFoldAscii(
+                                m_pendingCalibrationHeight
+                                    ->shoeKey) ==
+                                CaseFoldAscii(
+                                    identity.normalizedKey)) {
+                            m_pendingCalibrationHeight.reset();
+                        }
+                    }
+                }
+                return;
+            }
+#endif
+            if (requestedShapeFitStrength.has_value()) {
+                succeeded = true;
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+                auto& runtime =
+                    Clipping::Runtime::GetSingleton();
+                runtime.SetShapeFitTuning(
+                    *requestedShapeFitStrength > 0,
+                    *requestedShapeFitStrength);
+                runtime.RequestShapeFitCalibration(
+                    "unified_save");
+#endif
+                return;
+            }
+            AppendActivity(Localization::Tr(
+                previewMatches ?
+                    "activity.save_failed.no_channels" :
+                    "activity.save_failed.preview_scope_changed"));
             return;
         }
 
@@ -3558,10 +4517,37 @@ auto Manager::SaveCurrent() -> std::uint64_t
             saved = SaveOverridesLocked();
             if (saved) {
                 ClearPreviewLocked();
+                if (m_pendingCalibrationHeight.has_value() &&
+                    CaseFoldAscii(
+                        m_pendingCalibrationHeight->profileId) ==
+                        CaseFoldAscii(currentProfileId) &&
+                    CaseFoldAscii(
+                        m_pendingCalibrationHeight->shoeKey) ==
+                        CaseFoldAscii(identity.normalizedKey)) {
+                    m_pendingCalibrationHeight.reset();
+                }
             } else if (previous.has_value()) {
                 m_overrides[*scopedKey] = std::move(*previous);
             } else {
                 m_overrides.erase(*scopedKey);
+            }
+        }
+
+        if (!saved && requestedShapeFitStrength.has_value()) {
+            std::scoped_lock lock{m_mutex};
+            if (previousShapeFit.has_value()) {
+                m_shapeFitTuning[identity.normalizedKey] =
+                    *previousShapeFit;
+            } else {
+                m_shapeFitTuning.erase(identity.normalizedKey);
+            }
+            const auto rollbackSaved = SaveShapeFitTuningLocked();
+            m_snapshot.clippingShapeFit = snapshot.clippingShapeFit;
+            m_snapshot.clippingShapeFitStrength =
+                snapshot.clippingShapeFitStrength;
+            if (!rollbackSaved) {
+                logger::warn(
+                    "shape-fit tuning rollback failed after morph save failure");
             }
         }
 
@@ -3578,8 +4564,41 @@ auto Manager::SaveCurrent() -> std::uint64_t
             AppendActivity(Localization::Tr("activity.save_override_failed"));
         }
         if (saved) {
+            bool shapeFitCommitted = false;
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            if (pendingShapeFitMatchesRequest) {
+                if (!Clipping::Runtime::GetSingleton()
+                         .CommitPendingShapeFitResult(
+                             currentProfileId,
+                             currentStockingIdentity
+                                 .normalizedKey,
+                             identity.normalizedKey))
+                {
+                    AppendActivity(Localization::Tr(
+                        "activity.shape_fit_result_save_failed"));
+                    return;
+                }
+                AppendActivity(Localization::Format(
+                    "activity.shape_fit_result_saved",
+                    identity.name.empty() ?
+                        identity.editorId :
+                        identity.name));
+                shapeFitCommitted = true;
+            }
+            else if (requestedShapeFitStrength.has_value()) {
+                auto& runtime =
+                    Clipping::Runtime::GetSingleton();
+                runtime.SetShapeFitTuning(
+                    *requestedShapeFitStrength > 0,
+                    *requestedShapeFitStrength);
+                runtime.RequestShapeFitCalibration(
+                    "unified_save");
+            }
+#endif
             succeeded = true;
-            RequestApply("reason.apply_after_save");
+            if (!shapeFitCommitted) {
+                RequestApply("reason.apply_after_save", true);
+            }
         }
         }();
         m_saveSucceeded.store(succeeded, std::memory_order_release);
@@ -3653,14 +4672,41 @@ void Manager::RestoreOverride(std::string_view a_key)
         {
             std::scoped_lock lock{m_mutex};
             builtIn = m_baselineShoes.contains(normalizedKey);
+            std::optional<ShoeOverride> previousOverride;
+            std::optional<PendingCalibrationHeight>
+                previousPending;
+            if (m_pendingCalibrationHeight.has_value() &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->profileId) ==
+                    CaseFoldAscii(profileId) &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->shoeKey) ==
+                    CaseFoldAscii(normalizedKey)) {
+                previousPending =
+                    std::move(*m_pendingCalibrationHeight);
+                m_pendingCalibrationHeight.reset();
+                changed = true;
+            }
             if (const auto iter = m_overrides.find(scopedKey); iter != m_overrides.end()) {
-                auto previous = iter->second;
-                displayName = previous.name.empty() ? displayKey : previous.name;
+                previousOverride = iter->second;
+                displayName =
+                    previousOverride->name.empty() ?
+                        displayKey :
+                        previousOverride->name;
                 m_overrides.erase(iter);
                 changed = true;
+            }
+            if (changed) {
                 saved = SaveOverridesLocked();
                 if (!saved) {
-                    m_overrides[scopedKey] = std::move(previous);
+                    if (previousOverride.has_value()) {
+                        m_overrides[scopedKey] =
+                            std::move(*previousOverride);
+                    }
+                    if (previousPending.has_value()) {
+                        m_pendingCalibrationHeight =
+                            std::move(*previousPending);
+                    }
                 }
             }
             const auto* currentPreview = m_preview.Get();
@@ -3683,7 +4729,7 @@ void Manager::RestoreOverride(std::string_view a_key)
         } else {
             AppendActivity(Localization::Format("activity.no_player_data", displayName));
         }
-        RequestApply("reason.restore_or_delete_override");
+        RequestApply("reason.restore_or_delete_override", true);
     });
 }
 
@@ -3692,9 +4738,129 @@ void Manager::DeleteOverride()
     RestoreBuiltin();
 }
 
+void Manager::DeleteShoeData(std::string_view a_key)
+{
+    const auto profileId = GetSnapshot().profileId;
+    const auto normalizedKey = NormalizeFormKey(a_key);
+    const auto scopedKey =
+        OverrideScope::MakeScopedKey(profileId, normalizedKey);
+    if (profileId.empty() ||
+        normalizedKey.empty() ||
+        !scopedKey.has_value()) {
+        AppendActivity(Localization::Tr(
+            "activity.shoe_data_delete_failed"));
+        return;
+    }
+    QueueTask([this,
+               profileId,
+               normalizedKey,
+               scopedKey = *scopedKey,
+               displayKey = std::string{a_key}]() {
+        bool removed = false;
+        bool saved = true;
+        std::string displayName = displayKey;
+        {
+            std::scoped_lock lock{m_mutex};
+            std::optional<ShoeOverride> previousOverride;
+            std::optional<ShapeFitTuning> previousShapeFit;
+            std::optional<ClippingTuning> previousClipping;
+            std::optional<PendingCalibrationHeight>
+                previousPendingCalibration;
+            if (const auto iter = m_overrides.find(scopedKey);
+                iter != m_overrides.end()) {
+                previousOverride = iter->second;
+                if (!previousOverride->name.empty()) {
+                    displayName = previousOverride->name;
+                }
+            }
+            if (const auto iter =
+                    m_shapeFitTuning.find(normalizedKey);
+                iter != m_shapeFitTuning.end()) {
+                previousShapeFit = iter->second;
+            }
+            if (const auto iter =
+                    m_clippingTuning.find(normalizedKey);
+                iter != m_clippingTuning.end()) {
+                previousClipping = iter->second;
+            }
+            if (m_pendingCalibrationHeight.has_value() &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->profileId) ==
+                    CaseFoldAscii(profileId) &&
+                CaseFoldAscii(
+                    m_pendingCalibrationHeight->shoeKey) ==
+                    CaseFoldAscii(normalizedKey)) {
+                previousPendingCalibration =
+                    std::move(*m_pendingCalibrationHeight);
+                m_pendingCalibrationHeight.reset();
+            }
+            removed =
+                previousOverride.has_value() ||
+                previousShapeFit.has_value() ||
+                previousClipping.has_value() ||
+                previousPendingCalibration.has_value();
+            if (removed) {
+                m_overrides.erase(scopedKey);
+                m_shapeFitTuning.erase(normalizedKey);
+                m_clippingTuning.erase(normalizedKey);
+                saved = SaveOverridesLocked() &&
+                        SaveShapeFitTuningLocked() &&
+                        SaveClippingTuningLocked();
+                if (!saved) {
+                    if (previousOverride.has_value()) {
+                        m_overrides[scopedKey] =
+                            std::move(*previousOverride);
+                    }
+                    if (previousShapeFit.has_value()) {
+                        m_shapeFitTuning[normalizedKey] =
+                            std::move(*previousShapeFit);
+                    }
+                    if (previousClipping.has_value()) {
+                        m_clippingTuning[normalizedKey] =
+                            std::move(*previousClipping);
+                    }
+                    if (previousPendingCalibration.has_value()) {
+                        m_pendingCalibrationHeight =
+                            std::move(
+                                *previousPendingCalibration);
+                    }
+                    (void)SaveOverridesLocked();
+                    (void)SaveShapeFitTuningLocked();
+                    (void)SaveClippingTuningLocked();
+                }
+            }
+            const auto* preview = m_preview.Get();
+            if (preview != nullptr &&
+                preview->Matches(profileId, normalizedKey)) {
+                ClearPreviewLocked();
+            }
+        }
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (saved) {
+            const auto runtimeRemoved =
+                Clipping::Runtime::GetSingleton()
+                    .DeletePersistedShoeData(
+                        profileId,
+                        normalizedKey);
+            removed = removed || runtimeRemoved;
+        }
+#endif
+        if (removed && saved) {
+            RequestApply(
+                "reason.shoe_data_deleted",
+                true);
+        }
+        AppendActivity(Localization::Format(
+            removed && saved ?
+                "activity.shoe_data_deleted" :
+                "activity.shoe_data_delete_failed",
+            displayName));
+    });
+}
+
 void Manager::ForceApply()
 {
-    RequestApply("reason.refresh_foot_angle");
+    RequestApply("reason.refresh_foot_angle", true);
 }
 
 void Manager::SetSetting(SettingId a_setting, bool a_value)
@@ -3879,7 +5045,8 @@ void Manager::SetShapeFitTuning(
         if (currentShoe) {
             auto& runtime = Clipping::Runtime::GetSingleton();
             runtime.SetShapeFitTuning(effectiveEnabled, strength);
-            runtime.RequestEvaluation("shape_fit_tuning_changed");
+            runtime.RequestShapeFitCalibration(
+                "shape_fit_tuning_changed");
         }
 #endif
     });

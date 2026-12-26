@@ -103,6 +103,12 @@ namespace CosAdaptive::Clipping
 		std::vector<std::uint32_t> culledIndices;
 	};
 
+	struct ShapeFitShoePenetrations
+	{
+		std::vector<std::size_t> vertices;
+		std::vector<std::size_t> triangles;
+	};
+
 	[[nodiscard]] const char* StatusName(PlanStatus a_status) noexcept;
 	[[nodiscard]] bool ConvertIndicesToUint16(
 		std::span<const std::uint32_t> a_source,
@@ -112,6 +118,11 @@ namespace CosAdaptive::Clipping
 		const MeshView& a_shoeSurface,
 		const PlannerConfig& a_config = {});
 	[[nodiscard]] std::size_t CountShapeFitShoePenetrations(
+		const MeshView& a_originalStocking,
+		const MeshView& a_fittedStocking,
+		const MeshView& a_shoeSurface,
+		const PlannerConfig& a_config = {});
+	[[nodiscard]] ShapeFitShoePenetrations FindShapeFitShoePenetrations(
 		const MeshView& a_originalStocking,
 		const MeshView& a_fittedStocking,
 		const MeshView& a_shoeSurface,

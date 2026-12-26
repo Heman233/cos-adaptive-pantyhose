@@ -41,7 +41,10 @@
         "CMAKE_BUILD_TYPE": "Release",
         "ENABLE_SKYRIM_SE": "ON",
         "ENABLE_SKYRIM_AE": "ON",
-        "ENABLE_SKYRIM_VR": "OFF"
+        "ENABLE_SKYRIM_VR": "OFF",
+        "COS_BUILD_SAFETY_TESTS": "ON",
+        "COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS": "ON",
+        "COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME": "ON"
       }
     }
   ],

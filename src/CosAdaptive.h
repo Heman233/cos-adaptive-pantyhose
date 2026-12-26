@@ -67,7 +67,7 @@ inline constexpr int kUnknownShoeClippingSurfaceStrengthDefault = 0;
 inline constexpr int kUnknownShoeClippingToeStrengthDefault = 50;
 inline constexpr std::uint32_t kUnknownShoeClippingSurfaceCurveVersion = 2;
 inline constexpr int kUnknownShoeShapeFitStrengthMin = 0;
-inline constexpr int kUnknownShoeShapeFitStrengthDefault = 50;
+inline constexpr int kUnknownShoeShapeFitStrengthDefault = 100;
 inline constexpr int kUnknownShoeShapeFitStrengthMax = 100;
 
 struct ClippingTuning {
@@ -195,8 +195,10 @@ struct AppliedChannelLedgerEntry {
 struct ProfileRow {
     std::string id;
     std::string name;
+    std::string sourcePath;
     int priority = 0;
     bool enabled = true;
+    bool builtIn = false;
     bool selected = false;
     bool matchesCurrent = false;
     bool verified = false;
@@ -253,6 +255,14 @@ struct ShoeRow {
     bool hasOverride = false;
     bool builtIn = false;
     bool pathChanged = false;
+    bool hasShapeFitCache = false;
+    int shapeFitStrength = 0;
+    std::size_t shapeFitMovedVertices = 0;
+    bool hasClippingMasks = false;
+    std::size_t clippingMaskRecords = 0;
+    std::size_t clippingMaskHiddenTriangles = 0;
+    bool hasShapeFitTuning = false;
+    bool hasClippingTuning = false;
 };
 
 struct Snapshot {
@@ -306,6 +316,8 @@ struct Snapshot {
     std::size_t appliedChannelLedgerCount = 0;
     std::vector<std::string> sharedMorphWarnings;
     std::vector<MorphValue> channels;
+    std::vector<MorphValue> defaultChannels;
+    std::string defaultChannelSource;
     std::vector<ShoeRow> rows;
     std::vector<ProfileRow> profiles;
     std::vector<std::string> activity;
@@ -317,7 +329,9 @@ public:
 
     void ConfigureRuntimePolicy(RuntimePolicy::Decision a_decision);
     void Load();
-    void RequestApply(std::string_view a_reason);
+    void RequestApply(
+        std::string_view a_reason,
+        bool a_suppressRuntimeEvaluation = false);
     void OnPostLoadGame(bool a_success);
     void OnNewGame();
     void OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equipped);
@@ -327,16 +341,25 @@ public:
     [[nodiscard]] auto IsDataReady() const -> bool;
 
     void PreviewChannel(std::string_view a_channel, float a_value);
+    void PreviewDefaultChannels();
     void CancelPreview();
     void RegisterCurrent();
     void AutoFitCurrent(int a_strength);
-    [[nodiscard]] auto SaveCurrent() -> std::uint64_t;
+    void AutoCalibrateCurrent();
+    void OnAutoCalibrationResolved(
+        std::uint64_t a_transactionId,
+        bool a_succeeded,
+        std::string_view a_reason);
+    [[nodiscard]] auto SaveCurrent(
+        std::optional<int> a_shapeFitStrength = std::nullopt)
+        -> std::uint64_t;
     [[nodiscard]] auto GetSaveResult(
         std::uint64_t a_requestId,
         bool& a_succeeded) const -> bool;
     void RestoreBuiltin();
     void RestoreOverride(std::string_view a_key);
     void DeleteOverride();
+    void DeleteShoeData(std::string_view a_key);
     void ForceApply();
     void SetSetting(SettingId a_setting, bool a_value);
     void SetClippingTuning(
@@ -361,7 +384,20 @@ public:
 private:
     Manager() = default;
 
-    void EvaluatePlayer(RE::Actor& a_player, std::string_view a_reason);
+    struct PendingCalibrationHeight {
+        std::string profileId;
+        std::string shoeKey;
+        std::unordered_map<std::string, float> channels;
+        std::optional<float> heelElevation;
+        std::optional<ShoeOverride> previousOverride;
+        std::vector<MorphValue> previousAppliedChannels;
+        std::uint64_t transactionId = 0;
+    };
+
+    void EvaluatePlayer(
+        RE::Actor& a_player,
+        std::string_view a_reason,
+        bool a_suppressRuntimeEvaluation = false);
     [[nodiscard]] auto BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow>;
     [[nodiscard]] auto BuildProfileRows(std::string_view a_selected,
                                         std::string_view a_stockingKey,
@@ -397,13 +433,16 @@ private:
 
     void QueueTask(std::function<void()> a_task);
     void AppendActivity(std::string a_message);
+    void DiscardPendingCalibrationHeightLocked();
     [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
+    void ClearPreviewStateLocked();
     void ClearPreviewLocked();
     void MarkPreviewSnapshotStaleLocked();
     void ApplyChannels(RE::Actor& a_player,
                        const std::vector<MorphValue>& a_channels,
                        bool a_mustUpdate,
-                       MorphWritePolicy::Intent a_intent = MorphWritePolicy::Intent::kNormal);
+                       MorphWritePolicy::Intent a_intent = MorphWritePolicy::Intent::kNormal,
+                       bool a_requestRuntimeEvaluation = true);
 
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;
@@ -415,6 +454,9 @@ private:
     std::unordered_map<std::string, std::string> m_activeStockings;
     std::unordered_map<std::string, ShoeRecord> m_baselineShoes;
     std::unordered_map<std::string, ShoeOverride> m_overrides;
+    std::optional<PendingCalibrationHeight>
+        m_pendingCalibrationHeight;
+    std::uint64_t m_autoCalibrationTransactionSequence = 0;
     std::vector<ShoeOverride> m_legacyOverrides;
     std::vector<nlohmann::json> m_quarantinedOverrides;
     std::unordered_map<std::string, StockingProfile> m_profiles;

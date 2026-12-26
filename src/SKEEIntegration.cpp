@@ -21,6 +21,10 @@
 #include "MorphRead.h"
 #include "SKEEIntegration.h"
 
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+#include "UnknownShoeClipping/ClippingRuntime.h"
+#endif
+
 #include <IPluginInterface.h>
 
 #include <unordered_set>
@@ -135,7 +139,10 @@ auto SKEEIntegration::GetNamespacedMorphValue(RE::Actor& a_actor,
         m_bodyMorph, &a_actor, a_morphName, kNamespaceKey);
 }
 
-void SKEEIntegration::QueueModelUpdate(RE::Actor& a_actor)
+void SKEEIntegration::QueueModelUpdate(
+    RE::Actor& a_actor,
+    const bool a_refreshCanvasAfterMorph,
+    const bool a_requestRuntimeAfterMorph)
 {
     if (m_bodyMorph == nullptr) {
         return;
@@ -153,7 +160,10 @@ void SKEEIntegration::QueueModelUpdate(RE::Actor& a_actor)
         return;
     }
 
-    taskInterface->AddTask([actorID]() {
+    taskInterface->AddTask([
+        actorID,
+        a_refreshCanvasAfterMorph,
+        a_requestRuntimeAfterMorph]() {
         g_pendingModelUpdates.erase(actorID);
 
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
@@ -170,6 +180,16 @@ void SKEEIntegration::QueueModelUpdate(RE::Actor& a_actor)
             bodyMorph->ApplyBodyMorphs(actor, false);
             logger::debug("[SKEE] ApplyBodyMorphs actor={:08X}", actorID);
         }
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (a_refreshCanvasAfterMorph) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .RefreshMaskPainterAfterMorphUpdate();
+        }
+        if (a_requestRuntimeAfterMorph) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .RequestEvaluation("morph_update_complete");
+        }
+#endif
     });
 }
 

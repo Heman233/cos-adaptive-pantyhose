@@ -14,6 +14,7 @@
 
 using CosAdaptive::Clipping::MeshView;
 using CosAdaptive::Clipping::CountShapeFitShoePenetrations;
+using CosAdaptive::Clipping::FindShapeFitShoePenetrations;
 using CosAdaptive::Clipping::PlanClipping;
 using CosAdaptive::Clipping::PlannerConfig;
 using CosAdaptive::Clipping::PlanStatus;
@@ -22,7 +23,9 @@ using CosAdaptive::Clipping::SurfaceOverflowDistance;
 using CosAdaptive::Clipping::SurfaceOverflowRings;
 using CosAdaptive::Clipping::Vec3;
 using CosAdaptive::Clipping::VertexCodec::DecodePositions;
+using CosAdaptive::Clipping::VertexCodec::DecodePackedDirection;
 using CosAdaptive::Clipping::VertexCodec::EncodeAndVerifyPositions;
+using CosAdaptive::Clipping::VertexCodec::EncodeAndVerifyShadingAttributes;
 
 namespace
 {
@@ -766,6 +769,24 @@ namespace
 				shoe.View(),
 				config) == 0,
 			"unchanged original hosiery must not be reported as a new penetration");
+		const auto penetrations = FindShapeFitShoePenetrations(
+			original.View(),
+			fitted.View(),
+			shoe.View(),
+			config);
+		Require(
+			!penetrations.vertices.empty() ||
+				!penetrations.triangles.empty(),
+			"local clearance needs concrete penetration locations");
+		Require(
+			penetrations.vertices.size() +
+					penetrations.triangles.size() ==
+				CountShapeFitShoePenetrations(
+					original.View(),
+					fitted.View(),
+					shoe.View(),
+					config),
+			"local locations and total count must use the same predicate");
 	}
 
 	void TestVertexPositionCodecPreservesOtherAttributes()
@@ -826,6 +847,76 @@ namespace
 				true),
 			"codec must reject null storage");
 	}
+
+	void TestShapeFitShadingCodecUpdatesNormalAndKeepsTangentOrthogonal()
+	{
+		constexpr std::uint32_t stride = 24;
+		std::array<std::uint8_t, stride * 2> raw{};
+		raw[16] = 127;
+		raw[17] = 0;
+		raw[18] = 0;
+		raw[19] = 3;
+		raw[stride + 16] = 0;
+		raw[stride + 17] = 0;
+		raw[stride + 18] = 127;
+		raw[stride + 19] = 1;
+		const std::array normals{
+			Vec3{ 0.0F, 0.0F, 1.0F },
+			Vec3{ 1.0F, 0.0F, 0.0F }
+		};
+		Require(
+			EncodeAndVerifyShadingAttributes(
+				raw.data(),
+				normals,
+				2,
+				stride,
+				12,
+				true,
+				16),
+			"shading codec should encode legal packed normals and tangents");
+		const auto normal0 = DecodePackedDirection(raw.data() + 12);
+		const auto tangent0 = DecodePackedDirection(raw.data() + 16);
+		Require(
+			normal0.z > 0.9F,
+			"normal should follow the newly deformed surface");
+		Require(
+			std::abs(
+				normal0.x * tangent0.x +
+				normal0.y * tangent0.y +
+				normal0.z * tangent0.z) < 0.08F,
+			"tangent should remain orthogonal after normal update");
+		Require(
+			raw[19] == 3 && raw[stride + 19] == 1,
+			"packed bitangent sign byte must be preserved");
+
+		std::array<std::uint8_t, stride> untouchedSecond{};
+		std::memcpy(
+			untouchedSecond.data(),
+			raw.data() + stride,
+			stride);
+		const std::array<std::uint8_t, 2> updateMask{ 1, 0 };
+		const std::array maskedNormals{
+			Vec3{ 1.0F, 0.0F, 0.0F },
+			Vec3{ 0.0F, 0.0F, -1.0F }
+		};
+		Require(
+			EncodeAndVerifyShadingAttributes(
+				raw.data(),
+				maskedNormals,
+				2,
+				stride,
+				12,
+				true,
+				16,
+				updateMask),
+			"masked shading codec should update only affected foot vertices");
+		Require(
+			std::memcmp(
+				untouchedSecond.data(),
+				raw.data() + stride,
+				stride) == 0,
+			"unmoved stocking vertices must keep original shading attributes");
+	}
 }
 
 int main()
@@ -851,6 +942,7 @@ int main()
 	TestBridgedFootSoleResidueIsCleanedByTriangle();
 	TestShapeFitValidationDetectsNewShoeCoverage();
 	TestVertexPositionCodecPreservesOtherAttributes();
+	TestShapeFitShadingCodecUpdatesNormalAndKeepsTangentOrthogonal();
 	std::cout << "All unknown-shoe clipping planner tests passed\n";
 	return 0;
 }

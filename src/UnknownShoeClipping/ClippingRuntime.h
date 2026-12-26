@@ -1,8 +1,9 @@
 #pragma once
 
-#include "UnknownShoeClipping/ClipPlanner.h"
+#include "UnknownShoeClipping/ClipMaskStore.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -16,7 +17,14 @@ namespace CosAdaptive::Clipping
 	enum class ShapeFitState : std::uint8_t
 	{
 		disabled,
+		pending,
 		missingFeet,
+		missingSourceWeights,
+		missingTargetWeights,
+		ambiguousFeet,
+		calibrationRequired,
+		rejectedFlips,
+		rejectedStretch,
 		noSafeVertices,
 		applied,
 		reduced,
@@ -41,6 +49,13 @@ namespace CosAdaptive::Clipping
 		bool shapeFitReduced{ false };
 		bool shapeFitSkippedForPenetration{ false };
 		std::size_t movedVertices{};
+		std::size_t fittedBoundVertices{};
+		std::size_t fitClearanceFixes{};
+		std::size_t fitLocalFallbacks{};
+		float shapeFitStrengthApplied{};
+		std::uint32_t fitTargetPartitions{};
+		std::size_t fitTargetVertices{};
+		bool fitUsedSourceFeet{ false };
 		std::size_t hiddenTriangles{};
 		std::size_t surfaceDirectTriangles{};
 		std::size_t surfaceEdgeTriangles{};
@@ -50,12 +65,46 @@ namespace CosAdaptive::Clipping
 		std::size_t footSoleBridgeTriangles{};
 		std::size_t manualHiddenTriangles{};
 		std::size_t manualKeptTriangles{};
+		bool shapeFitSavePending{ false };
+		int shapeFitSavePendingStrength{};
+		ShapeFitState lastAutoCalibrationFailure{
+			ShapeFitState::disabled
+		};
+	};
+
+	[[nodiscard]] inline bool ShouldCaptureFlatFootReference(
+		const bool a_hasNoHeel,
+		const float a_noheel) noexcept
+	{
+		return a_hasNoHeel &&
+		       std::isfinite(a_noheel) &&
+		       a_noheel >= 0.95F;
+	}
+
+	struct PersistedShapeFitShoe
+	{
+		std::string profileId;
+		std::string stockingKey;
+		std::string shoeKey;
+		std::string shoeName;
+		std::string updatedAt;
+		int strength{};
+		std::size_t movedVertices{};
+	};
+
+	struct PersistedMaskShoe
+	{
+		std::string profileId;
+		std::string shoeKey;
+		std::size_t recordCount{};
+		std::size_t hiddenTriangles{};
 	};
 
 	struct MaskPainterPart
 	{
 		std::string shapeName;
 		std::uint64_t topology{};
+		std::uint64_t runtimeTopology{};
 		std::uint32_t subdivision{ 1 };
 		std::vector<std::uint32_t> parentTriangle;
 		std::vector<std::uint32_t> refinedParents;
@@ -65,6 +114,8 @@ namespace CosAdaptive::Clipping
 		std::vector<std::uint8_t> autoHidden;
 		std::vector<std::uint32_t> savedHidden;
 		std::vector<std::uint32_t> savedKeepVisible;
+		std::vector<std::uint32_t> contextHidden;
+		std::vector<std::uint32_t> contextKeepVisible;
 		bool savedStale{ false };
 	};
 
@@ -74,6 +125,10 @@ namespace CosAdaptive::Clipping
 		std::string stockingKey;
 		std::string shoeKey;
 		std::string shoeName;
+		MaskScope scope{ MaskScope::shoe };
+		bool barefoot{};
+		bool shoeGeometryAvailable{};
+		std::string shoeGeometryReason;
 		float heelElevation{};
 		std::vector<std::pair<std::string, float>> channels;
 		std::vector<MaskPainterPart> parts;
@@ -138,8 +193,23 @@ namespace CosAdaptive::Clipping
 			std::uint32_t a_surfaceCurveVersion = 2);
 		void SetShapeFitTuning(
 			bool a_fitShape,
-			int a_fitStrength);
+			int a_fitStrength,
+			bool a_requestEvaluation = true);
+		void SetFootReferenceState(
+			bool a_hasNoHeel,
+			float a_noheel);
 		[[nodiscard]] RuntimeStatus GetStatus() const;
+		[[nodiscard]] std::vector<PersistedShapeFitShoe>
+		GetPersistedShapeFitShoes();
+		[[nodiscard]] std::vector<PersistedMaskShoe>
+		GetPersistedMaskShoes();
+		[[nodiscard]] bool CommitPendingShapeFitResult(
+			std::string_view a_profileId,
+			std::string_view a_stockingKey,
+			std::string_view a_shoeKey);
+		[[nodiscard]] bool DeletePersistedShoeData(
+			std::string_view a_profileId,
+			std::string_view a_shoeKey);
 		[[nodiscard]] std::uint64_t RequestMaskPainter();
 		[[nodiscard]] MaskPainterLoadResult GetMaskPainterResult(
 			std::uint64_t a_requestId) const;
@@ -156,6 +226,13 @@ namespace CosAdaptive::Clipping
 		[[nodiscard]] MaskPainterSaveResult GetMaskPainterSaveResult(
 			std::uint64_t a_requestId) const;
 		void SetMorphPreviewActive(bool a_active);
+		void RefreshMaskPainterAfterMorphUpdate();
+		void ResetShapeFitSession();
+		void OnBarefootSnapshot(std::string_view a_reason);
+		void RequestPostLoadRecovery();
+		void RequestShapeFitCalibration(
+			std::string_view a_reason,
+			std::uint64_t a_autoCalibrationTransaction = 0);
 		void RequestEvaluation(std::string_view a_reason);
 		void RestoreNow(std::string_view a_reason);
 		void OnDisable(std::string_view a_reason);

@@ -17,11 +17,13 @@ using CosAdaptive::Clipping::BuildFeatureEdges;
 using CosAdaptive::Clipping::BuildMirrorTriangleMap;
 using CosAdaptive::Clipping::ClipMaskRecord;
 using CosAdaptive::Clipping::ClipMaskStore;
+using CosAdaptive::Clipping::ComposeManualClipMasks;
 using CosAdaptive::Clipping::DecodeTriangleRanges;
 using CosAdaptive::Clipping::EncodeTriangleRanges;
 using CosAdaptive::Clipping::ExpandMirroredTriangleSelection;
 using CosAdaptive::Clipping::MakeOrbitCamera;
 using CosAdaptive::Clipping::MaskIdentity;
+using CosAdaptive::Clipping::MaskScope;
 using CosAdaptive::Clipping::MergeManualClipMask;
 using CosAdaptive::Clipping::PickBrushTriangles;
 using CosAdaptive::Clipping::PointInTriangle2D;
@@ -130,6 +132,33 @@ namespace
 				std::vector<std::uint32_t>{ 0, 1 },
 			"topology mismatch must leave only automatic results");
 		Require(stale.stale, "topology mismatch must be reported");
+	}
+
+	void TestLayeredManualCompositionKeepsAppearanceAuthority()
+	{
+		const std::vector<std::uint32_t> appearanceHidden{ 2, 3 };
+		const std::vector<std::uint32_t> appearanceKeepVisible{ 4 };
+		const std::vector<std::uint32_t> shoeHidden{ 4, 5 };
+		const std::vector<std::uint32_t> shoeKeepVisible{ 2, 6 };
+		const auto merged = ComposeManualClipMasks(
+			8,
+			appearanceHidden,
+			appearanceKeepVisible,
+			shoeHidden,
+			shoeKeepVisible);
+		Require(
+			merged.hiddenTriangles ==
+				std::vector<std::uint32_t>{ 2, 3, 5 },
+			"layered masks must hide both layers while appearance keep-visible wins");
+		Require(
+			merged.appearanceHidden == 2 &&
+				merged.appearanceRestored == 1 &&
+				merged.shoeHidden == 2 &&
+				merged.shoeRestored == 2,
+			"layered composition must report both layer counts");
+		Require(
+			merged.shoeRestoreBlocked,
+			"shoe restore must report when appearance masking blocks it");
 	}
 
 	void TestStoreRoundTripAndReplace()
@@ -267,6 +296,116 @@ namespace
 					std::vector<std::uint32_t>{ 4, 5, 6 } &&
 				found.record->refinedParents.empty(),
 			"v2 masks must remain legacy full-subdivision masks");
+		std::error_code ec;
+		std::filesystem::remove_all(directory, ec);
+	}
+
+	void TestStoreLoadsSchemaV3AsShoeLayer()
+	{
+		const auto stamp =
+			std::chrono::steady_clock::now().time_since_epoch().count();
+		const auto directory =
+			std::filesystem::temp_directory_path() /
+			std::format("cos-adaptive-mask-v3-test-{}", stamp);
+		std::filesystem::create_directories(directory);
+		const auto path = directory / "clipping-masks.json";
+		{
+			std::ofstream output{
+				path,
+				std::ios::binary | std::ios::trunc
+			};
+			output << R"({
+  "schemaVersion": 3,
+  "masks": [{
+    "profileId": "cos-caenarvon",
+    "stockingKey": "[caenarvon] cosplay.esp|000B67",
+    "shoeKey": "[coco] shoes.esp|000123",
+    "shapeName": "foot",
+    "subdivision": 1,
+    "topology": "0000000000001234",
+    "hidden": "2",
+    "keepVisible": "3"
+  }]
+})";
+		}
+		ClipMaskStore loaded;
+		const auto result = loaded.Load(path);
+		Require(result.ok, "schemaVersion 3 mask store must stay readable");
+		Require(
+			result.sourceSchemaVersion == 3 &&
+				result.legacyShoeRecords == 1 &&
+				result.shoeRecords == 1 &&
+				result.appearanceRecords == 0,
+			"legacy schema 3 must migrate explicitly to the shoe layer");
+		const auto found = loaded.Find(Identity(), 10);
+		Require(
+			found.record != nullptr &&
+				found.record->identity.scope == MaskScope::shoe,
+			"legacy masks must be available as shoe-scoped records");
+		auto appearanceIdentity = Identity();
+		appearanceIdentity.scope = MaskScope::appearance;
+		Require(
+			loaded.Find(appearanceIdentity, 10).record == nullptr,
+			"legacy shoe masks must never become appearance masks");
+		std::error_code ec;
+		std::filesystem::remove_all(directory, ec);
+	}
+
+	void TestScopedStoreRoundTrip()
+	{
+		const auto stamp =
+			std::chrono::steady_clock::now().time_since_epoch().count();
+		const auto directory =
+			std::filesystem::temp_directory_path() /
+			std::format("cos-adaptive-mask-v4-test-{}", stamp);
+		const auto path = directory / "clipping-masks.json";
+
+		ClipMaskStore store;
+		ClipMaskRecord appearance;
+		appearance.identity = Identity();
+		appearance.identity.scope = MaskScope::appearance;
+		appearance.hidden = { 1 };
+		Require(
+			store.Upsert(appearance, 10),
+			"appearance mask insert should succeed");
+		ClipMaskRecord shoe;
+		shoe.identity = Identity();
+		shoe.identity.scope = MaskScope::shoe;
+		shoe.keepVisible = { 4 };
+		Require(
+			store.Upsert(shoe, 10),
+			"shoe mask insert should coexist with appearance mask");
+		Require(
+			store.Records().size() == 2,
+			"appearance and shoe masks must have distinct identities");
+
+		std::string error;
+		Require(store.Save(path, error), "schema 4 mask save should succeed");
+		ClipMaskStore loaded;
+		const auto result = loaded.Load(path);
+		Require(
+			result.ok &&
+				result.sourceSchemaVersion == 4 &&
+				result.appearanceRecords == 1 &&
+				result.shoeRecords == 1,
+			"schema 4 mask store must round-trip both scopes");
+		auto appearanceLookup = Identity();
+		appearanceLookup.scope = MaskScope::appearance;
+		appearanceLookup.shoeKey = "[different] shoes.esp|000999";
+		const auto foundAppearance =
+			loaded.Find(appearanceLookup, 10);
+		Require(
+			foundAppearance.record != nullptr &&
+				foundAppearance.record->hidden ==
+					std::vector<std::uint32_t>{ 1 },
+			"appearance lookup must ignore the currently equipped shoe");
+		const auto foundShoe = loaded.Find(Identity(), 10);
+		Require(
+			foundShoe.record != nullptr &&
+				foundShoe.record->identity.scope == MaskScope::shoe &&
+				foundShoe.record->keepVisible ==
+					std::vector<std::uint32_t>{ 4 },
+			"shoe mask must remain isolated from the appearance mask");
 		std::error_code ec;
 		std::filesystem::remove_all(directory, ec);
 	}
@@ -461,9 +600,12 @@ int main()
 	TestTriangleRangeCodec();
 	TestTopologySignatureUsesTopologyOnly();
 	TestManualMaskMergeAndTopologyMismatch();
+	TestLayeredManualCompositionKeepsAppearanceAuthority();
 	TestStoreRoundTripAndReplace();
 	TestStoreLoadsSchemaV1();
 	TestStoreLoadsSchemaV2();
+	TestStoreLoadsSchemaV3AsShoeLayer();
+	TestScopedStoreRoundTrip();
 	TestOrbitProjectionAndBrushPick();
 	TestFeatureEdgesKeepBoundariesAndSharpCreases();
 	TestBrushDoesNotSelectDistantCentroidFromNearVertex();

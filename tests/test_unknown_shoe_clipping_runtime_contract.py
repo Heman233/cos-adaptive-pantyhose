@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -61,21 +62,74 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         for required in (
             "CaptureTargetFeetGeometries",
-            "ShapeFit::PlanShapeFit",
+            "CaptureFootGeometryFromPointer",
+            "CaptureFootWeights",
+            "CapturePlayerReferenceFeet",
+            "ShapeFit::PlanReferenceShapeTransfer",
+            "stocking.footWeights",
+            "stocking.toeWeights",
+            "part.flatVertices",
+            "BuildFootReferenceSlice(",
+            "FootReferenceMatches(",
+            "flatFootReferenceCache",
+            "LoadPackagedFlatFootReferences(",
+            "foot-reference-cache.json",
+            "packaged flat foot references loaded",
             "VertexCodec::EncodeAndVerifyPositions",
+            "EncodeAndVerifyShadingAttributes",
             "VertexCodec::DecodePositions",
             "unsafe_or_shared_vertex_buffer",
             "vertex_position_encode_verify_failed",
+            "shape_fit_shading_attribute_encode_failed",
             "vertex_upload_failed",
             "PartitionsMatch",
             "shapeFit.exchange",
             "fit_shapes={}",
+            "fit_bound={}",
+            "fit_source={}",
+            "fit_clearance_fixes={}",
             "fit_max_push={:.3f}",
             "fit_max_pull={:.3f}",
         ):
             self.assertIn(required, runtime)
+        self.assertNotIn("ShapeFit::PlanBoundShapeFit(", runtime)
         self.assertNotIn("clip_skin_partition", runtime)
         self.assertNotIn("shape_fit_partition", runtime)
+
+    def test_feet_capture_is_material_independent_multi_partition_and_weighted(
+        self,
+    ) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        start = runtime.index("bool CaptureFootGeometryFromPointer(")
+        end = runtime.index("bool CaptureTargetFeetGeometries(", start)
+        capture = runtime[start:end]
+        for required in (
+            "partitions->numPartitions",
+            "for (std::uint32_t partitionIndex = 0;",
+            "CaptureFootWeights(",
+            "feet_indexed_strips_not_supported",
+            "partitionCount",
+        ):
+            self.assertIn(required, capture)
+        self.assertNotIn("IsOpaqueLightingShape", capture)
+        self.assertNotIn("skin_tint_surface", capture)
+        selection_start = end
+        selection_end = runtime.index(
+            "std::vector<Vec3> BuildSmoothNormals(",
+            selection_start,
+        )
+        selection = runtime[selection_start:selection_end]
+        for required in (
+            "feet_ambiguous_variants",
+            "candidate.bilateral",
+            "negative",
+            "positive",
+            "combined.footWeights",
+            "combined.toeWeights",
+        ):
+            self.assertIn(required, selection)
 
     def test_manual_mask_and_independent_shape_fit_rebuild_from_pristine_mesh(self) -> None:
         runtime = (
@@ -86,22 +140,549 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         block = runtime[start:end]
         for required in (
             "const bool clippingRequested = settings.clippingExperiment;",
-            "MergeManualClipMask(",
+            "ComposeManualClipMasks(",
+            "MaskScope::appearance",
+            "MaskScope::shoe",
+            "ResolveMaskLayer(",
             "EnsureMaskStoreLoaded()",
             "const bool fitRequested =",
             "settings.shapeFitExperiment &&",
             "this->shapeFit.load() &&",
             "shapeFitStrength > 0",
-            "ShapeFit::PlanShapeFit(\n\t\t\t\t\t\t\tbaseStockingView",
-            "CountShapeFitShoePenetrations(",
-            "constexpr std::array<float, 5> kFitScales",
             "visibleVertices",
             "if (!RestoreApplied(\"recompute\"))",
+            "LookupShapeFitContext(",
+            "ResolveShapeFitJob(",
+            "BuildShapeFitJob(",
+            "InvalidateShapeFit()",
         ):
             self.assertIn(required, block)
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("bool ApplyPlan(", runtime.index("void EvaluateMain("))
+        ]
+        self.assertNotIn("ShapeFit::PlanBoundShapeFit(", evaluate)
+        self.assertNotIn("ApplyLocalShapeFitClearance(", evaluate)
+        self.assertNotIn("constexpr std::array<float, 5> kFitScales", evaluate)
+        job_builder = runtime[
+            runtime.index("ShapeFitJob BuildShapeFitJob("):
+            runtime.index("static ShapeFitWorkerResult RunShapeFitJob(")
+        ]
+        self.assertIn("stocking.footWeights", job_builder)
+        self.assertIn("stocking.toeWeights", job_builder)
+        self.assertIn("HasUsableWeightVectors(", job_builder)
         self.assertNotIn("PlanClipping(", block)
         self.assertIn("AdoptedRestore::replaced", runtime)
         self.assertIn("partition became unavailable", block)
+
+    def test_shape_fit_worker_is_pure_coalesced_and_generation_checked(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        worker = runtime[
+            runtime.index("static ShapeFitWorkerResult RunShapeFitJob("):
+            runtime.index("void InvalidateShapeFit()")
+        ]
+        for required in (
+            "ShapeFit::PlanReferenceShapeTransfer(",
+            "part.flatVertices",
+            "part.footWeights",
+            "part.toeWeights",
+            "a_job.targetFeet",
+            "result.planMs",
+        ):
+            self.assertIn(required, worker)
+        for forbidden in (
+            "RE::",
+            "NiPointer",
+            "BSGeometry",
+            "NiNode",
+            "Renderer",
+            "Manager::GetSingleton",
+            "PlanReferenceShapeTransfer(\n\t\t\t\t\t\tstocking,",  # only job copies reach worker
+        ):
+            self.assertNotIn(forbidden, worker)
+        job_types = runtime[
+            runtime.index("struct ShapeFitJobPart"):
+            runtime.index(
+                "[[nodiscard]] static bool HasUsableWeightVectors(",
+                runtime.index("struct ShapeFitJobPart"),
+            )
+        ]
+        for forbidden in (
+            "RE::",
+            "NiPointer",
+            "BSGeometry",
+            "NiNode",
+            "Renderer",
+            "Manager::GetSingleton",
+        ):
+            self.assertNotIn(forbidden, job_types)
+
+        coalescing = runtime[
+            runtime.index("ShapeFitJobLookup ResolveShapeFitJob"):
+            runtime.index("void ShapeFitLoop()")
+        ]
+        for required in (
+            "shapeFitRequestedContext ==",
+            "a_job.contextKey",
+            "shapeFitRequestGeneration",
+            "shapeFitReady",
+            "shapeFitJob = std::move(a_job)",
+            "shapeFitCv.notify_one()",
+        ):
+            self.assertIn(required, coalescing)
+
+        loop = runtime[
+            runtime.index("void ShapeFitLoop()"):
+            runtime.index("~Impl()", runtime.index("void ShapeFitLoop()"))
+        ]
+        for required in (
+            "shapeFitCv.wait(",
+            "shapeFitStop ||",
+            "shapeFitJob.has_value()",
+            "shapeFitRequestGeneration ==",
+            "job.generation",
+            "shapeFitRequestedContext ==",
+            "shapeFitReady =",
+            "Runtime::GetSingleton().RequestEvaluation(",
+            '"shape_fit_worker_ready"',
+            "cancelled generation={} reason=superseded",
+        ):
+            self.assertIn(required, loop)
+
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("bool ApplyPlan(", runtime.index("void EvaluateMain("))
+        ]
+        preview = evaluate.index(
+            'SetStatus("deferred: morph preview active");'
+        )
+        lookup = evaluate.index("LookupShapeFitContext(")
+        self.assertLess(preview, lookup)
+        fit_condition = (
+            "if (fitRequested &&\n"
+            "\t\t\t    hasTargetFeet &&\n"
+            "\t\t\t    sourceFeet->available &&\n"
+            "\t\t\t    hasFlatReference)"
+        )
+        self.assertIn(fit_condition, evaluate)
+        self.assertIn(
+            "fitMissingTargetWeights = true;",
+            evaluate[evaluate.index(fit_condition):],
+        )
+        self.assertIn(
+            "InvalidateShapeFit();",
+            evaluate[evaluate.index(fit_condition):],
+        )
+        self.assertNotIn(
+            "fitApplied ? &combinedNormals : nullptr",
+            evaluate,
+            "shape fitting must preserve original normal/tangent attributes",
+        )
+        self.assertIn("config.minimumNormalDot = 0.0F;", runtime)
+        self.assertIn("config.maximumEdgeStretch = 4.0F;", runtime)
+
+    def test_height_preview_does_not_request_shape_fit_runtime_evaluation(self) -> None:
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn("ResetShapeFitSession()", header)
+        self.assertIn("RequestShapeFitCalibration", header)
+        self.assertNotIn("BeginManualShapeFitTakeover(", header)
+        self.assertNotIn("manualOverride", header)
+        for forbidden in (
+            "BeginManualShapeFitTakeover(",
+            "ShapeFitSessionMode::manual",
+            "manualOverride",
+            "fitManualOverride",
+        ):
+            self.assertNotIn(forbidden, runtime)
+        self.assertIn("fitAutoStartAllowed", runtime)
+        self.assertIn("shapeFitCalibrationRequested", runtime)
+        self.assertIn("shapeFitCalibrationRequested.load()", runtime)
+        self.assertIn("RequestShapeFitCalibration(", runtime)
+        self.assertIn(
+            "shapeFitCalibrationRequested.store(false);",
+            runtime,
+        )
+        self.assertIn(
+            "shapeFitCalibrationRequested.store(true);",
+            runtime,
+        )
+        self.assertIn("CompleteShapeFitSession(fitSessionKey)", runtime)
+        self.assertNotIn("completedSessionNeedsNewContext", runtime)
+
+        preview = source[
+            source.index("void Manager::PreviewChannel("):
+            source.index("void Manager::PreviewDefaultChannels()")
+        ]
+        self.assertNotIn("BeginManualShapeFitTakeover(", preview)
+        self.assertIn(
+            'RequestApply("reason.live_preview", true);',
+            preview,
+        )
+        restore = source[
+            source.index("void Manager::PreviewDefaultChannels()"):
+            source.index("void Manager::CancelPreview()")
+        ]
+        self.assertIn(
+            'RequestApply("reason.restore_default_preview", true);',
+            restore,
+        )
+        cancel = source[
+            source.index("void Manager::CancelPreview()"):
+            source.index("void Manager::RegisterCurrent()")
+        ]
+        self.assertNotIn("ResetShapeFitSession();", cancel)
+        self.assertIn(
+            'RequestApply("reason.cancel_preview", true);',
+            cancel,
+        )
+        self.assertIn(
+            "MorphWritePolicy::Intent::kNormal,\n"
+            "                        false);",
+            cancel,
+        )
+        self.assertIn("SetMorphPreviewActive(false);", cancel)
+        self.assertLess(
+            cancel.index("if (!restoreQueued)"),
+            cancel.index("SetMorphPreviewActive(false);"),
+            "menu close must disarm an activated slider even without Preview state",
+        )
+        channels = source[
+            source.index("void Manager::ApplyChannels("):
+            source.index("auto Manager::ResolvePathChanged(", source.index("void Manager::ApplyChannels("))
+        ]
+        self.assertIn("if (a_requestRuntimeEvaluation)", channels)
+        self.assertIn("RequestEvaluation(", channels)
+        self.assertIn("morph_update", channels)
+        self.assertIn(
+            "skee.QueueModelUpdate(\n"
+            "                    a_player,\n"
+            "                    true,\n"
+            "                    a_requestRuntimeEvaluation);",
+            channels,
+        )
+        skee = (
+            WORKSPACE / "src" / "SKEEIntegration.cpp"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "a_requestRuntimeAfterMorph",
+            'RequestEvaluation("morph_update_complete")',
+        ):
+            self.assertIn(required, skee)
+        evaluate = source.index("void Manager::EvaluatePlayer(")
+        self.assertIn(
+            "!a_suppressRuntimeEvaluation",
+            source[
+                evaluate:
+                source.index("snapshot.rows = BuildRows", evaluate)
+            ],
+        )
+        self.assertIn(
+            "autoCalibrationBaselineActive",
+            source[
+                evaluate:
+                source.index("snapshot.rows = BuildRows", evaluate)
+            ],
+        )
+        self.assertIn(
+            "keeping the temporary zero-height snapshot",
+            source[
+                evaluate:
+                source.index("snapshot.rows = BuildRows", evaluate)
+            ],
+        )
+        self.assertIn(
+            "shapeFitTuning.strength,\n"
+            "        false);",
+            source[
+                evaluate:
+                source.index("snapshot.rows = BuildRows", evaluate)
+            ],
+        )
+        self.assertIn(
+            'RequestApply("reason.apply_after_save", true);',
+            source,
+        )
+        calibrate = source[
+            source.index("void Manager::AutoCalibrateCurrent()"):
+            source.index("auto Manager::SaveCurrent(", source.index("void Manager::AutoCalibrateCurrent()"))
+        ]
+        for required in (
+            "PendingCalibrationHeight pending;",
+            "pending.channels",
+            "pending.heelElevation",
+            "m_pendingCalibrationHeight =",
+            "m_overrides.erase(*scopedKey);",
+            "ClearPreviewStateLocked();",
+            "m_snapshot.previewStateStale = false;",
+            "m_snapshot.currentNoheel = 0.0F;",
+            "transactionId =",
+            "clearedChannels",
+            "ApplyChannels(",
+            "SetFootReferenceState(",
+            'runtime.RestoreNow("auto_calibrate_clean_base")',
+            "autoCalibrationTransaction",
+        ):
+            self.assertIn(required, calibrate)
+        self.assertLess(
+            calibrate.index("SetFootReferenceState("),
+            calibrate.index("RequestShapeFitCalibration("),
+        )
+        self.assertNotIn("ClearPreviewLocked();", calibrate)
+        for removed in (
+            "SaveOverridesLocked();",
+            'RequestApply("reason.auto_calibrate_requested", true);',
+        ):
+            self.assertNotIn(
+                removed,
+                calibrate,
+                "auto calibration must clean runtime geometry without deleting saved height on disk",
+            )
+        self.assertIn(
+            'runtime.RequestShapeFitCalibration(\n'
+            '            "auto_calibrate_requested",\n'
+            '            autoCalibrationTransaction);',
+            calibrate,
+        )
+        self.assertNotIn("auto_calibrate no-op", calibrate)
+
+        close_painter = runtime[
+            runtime.index("void Runtime::CloseMaskPainter()"):
+            runtime.index("void Runtime::SetMorphPreviewActive(", runtime.index("void Runtime::CloseMaskPainter()"))
+        ]
+        self.assertNotIn("RequestEvaluation", close_painter)
+        preview_state = runtime[
+            runtime.index("void Runtime::SetMorphPreviewActive("):
+            runtime.index("void Runtime::ResetShapeFitSession()", runtime.index("void Runtime::SetMorphPreviewActive("))
+        ]
+        self.assertIn("morphPreviewDeferredRuntime", preview_state)
+        self.assertIn("RequestEvaluation(", preview_state)
+        self.assertIn("morph_preview_deferred_runtime", preview_state)
+        self.assertNotIn("morph_preview_end", preview_state)
+
+        menu_event = menu[
+            menu.index("void __stdcall OnMenuEvent"):
+            menu.index("namespace CosAdaptive::Menu", menu.index("void __stdcall OnMenuEvent"))
+        ]
+        self.assertNotIn("reason.menu_open", menu_event)
+        self.assertIn("CancelPreview();", menu_event)
+
+        mask_capture = runtime[
+            runtime.index("void BuildMaskPainterSession("):
+            runtime.index("void SaveMaskPainterSession(", runtime.index("void BuildMaskPainterSession("))
+        ]
+        self.assertNotIn('RestoreApplied("mask_painter_capture")', mask_capture)
+        self.assertIn("partitionOverrides", mask_capture)
+        self.assertIn("activeStockings", mask_capture)
+        self.assertIn("activeUsesBaseTopology", mask_capture)
+        self.assertIn("canvas follows runtime base topology", mask_capture)
+        self.assertIn(
+            "CollapseMappedChildRangesToParents(",
+            mask_capture,
+        )
+        self.assertIn(
+            "activeTopologyCompatible",
+            mask_capture,
+        )
+        self.assertIn("live[0] == live[1]", mask_capture)
+        self.assertIn("live ==", mask_capture)
+        self.assertIn(
+            "active->vertices.begin()",
+            mask_capture,
+        )
+        self.assertIn("a_partitionOverrides", runtime)
+
+    def test_equip_runtime_ignores_unrelated_items(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        sink = runtime[
+            runtime.index("class EventSink"):
+            runtime.index("struct Runtime::Impl")
+        ]
+        self.assertIn("a_event->baseObject", sink)
+        self.assertIn(
+            "RE::TESForm::LookupByID<",
+            sink,
+        )
+        self.assertIn("RE::TESObjectARMO", sink)
+        self.assertIn(
+            "RE::BGSBipedObjectForm::",
+            sink,
+        )
+        self.assertIn("BipedObjectSlot::kFeet", sink)
+        self.assertIn("BipedObjectSlot::kCalves", sink)
+
+    def test_persisted_shape_fit_results_are_reused_safely_per_shoe(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        for required in (
+            'kShapeFitResultCacheFile =',
+            '"shape-fit-results.json"',
+            '"shapeFitResults"',
+            '"schemaVersion", 3',
+            "LoadShapeFitResultCache",
+            "SaveShapeFitResultCache",
+            "WriteTextAtomic",
+            "JsonSupport::LoadFileWithBackup",
+            "BuildPersistedShapeFitResult",
+            "BuildShapeFitContextKey(",
+            "a_includeCurrentStockingVertices",
+            "shapeFitStrength,\n"
+            "\t\t\t\t\t\t\tfalse,\n"
+            "\t\t\t\t\t\t\tfalse);",
+            "ApplyLocalShapeFitConstraints(",
+            "persisted_shape_fit_result",
+            "PersistShapeFitResult(",
+            "shapeFitResultCache",
+            "kShapeFitResultAlgorithmVersion",
+            '"algorithmVersion",',
+            '"finalVertices",',
+            '"movedVertices",',
+        ):
+            self.assertIn(required, runtime)
+        self.assertIn(
+            "\t\t\t\t!snapshot.shoeKey.empty();",
+            runtime,
+            "barefoot must never request automatic foot-shape fitting",
+        )
+        persisted = runtime[
+            runtime.index("BuildPersistedShapeFitResult("):
+            runtime.index("PersistShapeFitResult(", runtime.index("BuildPersistedShapeFitResult("))
+        ]
+        self.assertIn("cached.strength != a_strength", persisted)
+        self.assertIn("std::ranges::any_of(", persisted)
+        self.assertIn("seen[final.index] != 0", persisted)
+        self.assertIn("final.position", persisted)
+        self.assertNotIn(
+            "ApplyLocalShapeFitConstraints(",
+            persisted,
+            "v16 must restore saved final vertices without a second safety rescale",
+        )
+        self.assertNotIn("moved.delta", persisted)
+        self.assertNotIn("cached.algorithmVersion <", persisted)
+        self.assertIn('"saved"', runtime)
+        saved = runtime[
+            runtime.index("void PersistShapeFitResult("):
+            runtime.index(
+                "BuildShapeFitSessionKey(",
+                runtime.index("void PersistShapeFitResult("),
+            )
+        ]
+        self.assertIn("part.finalVertices.reserve(", saved)
+        self.assertIn("++part.movedVertices", saved)
+        self.assertIn("part.finalVertices.push_back(", saved)
+
+    def test_shape_fit_cache_rows_are_visible_in_shoe_archive(self) -> None:
+        source = (
+            WORKSPACE / "src" / "CosAdaptive.cpp"
+        ).read_text(encoding="utf-8")
+        menu = (
+            WORKSPACE / "src" / "Menu.cpp"
+        ).read_text(encoding="utf-8")
+        rows = source[
+            source.index("auto Manager::BuildRows("):
+            source.index("auto Manager::BuildProfileRows(")
+        ]
+        for required in (
+            "GetPersistedShapeFitShoes()",
+            "GetPersistedMaskShoes()",
+            "shapeFitCacheRows",
+            "clippingMaskRows",
+            "hasShapeFitCache = true",
+            "hasClippingMasks = true",
+            'row.source = "玩家鞋履数据"',
+            "shapeFitMovedVertices",
+            "clippingMaskRecords",
+        ):
+            self.assertIn(required, rows)
+        self.assertIn('a_manager.DeleteShoeData(row.key);', menu)
+        self.assertIn('"shoes.action.delete_all"', menu)
+        self.assertNotIn('"shoes.filter.shape_fit_cache"', menu)
+        self.assertIn(
+            'shoes.table.shape_fit_cache_fmt',
+            menu,
+        )
+        self.assertIn('shoes.table.clipping_cache_fmt', menu)
+
+    def test_shape_fit_results_wait_for_primary_manual_save(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        source = (
+            WORKSPACE / "src" / "CosAdaptive.cpp"
+        ).read_text(encoding="utf-8")
+        menu = (
+            WORKSPACE / "src" / "Menu.cpp"
+        ).read_text(encoding="utf-8")
+        stage = runtime[
+            runtime.index("void PersistShapeFitResult("):
+            runtime.index(
+                "[[nodiscard]] static std::string BuildShapeFitSessionKey",
+                runtime.index("void PersistShapeFitResult("),
+            )
+        ]
+        self.assertIn("pendingShapeFitResult =", stage)
+        self.assertIn("result staged for manual save", stage)
+        self.assertNotIn("SaveShapeFitResultCache();", stage)
+        self.assertIn("CommitPendingShapeFitResult", source)
+        self.assertIn("shapeFitSavePending", source)
+        self.assertIn("shapeFitSavePending", menu)
+        self.assertIn("save_all_pending_apply", menu)
+        self.assertIn("shapeFitRuntimeStatus", source)
+        self.assertIn("pendingShapeFitMatchesRequest", source)
+        self.assertIn(
+            "m_pendingCalibrationHeight->channels",
+            source,
+        )
+        self.assertIn(
+            "m_pendingCalibrationHeight.reset();",
+            source,
+        )
+        self.assertIn(
+            "DiscardPendingCalibrationHeightLocked();",
+            source,
+        )
+        self.assertIn(
+            "m_pendingCalibrationHeight->heelElevation;",
+            source,
+        )
+        self.assertIn("shapeFitSavePendingStrength", runtime)
+        self.assertIn("shapeFitSavePendingStrength", source)
+        self.assertNotIn(
+            "settings.shape_fit_result_pending_save",
+            menu,
+            "pending status belongs inside the unified save button",
+        )
+        self.assertIn(
+            '"reason.shape_fit_result_saved"',
+            runtime,
+        )
+        commit = runtime[
+            runtime.index("auto Runtime::CommitPendingShapeFitResult("):
+            runtime.index(
+                "auto Runtime::DeletePersistedShoeData(",
+                runtime.index("auto Runtime::CommitPendingShapeFitResult("),
+            )
+        ]
+        self.assertIn(
+            'RequestApply(\n'
+            '\t\t\t"reason.shape_fit_result_saved",\n'
+            '\t\t\tfalse);',
+            commit,
+            "height restoration must complete before the saved fit is reapplied",
+        )
 
     def test_runtime_evaluations_are_debounced_and_never_self_requeued(self) -> None:
         runtime = (
@@ -132,6 +713,87 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertNotIn("tasks->AddTask(", request_block)
         self.assertIn("++m_impl->dispatchGeneration", request_block)
         self.assertIn("m_impl->dispatchCv.notify_one()", request_block)
+
+    def test_barefoot_snapshot_cancels_foot_fit_and_restores_base_geometry(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        source = (
+            WORKSPACE / "src" / "CosAdaptive.cpp"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "return abandonedCount == 0 && retryCount == 0;",
+            runtime,
+            "a deferred restore must never be treated as a clean base",
+        )
+        barefoot = runtime[
+            runtime.index("void Runtime::OnBarefootSnapshot("):
+            runtime.index(
+                "void Runtime::RequestShapeFitCalibration(",
+                runtime.index("void Runtime::OnBarefootSnapshot("),
+            )
+        ]
+        for required in (
+            "ClearShapeFitSession();",
+            "RestoreApplied(a_reason)",
+            'RequestEvaluation("barefoot_restore_retry")',
+        ):
+            self.assertIn(required, barefoot)
+        evaluate = source[
+            source.index("const auto finalSnapshot = GetSnapshot();"):
+            source.index(
+                "if (settings.debugLogging)",
+                source.index("const auto finalSnapshot = GetSnapshot();"),
+            )
+        ]
+        self.assertIn("shoeIdentity.normalizedKey.empty()", evaluate)
+        self.assertIn("OnBarefootSnapshot(", evaluate)
+        self.assertIn("barefoot_snapshot_reapply", evaluate)
+
+    def test_preview_hint_and_wrapped_legend_are_separate_atomic_clauses(self) -> None:
+        menu = (
+            WORKSPACE / "src" / "Menu.cpp"
+        ).read_text(encoding="utf-8")
+        page = menu[
+            menu.index("void DrawClipMaskPainterPage("):
+            menu.index(
+                "void DrawCurrentShoeClippingControls(",
+                menu.index("void DrawClipMaskPainterPage("),
+            )
+        ]
+        for required in (
+            "mask_painter.legend_hint",
+            "mask_painter.no_shoe_mesh_hint",
+            "mask_painter.legend_effects",
+            "mask_painter.legend_controls",
+        ):
+            self.assertIn(required, page)
+        self.assertLess(
+            page.index("mask_painter.legend_hint"),
+            page.index("mask_painter.no_shoe_mesh_hint"),
+        )
+        self.assertLess(
+            page.index("mask_painter.no_shoe_mesh_hint"),
+            page.index("mask_painter.legend_effects"),
+        )
+        strings = json.loads(
+            (
+                WORKSPACE
+                / "data"
+                / "localization"
+                / "zh-CN.json"
+            ).read_text(encoding="utf-8")
+        )["strings"]
+        for key in (
+            "mask_painter.legend_hint",
+            "mask_painter.legend_effects",
+            "mask_painter.legend_controls",
+        ):
+            self.assertNotIn("=", strings[key])
+        self.assertIn(
+            "青色：鞋子位于袜子前方的透视参考",
+            strings["mask_painter.legend_effects"],
+        )
 
     def test_rebuilt_partition_retires_old_copy_and_preserves_morph_delta(self) -> None:
         runtime = (
@@ -167,37 +829,127 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "geometryCacheRefresh.exchange(false)",
             "cachedShoeRoot == feet.partClone.get()",
+            "CapturePlayerReferenceFeet(",
             "cachedTargetRoot == feet.partClone.get()",
+            "BuildFlatFootReferenceBucketKey(",
+            "CachedFlatFootReference",
+            "FootReferenceMatches(",
+            "kMaximumWeightDifference = 0.001F",
+            "flatFootReferenceCache",
+            "shared flat foot reference hits=",
+            "SetFootReferenceState(",
             "shoe = &cachedShoe",
             "targetFeet = &cachedTarget",
             'a_reason == "equip"',
+            'a_reason == "post_load_game"',
             "m_impl->geometryCacheRefresh.store(true)",
-            "cache_shoe={} cache_target={}",
+            "reference_feet={} target_feet={} target_partitions={}",
             "capture_ms={}",
         ):
             self.assertIn(required, runtime)
+        self.assertNotIn("BuildFlatStockingReferenceKey", runtime)
+        self.assertNotIn("flatStockingReferenceCache", runtime)
 
-    def test_experimental_learn_action_requests_real_runtime_fit(self) -> None:
+    def test_post_load_fit_waits_once_and_is_cancelled_by_user_actions(self) -> None:
+        main = (WORKSPACE / "src" / "main.cpp").read_text(encoding="utf-8")
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        self.assertIn("RequestPostLoadRecovery();", main)
+        self.assertIn("void RequestPostLoadRecovery();", header)
+        for required in (
+            "std::chrono::milliseconds{ 1500 }",
+            '"post_load_final"',
+            "post-load fit deferred reason=await_loaded_pose",
+            "if (apply &&",
+            "autoCalibrationTransaction.load() ==",
+            "void CancelPostLoadRecovery()",
+            "m_impl->CancelPostLoadRecovery();",
+            "postLoadRecoveryArmed = false",
+        ):
+            self.assertIn(required, runtime)
+        self.assertNotIn(
+            "AppliedPartitionsCurrent()",
+            runtime,
+            "v16 must not infer rendered fit health from our old partition bytes",
+        )
+        self.assertNotIn(
+            "post-load recovery skipped reason=applied_partition_current",
+            runtime,
+        )
+        self.assertNotIn(
+            "std::chrono::milliseconds{ 500 }",
+            runtime,
+        )
+        self.assertNotIn(
+            "std::chrono::milliseconds{ 3500 }",
+            runtime,
+        )
+        self.assertIn(
+            'if (a_reason == "equip")',
+            runtime[
+                runtime.index("void Runtime::RequestEvaluation("):
+                runtime.index("void Runtime::RestoreNow(", runtime.index("void Runtime::RequestEvaluation("))
+            ],
+        )
+
+    def test_shape_fit_uses_the_shared_save_action(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
             encoding="utf-8"
         )
         for required in (
-            'L("settings.shape_fit_apply")',
-            "a_manager.AutoFitCurrent(roundedShapeFit)",
-            "COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT",
+            "shapeFitOnlyDraft",
+            "a_manager.SaveCurrent(",
+            "std::optional<int>{static_cast<int>(",
+            "settings.shape_fit_save_close_help",
         ):
             self.assertIn(required, menu)
+        self.assertNotIn('L("settings.shape_fit_apply")', menu)
+        self.assertNotIn("a_manager.AutoFitCurrent(roundedShapeFit", menu)
         for required in (
             "void Manager::AutoFitCurrent(const int a_strength)",
             "m_settings.shapeFitExperiment = true",
             "m_settings.clippingShapeFit = true",
             "SaveShapeFitTuningLocked()",
             "runtime.SetShapeFitTuning(true, strength)",
-            'runtime.RequestEvaluation("auto_fit_button")',
+            'runtime.RequestShapeFitCalibration("auto_fit_requested")',
             'Localization::Tr("activity.auto_fit_unavailable")',
+            "std::optional<int> a_shapeFitStrength",
         ):
             self.assertIn(required, source)
+        for required in (
+            "void Manager::AutoCalibrateCurrent()",
+            "PendingCalibrationHeight pending;",
+            "m_pendingCalibrationHeight =",
+            "previousAppliedChannels",
+            "transactionId",
+            "clearedChannels",
+            "ApplyChannels(",
+            "ClearPreviewStateLocked();",
+            "m_snapshot.previewStateStale = false;",
+            "SetFootReferenceState(",
+            'runtime.RestoreNow("auto_calibrate_clean_base")',
+            'runtime.RequestShapeFitCalibration(\n'
+            '            "auto_calibrate_requested",\n'
+            '            autoCalibrationTransaction)',
+        ):
+            self.assertIn(required, source)
+        auto_calibrate = source[
+            source.index("void Manager::AutoCalibrateCurrent()"):
+            source.index(
+                "auto Manager::SaveCurrent",
+                source.index("void Manager::AutoCalibrateCurrent()"),
+            )
+        ]
+        for removed in (
+            "SaveOverridesLocked();",
+            'RequestApply("reason.auto_calibrate_requested", true);',
+        ):
+            self.assertNotIn(removed, auto_calibrate)
         auto_fit = source[
             source.index("void Manager::AutoFitCurrent(const int a_strength)"):
             source.index(
@@ -325,11 +1077,11 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "##shape-fit-experiment",
             "##shape-fit-strength",
-            "##shape-fit-apply",
             "##shape-fit-reset",
             "##clipping-experiment",
             "clipping_manual_only_help",
-            "AutoFitCurrent(",
+            "shapeFitOnlyDraft",
+            "settings.shape_fit_save_close_help",
             "shapeFitDirty",
         ):
             self.assertIn(required, menu)
@@ -346,9 +1098,12 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "config.surfaceOverflowMaxVerticesTotal",
             "config.bridgeCleanupErosionRings",
             "shapeFitStrength.load()",
-            "shapeFitConfig.maxBindDistance",
-            "shapeFitConfig.maximumEdgeStretch",
-            "manual_reapply_ms={}",
+            "config.maxBindDistance = 6.0F",
+            "config.maximumEdgeStretch = 4.0F",
+            "config.maxPush = 12.0F",
+            "config.maxPull = 12.0F",
+            "worker_plan_ms={}",
+            "apply_ms={}",
             "morph_deferred={}",
         ):
             self.assertIn(required, runtime)
@@ -367,7 +1122,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         )
         self.assertIn("CleanUnknownShoeIslands = false", settings)
         self.assertIn("FitUnknownShoeShape = true", settings)
-        self.assertIn("UnknownShoeShapeFitStrength = 50", settings)
+        self.assertIn("UnknownShoeShapeFitStrength = 100", settings)
+        self.assertIn("EnableFootTargetBindingFit = false", settings)
         self.assertIn("EnableUnknownShoeShapeFit = false", settings)
         self.assertIn("EnableUnknownShoeClipping = true", settings)
 
@@ -382,13 +1138,22 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         shoes_start = menu.index("void DrawShoeManagement()")
         settings_start = menu.index("void DrawSettings()")
         shoes_block = menu[shoes_start:settings_start]
-        settings_block = menu[settings_start:]
+        morph_start = menu.index("auto DrawMorphAdjustmentSection")
+        morph_block = menu[
+            morph_start : menu.index("void DrawMorphSaveCloseAction", morph_start)
+        ]
         self.assertIn(
+            "DrawCurrentShoeClippingControls(a_manager, a_snapshot);",
+            morph_block,
+        )
+        self.assertNotIn(
             "DrawCurrentShoeClippingControls(manager, snapshot)",
             shoes_block,
         )
+        self.assertIn("DrawMorphAdjustmentSection(", shoes_block)
+        settings_block = menu[settings_start:]
         self.assertLess(
-            shoes_block.index("DrawCurrentShoeClippingControls(manager, snapshot)"),
+            shoes_block.index("DrawMorphAdjustmentSection("),
             shoes_block.index('L("shoes.current_data")'),
         )
         self.assertNotIn("clipping-tuning", settings_block)
@@ -406,19 +1171,25 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             flags=re.DOTALL,
         )
         for required in (
-            'L("settings.runtime_section")',
             'L("settings.shape_fit_title")',
+            'L("settings.shape_fit_toggle")',
             'L("settings.clipping_title")',
-            "a_manager.AutoFitCurrent(",
             "a_snapshot.shoeKey",
             "pendingShapeFitStrength",
+            "settings.shape_fit_pending_save_close",
         ):
             self.assertIn(required, clipping_block)
+        self.assertNotIn('L("settings.runtime_section")', clipping_block)
+        self.assertNotIn("a_manager.AutoFitCurrent(", clipping_block)
         self.assertNotIn("clipping_mask_painter_open", clipping_block)
         self.assertNotIn("pendingSurfaceStrength", clipping_block)
         self.assertNotIn("a_manager.SetClippingTuning(", clipping_block)
         self.assertIn(
             "@{ Key = 'EnableUnknownShoeClipping'; Value = 'true' }",
+            package,
+        )
+        self.assertIn(
+            "@{ Key = 'EnableFootTargetBindingFit'; Value = 'false' }",
             package,
         )
         self.assertIn(
@@ -581,24 +1352,84 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "ShapeFitState",
             "disabled",
+            "pending",
             "missingFeet",
+            "missingSourceWeights",
+            "missingTargetWeights",
+            "ambiguousFeet",
+            "calibrationRequired",
+            "rejectedFlips",
+            "rejectedStretch",
             "noSafeVertices",
             "skippedForPenetration",
+            "ShouldCaptureFlatFootReference",
+            "lastAutoCalibrationFailure",
         ):
             self.assertIn(required, runtime_header)
         for required in (
             "fitRequested =",
             "shapeFitStrength > 0",
             "ShapeFitState::disabled",
+            "ShapeFitState::pending",
             "ShapeFitState::missingFeet",
+            "ShapeFitState::missingSourceWeights",
+            "ShapeFitState::missingTargetWeights",
+            "ShapeFitState::ambiguousFeet",
+            "ShapeFitState::calibrationRequired",
+            "ShapeFitState::rejectedFlips",
+            "ShapeFitState::rejectedStretch",
             "ShapeFitState::noSafeVertices",
+            "ResolveAutoCalibration(",
+            "OnAutoCalibrationResolved(",
             "ShapeFitState::applied",
             "ShapeFitState::reduced",
-            "ShapeFitState::skippedForPenetration",
         ):
             self.assertIn(required, runtime)
         self.assertIn("ShapeFitStatus::disabled", shape)
         self.assertIn('"strength_zero"', shape)
+
+    def test_shape_fit_tuning_v1_is_preserved_and_first_save_upgrades_v2(self) -> None:
+        source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        load = source[
+            source.index("void Manager::LoadShapeFitTuning()"):
+            source.index("void Manager::LoadBarefootAngle()")
+        ]
+        save = source[
+            source.index("auto Manager::SaveShapeFitTuningLocked()"):
+            source.index("auto Manager::SaveBarefootAngleLocked()")
+        ]
+        for required in (
+            'JsonInt(root, "schemaVersion", 1)',
+            "schemaVersion < 1 || schemaVersion > 2",
+            'root.find("shoes")',
+            '"strength",',
+            "strength > 0",
+            "m_shapeFitTuning[key] = tuning",
+        ):
+            self.assertIn(required, load)
+        self.assertNotIn('fs::remove(path', load)
+        for required in (
+            '{ "schemaVersion", 2 }',
+            '{ "algorithm", "exact_reference_shape_transfer_v2" }',
+            "m_shapeFitTuning",
+            "WriteTextAtomic(",
+            "ConfigPath(kShapeFitTuningFile)",
+            "true);",
+        ):
+            self.assertIn(required, save)
+        native = (
+            WORKSPACE / "tests" / "native" / "unknown_shoe_shape_fit_tests.cpp"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "TestLocalStretchFallbackPreservesOtherMotion",
+            native,
+        )
+        self.assertIn(
+            "TestPartialFootWeightRemainsUsefulAndBounded",
+            native,
+        )
 
     def test_experimental_packager_does_not_consume_following_ini_section(self) -> None:
         package = (
@@ -629,6 +1460,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             WORKSPACE / "tests" / "native" / "clip_mask_painter_tests.cpp"
         ).read_text(encoding="utf-8")
         for required in (
+            "MaskScope",
             "profileId",
             "stockingKey",
             "shoeKey",
@@ -637,10 +1469,15 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "keepVisible",
             "TopologySignature",
             "MergeManualClipMask",
+            "ComposeManualClipMasks",
         ):
             self.assertIn(required, header)
         for required in (
-            '"schemaVersion", 3',
+            '"schemaVersion", 4',
+            "legacyShoeRecords",
+            "appearanceRecords",
+            "MaskScopeName",
+            '"scope"',
             '"subdivision"',
             '"refinedParents"',
             ".bak",
@@ -651,9 +1488,11 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             self.assertIn(required, source)
         for required in (
             "EnsureMaskStoreLoaded",
-            "MergeManualClipMask(",
+            "ComposeManualClipMasks(",
             "manual_hidden={}",
             "manual_kept={}",
+            "appearance_hidden={}",
+            "shoe_hidden={}",
             "manual_stale={}",
             "SaveMaskPainterSession",
             "clipping-masks.json",
@@ -661,6 +1500,10 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ):
             self.assertIn(required, runtime)
         self.assertIn("TestManualMaskMergeAndTopologyMismatch", native)
+        self.assertIn(
+            "TestLayeredManualCompositionKeepsAppearanceAuthority",
+            native,
+        )
         self.assertIn("TestStoreRoundTripAndReplace", native)
 
     def test_mesh_subdivision_is_gated_reversible_and_diagnosable(self) -> None:
@@ -815,7 +1658,10 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("SetMorphPreviewActive(", header)
         for required in (
             "morph_deferred",
-            "manual_reapply_ms",
+            "worker_plan_ms={}",
+            "apply_ms={}",
+            "cache_hit={}",
+            "cancelled=0",
             "RequestMaskPainterHint",
             "BuildMaskPainterHint",
         ):
@@ -850,15 +1696,32 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
         ).read_text(encoding="utf-8")
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        skee = (
+            WORKSPACE / "src" / "SKEEIntegration.cpp"
+        ).read_text(encoding="utf-8")
         self.assertIn("RequestMaskPainterGeometryRefresh", header)
+        self.assertIn("RefreshMaskPainterAfterMorphUpdate", header)
+        self.assertNotIn("PrepareManualHeightOverlay", header)
+        self.assertNotIn("FinishManualHeightOverlay", header)
         for required in (
             "RefreshMaskPainterGeometryMain",
             "painterGeometryRefreshQueued",
             "CaptureAllStockingGeometries(",
             "part.vertices = found->vertices;",
+            "runtimeTopology",
             "painterSession.get() == current.get()",
+            "RefreshMaskPainterAfterMorphUpdate",
+            "RequestPainterRefreshAfterApply();",
+            "canvas geometry refreshed",
         ):
             self.assertIn(required, runtime)
+        for required in (
+            "RefreshMaskPainterAfterMorphUpdate();",
+            "a_refreshCanvasAfterMorph",
+        ):
+            self.assertIn(required, skee)
+        self.assertNotIn("PrepareManualHeightOverlay", skee)
+        self.assertNotIn("FinishManualHeightOverlay", skee)
         refresh_block = runtime[
             runtime.index("void RefreshMaskPainterGeometryMain"):
             runtime.index("void SaveMaskPainterSession")
@@ -866,11 +1729,99 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertNotIn("part.triangles =", refresh_block)
         self.assertNotIn("draft.hidden", refresh_block)
         for required in (
-            "RequestMaskPainterGeometryRefresh(",
             "latestGeometry.session.get() != g_painter.session.get()",
             "g_painter.session = latestGeometry.session;",
         ):
             self.assertIn(required, menu)
+        self.assertNotIn("RequestMaskPainterGeometryRefresh(", menu)
+
+    def test_persistent_canvas_accepts_barefoot_and_layers_appearance_masks(self) -> None:
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        for required in (
+            "MaskScope scope{ MaskScope::shoe };",
+            "bool barefoot{};",
+            "bool shoeGeometryAvailable{};",
+            "std::string shoeGeometryReason;",
+            "contextHidden",
+            "contextKeepVisible",
+        ):
+            self.assertIn(required, header)
+        build = runtime[
+            runtime.index("void BuildMaskPainterSession("):
+            runtime.index("void RefreshMaskPainterGeometryMain(")
+        ]
+        gate = build[:build.index("std::vector<CapturedGeometry> stockings;")]
+        self.assertNotIn("snapshot.shoeKey.empty()", gate)
+        for required in (
+            "OptionalGeometryCapture CaptureAllShoeGeometries(",
+            "session->barefoot = snapshot.shoeKey.empty();",
+            "session->scope =",
+            "session->shoeGeometryAvailable =",
+            "MaskScope::appearance",
+            "MaskScope::shoe",
+            "canvas session ready scope={} barefoot={} shoe_geometry={}",
+        ):
+            self.assertIn(required, runtime)
+        self.assertIn("MapLayerMaskToTopology(", build)
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("bool ApplyPlan(")
+        ]
+        self.assertNotIn("feet.item == nullptr", evaluate)
+        self.assertNotIn("feet.partClone == nullptr", evaluate)
+        for required in (
+            "ComposeManualClipMasks(",
+            "MaskScope::appearance",
+            "MaskScope::shoe",
+            "MapLayerMaskToTopology(",
+            "CollapseMappedChildRangesToParents(",
+            "appearance_hidden={}",
+            "shoe_hidden={}",
+        ):
+            self.assertIn(required, evaluate)
+        start = menu[
+            menu.index("void DrawShoeManagement()"):
+            menu.index("void DrawStatusAndLog")
+        ]
+        self.assertNotIn("!snapshot.shoeKey.empty()", start)
+        self.assertNotIn("autoStartSuppressed", menu)
+        for required in (
+            "g_clipPainterFailedAutoStartContext",
+            "ClipPainterContextKey(snapshot)",
+            "mask_painter.scope_appearance",
+            "mask_painter.scope_shoe",
+            "mask_painter.no_shoe_mesh_hint",
+            "mask_painter.hint_state_unavailable",
+            "mask_painter.context_protection",
+            "contextKeepVisible",
+            "const bool hintAvailable =",
+        ):
+            self.assertIn(required, menu)
+        for key in (
+            "mask_painter.object_barefoot_fmt",
+            "mask_painter.scope_appearance",
+            "mask_painter.scope_shoe",
+            "mask_painter.no_shoe_mesh_hint",
+            "mask_painter.context_protection",
+            "mask_painter.context_counts_fmt",
+            "mask_painter.hint_state_unavailable",
+        ):
+            for language in ("en", "zh-CN"):
+                strings = json.loads(
+                    (
+                        WORKSPACE
+                        / "data"
+                        / "localization"
+                        / f"{language}.json"
+                    ).read_text(encoding="utf-8")
+                )["strings"]
+                self.assertIn(key, strings)
 
 
 if __name__ == "__main__":

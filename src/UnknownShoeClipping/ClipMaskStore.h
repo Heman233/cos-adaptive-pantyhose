@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,6 +14,12 @@
 
 namespace CosAdaptive::Clipping
 {
+	enum class MaskScope : std::uint8_t
+	{
+		appearance,
+		shoe
+	};
+
 	struct MaskIdentity
 	{
 		std::string profileId;
@@ -21,6 +28,7 @@ namespace CosAdaptive::Clipping
 		std::string shapeName;
 		std::uint64_t topology{};
 		std::uint32_t subdivision{ 1 };
+		MaskScope scope{ MaskScope::shoe };
 	};
 
 	struct ClipMaskRecord
@@ -45,13 +53,30 @@ namespace CosAdaptive::Clipping
 		bool stale{ false };
 	};
 
+	struct LayeredMaskComposition
+	{
+		std::vector<std::uint32_t> hiddenTriangles;
+		std::size_t appearanceHidden{};
+		std::size_t appearanceRestored{};
+		std::size_t shoeHidden{};
+		std::size_t shoeRestored{};
+		bool shoeRestoreBlocked{ false };
+	};
+
 	struct ClipMaskLoadResult
 	{
 		bool ok{ true };
 		bool usedBackup{ false };
 		std::string message;
+		std::uint32_t sourceSchemaVersion{};
+		std::size_t legacyShoeRecords{};
+		std::size_t appearanceRecords{};
+		std::size_t shoeRecords{};
 	};
 
+	[[nodiscard]] std::string_view MaskScopeName(MaskScope a_scope) noexcept;
+	[[nodiscard]] std::optional<MaskScope> ParseMaskScope(
+		std::string_view a_name) noexcept;
 	[[nodiscard]] std::string MaskBaseKey(
 		const MaskIdentity& a_identity);
 	[[nodiscard]] std::uint64_t TopologySignature(
@@ -93,4 +118,10 @@ namespace CosAdaptive::Clipping
 		std::size_t a_triangleCount,
 		std::span<const std::uint32_t> a_autoHidden,
 		const ClipMaskLookup& a_manual);
+	[[nodiscard]] LayeredMaskComposition ComposeManualClipMasks(
+		std::size_t a_triangleCount,
+		std::span<const std::uint32_t> a_appearanceHidden,
+		std::span<const std::uint32_t> a_appearanceKeepVisible,
+		std::span<const std::uint32_t> a_shoeHidden,
+		std::span<const std::uint32_t> a_shoeKeepVisible);
 }

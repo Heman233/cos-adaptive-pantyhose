@@ -2,6 +2,7 @@
 
 #include "UnknownShoeClipping/ClipPlanner.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -207,6 +208,172 @@ namespace CosAdaptive::Clipping::VertexCodec
 			    std::abs(decoded[index].z - a_vertices[index].z) > tolerance)
 			{
 				return false;
+			}
+		}
+		return true;
+	}
+
+	[[nodiscard]] inline Vec3 NormalizeVector(
+		const Vec3 a_value) noexcept
+	{
+		const float length = std::sqrt(
+			a_value.x * a_value.x +
+			a_value.y * a_value.y +
+			a_value.z * a_value.z);
+		if (!std::isfinite(length) || length <= 1.0e-8F)
+		{
+			return {};
+		}
+		return {
+			a_value.x / length,
+			a_value.y / length,
+			a_value.z / length
+		};
+	}
+
+	[[nodiscard]] inline Vec3 DecodePackedDirection(
+		const std::uint8_t* a_source) noexcept
+	{
+		const auto decode = [](const std::uint8_t a_value) {
+			return static_cast<float>(
+					   static_cast<std::int8_t>(a_value)) /
+			       127.0F;
+		};
+		return NormalizeVector({
+			decode(a_source[0]),
+			decode(a_source[1]),
+			decode(a_source[2])
+		});
+	}
+
+	inline void EncodePackedDirection(
+		std::uint8_t* a_destination,
+		const Vec3 a_value) noexcept
+	{
+		const auto encode = [](const float a_component) {
+			const auto value = static_cast<std::int8_t>(
+				std::lround(
+					std::clamp(a_component, -1.0F, 1.0F) *
+					127.0F));
+			return static_cast<std::uint8_t>(value);
+		};
+		a_destination[0] = encode(a_value.x);
+		a_destination[1] = encode(a_value.y);
+		a_destination[2] = encode(a_value.z);
+	}
+
+	[[nodiscard]] inline bool EncodeAndVerifyShadingAttributes(
+		std::uint8_t* a_raw,
+		const std::span<const Vec3> a_normals,
+		const std::uint32_t a_vertexCount,
+		const std::uint32_t a_stride,
+		const std::uint32_t a_normalOffset,
+		const bool a_hasTangent,
+		const std::uint32_t a_tangentOffset,
+		const std::span<const std::uint8_t> a_updateMask = {})
+	{
+		if (a_raw == nullptr ||
+		    a_vertexCount != a_normals.size() ||
+		    a_normalOffset + 4U > a_stride ||
+		    (a_hasTangent &&
+		     a_tangentOffset + 4U > a_stride) ||
+		    (!a_updateMask.empty() &&
+		     a_updateMask.size() != a_vertexCount))
+		{
+			return false;
+		}
+		for (std::uint32_t index = 0;
+		     index < a_vertexCount;
+		     ++index)
+		{
+			if (!a_updateMask.empty() &&
+			    a_updateMask[index] == 0)
+			{
+				continue;
+			}
+			auto* destination =
+				a_raw + static_cast<std::size_t>(index) * a_stride;
+			const auto normal = NormalizeVector(a_normals[index]);
+			if (normal.x == 0.0F && normal.y == 0.0F &&
+			    normal.z == 0.0F)
+			{
+				return false;
+			}
+			Vec3 tangent{};
+			if (a_hasTangent)
+			{
+				tangent = DecodePackedDirection(
+					destination + a_tangentOffset);
+				const float dot =
+					tangent.x * normal.x +
+					tangent.y * normal.y +
+					tangent.z * normal.z;
+				tangent = NormalizeVector({
+					tangent.x - normal.x * dot,
+					tangent.y - normal.y * dot,
+					tangent.z - normal.z * dot
+				});
+				if (tangent.x == 0.0F &&
+				    tangent.y == 0.0F &&
+				    tangent.z == 0.0F)
+				{
+					const Vec3 basis =
+						std::abs(normal.z) < 0.9F ?
+						Vec3{ 0.0F, 0.0F, 1.0F } :
+						Vec3{ 1.0F, 0.0F, 0.0F };
+					tangent = NormalizeVector({
+						normal.y * basis.z -
+							normal.z * basis.y,
+						normal.z * basis.x -
+							normal.x * basis.z,
+						normal.x * basis.y -
+							normal.y * basis.x
+					});
+				}
+			}
+			EncodePackedDirection(
+				destination + a_normalOffset,
+				normal);
+			if (a_hasTangent)
+			{
+				EncodePackedDirection(
+					destination + a_tangentOffset,
+					tangent);
+			}
+		}
+		for (std::uint32_t index = 0;
+		     index < a_vertexCount;
+		     ++index)
+		{
+			if (!a_updateMask.empty() &&
+			    a_updateMask[index] == 0)
+			{
+				continue;
+			}
+			const auto* source =
+				a_raw + static_cast<std::size_t>(index) * a_stride;
+			const auto decodedNormal = DecodePackedDirection(
+				source + a_normalOffset);
+			if (decodedNormal.x * a_normals[index].x +
+				    decodedNormal.y * a_normals[index].y +
+				    decodedNormal.z * a_normals[index].z <=
+			    0.8F)
+			{
+				return false;
+			}
+			if (a_hasTangent)
+			{
+				const auto decodedTangent =
+					DecodePackedDirection(
+						source + a_tangentOffset);
+				const float alignment =
+					decodedTangent.x * decodedNormal.x +
+					decodedTangent.y * decodedNormal.y +
+					decodedTangent.z * decodedNormal.z;
+				if (std::abs(alignment) > 0.08F)
+				{
+					return false;
+				}
 			}
 		}
 		return true;

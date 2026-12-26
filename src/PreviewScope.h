@@ -55,6 +55,7 @@ struct State {
     Identity identity;
     std::unordered_map<std::string, float> channels;
     std::optional<float> heelElevation;
+    std::unordered_map<std::string, float> restoreChannels;
 
     [[nodiscard]] auto Matches(std::string_view a_profileId,
                                std::string_view a_shoeKey) const -> bool

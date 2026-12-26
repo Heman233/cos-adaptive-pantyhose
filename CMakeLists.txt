@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.31)
 # This project does not use C++ modules; keep the ordinary MSVC dependency path.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-project(CosAdaptivePantyhose VERSION 2.5.2 LANGUAGES CXX)
+project(CosAdaptivePantyhose VERSION 2.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

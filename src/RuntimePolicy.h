@@ -64,7 +64,7 @@ inline constexpr Version kAE_1_7_104{1, 7, 104, 0};
 inline constexpr Decision kAEVerifiedDecision{
     true,
     SupportTier::kVerifiedMorph,
-    "existing 2.5.1 AE user-verified compatible baseline with 2.5.2 static "
+    "existing 2.5.1 AE user-verified compatible baseline with 2.6.1 static "
     "compatibility validation",
 };
 

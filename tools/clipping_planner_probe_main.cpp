@@ -1,4 +1,5 @@
 #include "UnknownShoeClipping/ClipPlanner.h"
+#include "UnknownShoeShapeFit/ShapeFitPlanner.h"
 
 #include <nlohmann/json.hpp>
 
@@ -16,6 +17,9 @@ namespace
 	using CosAdaptive::Clipping::MeshView;
 	using CosAdaptive::Clipping::PlannerConfig;
 	using CosAdaptive::Clipping::Vec3;
+	using CosAdaptive::ShapeFit::ShapeFitConfig;
+	using CosAdaptive::ShapeFit::ShapeFitResult;
+	using CosAdaptive::ShapeFit::WeightedFootView;
 
 	struct OwnedMesh
 	{
@@ -181,6 +185,108 @@ namespace
 		return config;
 	}
 
+	std::vector<float> ParseFloats(const Json& a_value)
+	{
+		if (!a_value.is_array())
+		{
+			throw std::runtime_error("expected an array of numbers");
+		}
+		std::vector<float> result;
+		result.reserve(a_value.size());
+		for (const auto& entry : a_value)
+		{
+			result.push_back(entry.get<float>());
+		}
+		return result;
+	}
+
+	struct WeightedFootInput
+	{
+		OwnedMesh mesh;
+		std::vector<float> footWeights;
+		std::vector<float> toeWeights;
+
+		[[nodiscard]] WeightedFootView View() const
+		{
+			return {
+				.vertices = mesh.vertices,
+				.triangles = mesh.triangles,
+				.footWeights = footWeights,
+				.toeWeights = toeWeights
+			};
+		}
+	};
+
+	WeightedFootInput ParseWeightedFoot(const Json& a_value)
+	{
+		return {
+			.mesh = ParseShoe(a_value),
+			.footWeights = ParseFloats(a_value.at("footWeights")),
+			.toeWeights = ParseFloats(a_value.at("toeWeights"))
+		};
+	}
+
+	ShapeFitConfig ParseShapeFitConfig(const Json& a_value)
+	{
+		ShapeFitConfig config;
+		config.strength = a_value.value("strength", config.strength);
+		config.maxBindDistance =
+			a_value.value("maxBindDistance", config.maxBindDistance);
+		config.gridCellSize =
+			a_value.value("gridCellSize", config.gridCellSize);
+		config.targetClearance =
+			a_value.value("targetClearance", config.targetClearance);
+		config.maxPush = a_value.value("maxPush", config.maxPush);
+		config.maxPull = a_value.value("maxPull", config.maxPull);
+		config.ankleFadeStart =
+			a_value.value("ankleFadeStart", config.ankleFadeStart);
+		config.ankleFadeEnd =
+			a_value.value("ankleFadeEnd", config.ankleFadeEnd);
+		config.minimumNormalDot =
+			a_value.value("minimumNormalDot", config.minimumNormalDot);
+		config.maximumEdgeStretch =
+			a_value.value("maximumEdgeStretch", config.maximumEdgeStretch);
+		config.smoothingIterations =
+			a_value.value(
+				"smoothingIterations",
+				config.smoothingIterations);
+		return config;
+	}
+
+	Json ToJson(const ShapeFitResult& a_result)
+	{
+		return {
+			{
+				"status",
+				CosAdaptive::ShapeFit::StatusName(a_result.status)
+			},
+			{ "reason", a_result.reason },
+			{
+				"stats",
+				{
+					{ "boundVertices", a_result.stats.boundVertices },
+					{ "movedVertices", a_result.stats.movedVertices },
+					{ "clearanceFixes", a_result.stats.clearanceFixes },
+					{
+						"localFallbackVertices",
+						a_result.stats.localFallbackVertices
+					},
+					{ "flippedTriangles", a_result.stats.flippedTriangles },
+					{
+						"minimumEdgeRatio",
+						a_result.stats.minimumEdgeRatio
+					},
+					{
+						"maximumEdgeRatio",
+						a_result.stats.maximumEdgeRatio
+					},
+					{ "maxPushObserved", a_result.stats.maxPushObserved },
+					{ "maxPullObserved", a_result.stats.maxPullObserved }
+				}
+			}
+		};
+	}
+
 	Json ToJson(const PlannerConfig& a_config)
 	{
 		return {
@@ -266,6 +372,32 @@ int main(const int a_argc, const char* const* a_argv)
 		}
 		Json root;
 		input >> root;
+		Json output;
+		if (root.value("mode", std::string{}) ==
+		    "reference_shape_transfer")
+		{
+			const auto current = ParseStocking(root.at("current"));
+			const auto flat = ParseStocking(root.at("flat"));
+			const auto source = ParseWeightedFoot(root.at("source"));
+			const auto target = ParseWeightedFoot(root.at("target"));
+			const auto stockingFoot =
+				ParseFloats(root.at("stockingFootWeights"));
+			const auto stockingToe =
+				ParseFloats(root.at("stockingToeWeights"));
+			const auto config =
+				ParseShapeFitConfig(root.at("config"));
+			output = ToJson(
+				CosAdaptive::ShapeFit::PlanReferenceShapeTransfer(
+					current.View(),
+					flat.View(),
+					stockingFoot,
+					stockingToe,
+					source.View(),
+					target.View(),
+					config));
+		}
+		else
+		{
 		const auto stocking = ParseStocking(root.at("stocking"));
 		const auto shoe = ParseShoe(root.at("shoe"));
 		const auto config = root.contains("config") ?
@@ -273,7 +405,8 @@ int main(const int a_argc, const char* const* a_argv)
 			PlannerConfig{};
 		const auto result =
 			CosAdaptive::Clipping::PlanClipping(stocking.View(), shoe.View(), config);
-		const Json output = ToJson(result, config);
+		output = ToJson(result, config);
+		}
 		std::ofstream destination(a_argv[2]);
 		if (!destination)
 		{

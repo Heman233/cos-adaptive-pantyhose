@@ -144,7 +144,8 @@ namespace CosAdaptive::Clipping
 		}
 
 		[[nodiscard]] std::vector<ClipMaskRecord> ParseRecords(
-			const nlohmann::json& a_root)
+			const nlohmann::json& a_root,
+			const std::uint32_t a_schemaVersion)
 		{
 			std::vector<ClipMaskRecord> result;
 			const auto masks = a_root.find("masks");
@@ -173,6 +174,32 @@ namespace CosAdaptive::Clipping
 							item,
 							"subdivision",
 							1));
+				record.identity.scope = MaskScope::shoe;
+				if (a_schemaVersion >= 4U)
+				{
+					const auto scope = item.find("scope");
+					if (scope == item.end() ||
+					    !scope->is_string())
+					{
+						continue;
+					}
+					const auto parsedScope =
+						ParseMaskScope(scope->get<std::string>());
+					if (!parsedScope.has_value())
+					{
+						continue;
+					}
+					record.identity.scope = *parsedScope;
+					if (*parsedScope == MaskScope::shoe &&
+					    record.identity.shoeKey.empty())
+					{
+						continue;
+					}
+					if (*parsedScope == MaskScope::appearance)
+					{
+						record.identity.shoeKey.clear();
+					}
+				}
 				if (record.identity.subdivision != 1U &&
 				    record.identity.subdivision != 2U)
 				{
@@ -218,10 +245,45 @@ namespace CosAdaptive::Clipping
 		}
 	}
 
+	std::string_view MaskScopeName(const MaskScope a_scope) noexcept
+	{
+		switch (a_scope)
+		{
+			case MaskScope::appearance:
+				return "appearance";
+			case MaskScope::shoe:
+				return "shoe";
+			default:
+				return "shoe";
+		}
+	}
+
+	std::optional<MaskScope> ParseMaskScope(
+		const std::string_view a_name) noexcept
+	{
+		if (a_name == "appearance")
+		{
+			return MaskScope::appearance;
+		}
+		if (a_name == "shoe")
+		{
+			return MaskScope::shoe;
+		}
+		return std::nullopt;
+	}
+
 	std::string MaskBaseKey(const MaskIdentity& a_identity)
 	{
+		if (a_identity.scope == MaskScope::appearance)
+		{
+			return std::format(
+				"{}|{}|appearance|{}",
+				Fold(a_identity.profileId),
+				Fold(a_identity.stockingKey),
+				Fold(a_identity.shapeName));
+		}
 		return std::format(
-			"{}|{}|{}|{}",
+			"{}|{}|shoe|{}|{}",
 			Fold(a_identity.profileId),
 			Fold(a_identity.stockingKey),
 			Fold(a_identity.shoeKey),
@@ -474,14 +536,17 @@ namespace CosAdaptive::Clipping
 				"schemaVersion",
 				0);
 		if (schemaVersion != 1 && schemaVersion != 2 &&
-		    schemaVersion != 3)
+		    schemaVersion != 3 && schemaVersion != 4)
 		{
 			return {
 				.ok = false,
 				.message = "unsupported clipping mask schemaVersion"
 			};
 		}
-		for (auto& record : ParseRecords(loaded.value))
+		std::size_t legacyShoeRecords = 0;
+		std::size_t appearanceRecords = 0;
+		std::size_t shoeRecords = 0;
+		for (auto& record : ParseRecords(loaded.value, schemaVersion))
 		{
 			if (schemaVersion <= 2)
 			{
@@ -490,6 +555,18 @@ namespace CosAdaptive::Clipping
 					record.identity.subdivision = 1;
 				}
 				record.refinedParents.clear();
+			}
+			if (record.identity.scope == MaskScope::appearance)
+			{
+				++appearanceRecords;
+			}
+			else
+			{
+				++shoeRecords;
+				if (schemaVersion < 4)
+				{
+					++legacyShoeRecords;
+				}
 			}
 			Upsert(
 				std::move(record),
@@ -503,7 +580,12 @@ namespace CosAdaptive::Clipping
 			.usedBackup = usedBackup,
 			.message = usedBackup ?
 				"primary mask store was corrupt; loaded backup" :
-				std::string{}
+				std::string{},
+			.sourceSchemaVersion =
+				static_cast<std::uint32_t>(schemaVersion),
+			.legacyShoeRecords = legacyShoeRecords,
+			.appearanceRecords = appearanceRecords,
+			.shoeRecords = shoeRecords
 		};
 	}
 
@@ -515,9 +597,15 @@ namespace CosAdaptive::Clipping
 		for (const auto& record : records)
 		{
 			masks.push_back({
+				{ "scope", MaskScopeName(record.identity.scope) },
 				{ "profileId", record.identity.profileId },
 				{ "stockingKey", record.identity.stockingKey },
-				{ "shoeKey", record.identity.shoeKey },
+				{
+					"shoeKey",
+					record.identity.scope == MaskScope::shoe ?
+						record.identity.shoeKey :
+						std::string{}
+				},
 				{ "shapeName", record.identity.shapeName },
 				{ "subdivision", record.identity.subdivision },
 				{
@@ -538,7 +626,7 @@ namespace CosAdaptive::Clipping
 			});
 		}
 		const nlohmann::json root{
-			{ "schemaVersion", 3 },
+			{ "schemaVersion", 4 },
 			{ "masks", std::move(masks) }
 		};
 		std::string output = root.dump(2);
@@ -587,6 +675,79 @@ namespace CosAdaptive::Clipping
 			}
 		}
 		for (std::size_t triangle = 0; triangle < hidden.size(); ++triangle)
+		{
+			if (hidden[triangle])
+			{
+				result.hiddenTriangles.push_back(
+					static_cast<std::uint32_t>(triangle));
+			}
+		}
+		return result;
+	}
+
+	LayeredMaskComposition ComposeManualClipMasks(
+		const std::size_t a_triangleCount,
+		const std::span<const std::uint32_t> a_appearanceHidden,
+		const std::span<const std::uint32_t> a_appearanceKeepVisible,
+		const std::span<const std::uint32_t> a_shoeHidden,
+		const std::span<const std::uint32_t> a_shoeKeepVisible)
+	{
+		LayeredMaskComposition result;
+		if (a_triangleCount == 0)
+		{
+			return result;
+		}
+		std::vector<std::uint8_t> hidden(a_triangleCount, 0);
+		std::vector<std::uint8_t> appearanceHidden(a_triangleCount, 0);
+		std::vector<std::uint8_t> appearanceProtected(a_triangleCount, 0);
+		for (const auto triangle : a_appearanceHidden)
+		{
+			if (triangle < hidden.size())
+			{
+				hidden[triangle] = 1;
+				appearanceHidden[triangle] = 1;
+				++result.appearanceHidden;
+			}
+		}
+		for (const auto triangle : a_appearanceKeepVisible)
+		{
+			if (triangle < hidden.size())
+			{
+				hidden[triangle] = 0;
+				appearanceProtected[triangle] = 1;
+				++result.appearanceRestored;
+			}
+		}
+		for (const auto triangle : a_shoeHidden)
+		{
+			if (triangle < hidden.size())
+			{
+				if (!appearanceProtected[triangle])
+				{
+					hidden[triangle] = 1;
+				}
+				++result.shoeHidden;
+			}
+		}
+		for (const auto triangle : a_shoeKeepVisible)
+		{
+			if (triangle < hidden.size())
+			{
+				if (appearanceHidden[triangle] ||
+				    appearanceProtected[triangle])
+				{
+					result.shoeRestoreBlocked = true;
+				}
+				else
+				{
+					hidden[triangle] = 0;
+				}
+				++result.shoeRestored;
+			}
+		}
+		for (std::size_t triangle = 0;
+		     triangle < hidden.size();
+		     ++triangle)
 		{
 			if (hidden[triangle])
 			{

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <unordered_map>
 #include <utility>
 
@@ -1886,7 +1887,7 @@ namespace CosAdaptive::Clipping
 			std::move(result));
 	}
 
-	std::size_t CountShapeFitShoePenetrations(
+	ShapeFitShoePenetrations FindShapeFitShoePenetrations(
 		const MeshView& a_originalStocking,
 		const MeshView& a_fittedStocking,
 		const MeshView& a_shoeSurface,
@@ -1907,7 +1908,14 @@ namespace CosAdaptive::Clipping
 		     a_fittedStocking.eligibleVertices.size() !=
 		         a_fittedStocking.vertices.size()))
 		{
-			return a_fittedStocking.vertices.size();
+			ShapeFitShoePenetrations invalid;
+			invalid.vertices.resize(
+				a_fittedStocking.vertices.size());
+			std::iota(
+				invalid.vertices.begin(),
+				invalid.vertices.end(),
+				0U);
+			return invalid;
 		}
 
 		PlanStats shoeStats;
@@ -1915,12 +1923,26 @@ namespace CosAdaptive::Clipping
 		shoes.reserve(a_shoeSurface.triangles.size());
 		if (!BuildShoeSurface(a_shoeSurface, a_config, shoes, shoeStats))
 		{
-			return a_fittedStocking.vertices.size();
+			ShapeFitShoePenetrations invalid;
+			invalid.vertices.resize(
+				a_fittedStocking.vertices.size());
+			std::iota(
+				invalid.vertices.begin(),
+				invalid.vertices.end(),
+				0U);
+			return invalid;
 		}
 		Grid grid;
 		if (!BuildGrid(shoes, a_config, grid))
 		{
-			return a_fittedStocking.vertices.size();
+			ShapeFitShoePenetrations invalid;
+			invalid.vertices.resize(
+				a_fittedStocking.vertices.size());
+			std::iota(
+				invalid.vertices.begin(),
+				invalid.vertices.end(),
+				0U);
+			return invalid;
 		}
 
 		float shoeMaxY = std::numeric_limits<float>::lowest();
@@ -1948,7 +1970,7 @@ namespace CosAdaptive::Clipping
 		std::vector<std::uint32_t> stamps(shoes.size(), 0);
 		std::vector<std::uint32_t> candidates;
 		std::uint32_t token = 0;
-		std::size_t newlyCovered = 0;
+		ShapeFitShoePenetrations result;
 		const auto newlyCoveredAt = [&](const Vec3& a_original,
 		                                const Vec3& a_fitted,
 		                                const Vec3& a_originalNormalRaw,
@@ -2043,7 +2065,7 @@ namespace CosAdaptive::Clipping
 					a_originalStocking.normals[index],
 					a_fittedStocking.normals[index]))
 			{
-				++newlyCovered;
+				result.vertices.push_back(index);
 			}
 		}
 		for (std::size_t index = 0;
@@ -2096,9 +2118,24 @@ namespace CosAdaptive::Clipping
 						a_fittedStocking.normals[fittedTriangle[1]],
 						a_fittedStocking.normals[fittedTriangle[2]])))
 			{
-				++newlyCovered;
+				result.triangles.push_back(index);
 			}
 		}
-		return newlyCovered;
+		return result;
+	}
+
+	std::size_t CountShapeFitShoePenetrations(
+		const MeshView& a_originalStocking,
+		const MeshView& a_fittedStocking,
+		const MeshView& a_shoeSurface,
+		const PlannerConfig& a_config)
+	{
+		const auto penetrations = FindShapeFitShoePenetrations(
+			a_originalStocking,
+			a_fittedStocking,
+			a_shoeSurface,
+			a_config);
+		return penetrations.vertices.size() +
+		       penetrations.triangles.size();
 	}
 }

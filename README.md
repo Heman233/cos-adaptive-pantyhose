@@ -6,7 +6,7 @@ RaceMenu/SKEE BodyMorph 调整脚部角度和袜履贴合状态。
 **Adjustable Pantyhose** 是 **AdeptivePantyhose** 思路的独立二创分支。它不修改源
 NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装资产。
 
-当前发布版本为 `2.5.2`
+当前发布版本为 `2.7.0` 实验候选
 唯一发布形态：单个 CommonLibSSE-NG `flatrim` DLL，同时面向 SE 与 AE。
 许可证：`GPL-3.0-or-later`。
 
@@ -14,6 +14,20 @@ NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装
 
 - **未知鞋不再无解**：未知鞋默认进入 `manual_required`，显示可用 morph 通道，
   由玩家校准后保存为逐鞋覆盖；不会把陌生鞋静默猜成平底或高跟。
+- **统一 3D 袜鞋调整页**：在同一个页面调整高度、查看鞋袜网格、使用红/绿笔刷
+  精细清理，并通过底部单一主按钮提交高度、已计算的脚型结果和需要的手动遮罩；
+  待保存状态直接显示在该按钮上，成功后自动清除；
+  支持局部四等分、
+  默认对称笔刷和可逆运行时应用。
+- **精确参考脚形传递**：读取玩家平脚参考 C、鞋内 Feet B 和 `NoHeel=1` 时缓存的
+  袜子平脚形态 A_flat；验证 B/C 索引拓扑后直接传递 `B-C`，并对目标脚模做逐轮
+  有符号距离 clearance。旧权重/最近面投影已停用；法线和切线只更新脚部受影响
+  顶点及邻接环，避免整条袜子变色。脚部拓扑与权重兼容的 Cos 袜子共享同一份
+  脚部缓存。
+- **常驻且不依赖鞋壳的画布**：只要当前 profile 有效且丝袜可捕获，3D 页面就保持
+  可用；无可用鞋壳的鞋子会退化为丝袜画布，自动提示禁用，手动编辑继续工作。
+- **光脚外观层与单边袜**：光脚笔刷保存为当前 profile/丝袜的外观遮罩，之后穿鞋
+  仍然生效；鞋层与外观层独立保存、按固定优先级合成，鞋层不能解除外观层删除。
 - **单 DLL，双运行时**：同一份发布包包含 SE 1.5.97、显式允许的 AE 1.6.x
   完整功能路径，以及 AE 1.7.104 已构建静态兼容路径，
   不再维护容易装错的 SE-only/AE-only 文件。
@@ -35,7 +49,7 @@ NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装
 | 运行时 | 版本 | 当前状态 |
 |---|---|---|
 | Skyrim SE | `1.5.97` | 已验证 morph 基线；现有玩家流程已由用户实机验收 |
-| Skyrim AE | 下列明确的 1.6.x 列表 | 完整 Morph/Preview 路径；依据 2.5.1 AE 用户实机兼容和 2.5.2 静态回归放行 |
+| Skyrim AE | 下列明确的 1.6.x 列表 | 完整 Morph/Preview 路径；依据 2.5.1 AE 用户实机兼容和 2.6.1 静态回归放行 |
 | Skyrim AE | `1.7.104` | 已构建且静态验证通过，允许完整功能路径；尚未实机验证，因此不标为 fully supported |
 | Skyrim AE | `1.7.99` | 拒绝加载：缺少匹配 RaceMenu/SKEE 公开证据 |
 | Skyrim VR | — | 不支持 |
@@ -52,7 +66,7 @@ Safe Uninstall 的清理写入继续使用独立的安全清理通道。
 
 “代码允许初始化”不等于“功能支持”，SKEE 可用也不等于视觉通过。SE `1.5.97`
 的 v2.5.0 核心流程和 v2.5.1 当前菜单框架路径已有用户实机证据；AE 1.6.x 的
-完整功能兼容来自 2.5.1 用户实机证明与 2.5.2 静态回归。AE `1.7.104` 已进入
+完整功能兼容来自 2.5.1 用户实机证明与 2.6.1 静态回归。AE `1.7.104` 已进入
 发布支持表，但仅到静态兼容等级，不能写成 fully supported。
 
 ## 📦 环境要求
@@ -75,14 +89,14 @@ Safe Uninstall 的清理写入继续使用独立的安全清理通道。
 1. 安装并启用上述运行依赖与原始服装资产。
 2. 停用旧 `AdeptivePantyhose_SE.dll`、旧 OAR-IED 同名 DLL 及其他同时写同一
    Actor morph 的提供者。
-3. 在 MO2 中安装 `Adjustable Pantyhose-v2.5.2.zip`。
+3. 在 MO2 中安装 `Adjustable Pantyhose-v2.7.0.zip`。
 4. 启用 `Adjustable Pantyhose` 并启动游戏。
 5. 确认日志出现插件版本、`DataLoaded`、`SKEE: BodyMorph v4 ready` 和
    `SKSE Menu Framework registered (mode=api-compatible, API=1, menuEvent=true)`。
 
 当前包的 `meta.ini` 使用 MO2 游戏插件标识 `gameName=SkyrimSE`，不是显示名称
 `Skyrim Special Edition`。如果 MO2 显示“此模组源于其他游戏”，通常表示正在安装
-旧版或错误重打包的 ZIP；请重新下载当前 `Adjustable Pantyhose-v2.5.2.zip`。该提示
+旧版或错误重打包的 ZIP；请重新下载当前 `Adjustable Pantyhose-v2.7.0.zip`。该提示
 是归档元数据不匹配，不代表 DLL 内容来自其他游戏。打包规则见
 [`packaging/README.md`](packaging/README.md)。
 
@@ -111,6 +125,23 @@ SKSE Menu Framework -> Adjustable Pantyhose
 4. 点击“保存并关闭”，生成逐鞋覆盖。
 
 直接关闭菜单会撤销未保存预览。没有保存的 `overrides=0` 是正常状态，不是错误。
+
+**鞋内脚模自动识别**默认关闭，可在设置页手动开启。开启后，穿着带 `Feet` 的鞋时，
+插件自动尝试捕获；强度为
+0% 等同于关闭。当前鞋没有可用脚模、玩家参考 C 不可用、当前袜子尚未缓存 A_flat，
+或 B/C 拓扑不能精确对应时，只停止该模块并显示原因，不影响高度和手动遮罩。
+脚模规划在后台计算，装备或强度变化后只应用最新上下文。逐鞋“恢复 / 删除”位于
+“日志 / 数据档案”页，不再受 3D 工作台自动进入逻辑遮挡。
+
+“自动学习／校准”会先把当前袜子高度保存为内存快照，再恢复干净基础分区并清零当前
+高度后重新计算，防止重复校准叠加位移。只有点击 3D 工作台的总保存按钮时，快照高度
+和脚型结果才一起写入玩家鞋履数据；未保存就换鞋会恢复原高度覆盖。切换到光脚时
+鞋内脚型与鞋范围遮罩立即退出，光脚外观遮罩不受影响。
+
+旧权重/最近面投影路径会在实际使用中造成丝袜变色和形状错误，现已由精确参考
+脚形传递替换。新路径只在取得玩家平脚 C、鞋内 Feet B 和 `NoHeel=1` 缓存的
+A_flat 时运行；该实验功能默认关闭，开启后仍需玩家主动校准或保存，也不代表稳定版
+跨鞋袜、动画或 Profile 支持承诺。
 
 ## 🛠 从源码构建
 
@@ -167,9 +198,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\package_dist.ps1 `
 
 ```text
 dist/Adjustable Pantyhose/
-dist/Adjustable Pantyhose-v2.5.2.zip
-dist/Adjustable Pantyhose-v2.5.2.zip.sha256
-dist/Adjustable Pantyhose-v2.5.2.zip.manifest.sha256
+dist/Adjustable Pantyhose-v2.7.0.zip
+dist/Adjustable Pantyhose-v2.7.0.zip.sha256
+dist/Adjustable Pantyhose-v2.7.0.zip.manifest.sha256
 ```
 
 N 网 ZIP 只包含运行文件、`meta.ini`、第三方声明和完整许可证材料。README、用户
@@ -218,7 +249,7 @@ manual_required
 
 常见判断：
 
-- **没有菜单**：先确认使用 v2.5.2，查看能力探测日志、DLL winner 和 `skse64.log`。
+- **没有菜单**：先确认使用 v2.7.0，查看能力探测日志、DLL winner 和 `skse64.log`。
 - **没有 `BodyMorph v4 ready`**：先修 RaceMenu/SKEE，不要先怪 profile。
 - **`DLL is present but was not loaded`**：文件存在但 SKSE 没有加载模块，检查加载
   失败、依赖和游戏/SKSE 精确版本。
@@ -259,12 +290,13 @@ SKSE Menu Framework -> Adjustable Pantyhose -> Settings -> Safe Uninstall
 **SE 1.5.97 能用吗？**
 
 能。SE `1.5.97` 核心玩家流程已完成用户实机验收；v2.5.1 在当前框架路径上的用户
-实机复测暂未发现问题。v2.5.2 仍需独立完成运行时回归。
+实机复测暂未发现问题。v2.6.1 新增的常驻画布、光脚外观层、无鞋壳回退与分层遮罩
+仍需独立完成实机回归。
 
 **AE 能用吗？**
 
 显式列出的 AE 1.6.x 允许完整 Morph/Preview 路径，依据是 2.5.1 版本的 AE
-用户实机兼容证明和 2.5.2 静态回归。Epic `1.6.678`、未知 1.6.x 和未知 1.7.x
+用户实机兼容证明和 2.6.1 静态回归。Epic `1.6.678`、未知 1.6.x 和未知 1.7.x
 仍会拒绝加载，不能外推成“所有 AE 已兼容”。
 
 **1.7.104 支持吗？**
@@ -276,7 +308,7 @@ RaceMenu 版本和相关日志。
 
 **支持 NPC、随从或 VR 吗？**
 
-不支持。v2.5.2 只处理玩家。
+不支持。v2.7.0 只处理玩家。
 
 **第一次安装要重刷 BodySlide 吗？**
 

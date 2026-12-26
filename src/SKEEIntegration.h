@@ -46,7 +46,10 @@ public:
     [[nodiscard]] auto GetNamespacedMorphValue(RE::Actor& a_actor,
                                                std::string_view a_morphName) const
         -> std::optional<float>;
-    void QueueModelUpdate(RE::Actor& a_actor);
+    void QueueModelUpdate(
+        RE::Actor& a_actor,
+        bool a_refreshCanvasAfterMorph = false,
+        bool a_requestRuntimeAfterMorph = false);
 
 private:
     IBodyMorphInterface* m_bodyMorph = nullptr;

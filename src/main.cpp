@@ -129,7 +129,8 @@ void OnMessage(SKSE::MessagingInterface::Message* a_message)
             manager.OnPostLoadGame(success);
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
             if (success) {
-                CosAdaptive::Clipping::Runtime::GetSingleton().RequestEvaluation("post_load_game");
+                CosAdaptive::Clipping::Runtime::GetSingleton()
+                    .RequestPostLoadRecovery();
             }
 #endif
             CosAdaptive::Menu::Register();
