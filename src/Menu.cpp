@@ -1578,24 +1578,58 @@ void DrawClipMaskPainterPage(Manager& a_manager)
     auto& runtime = CosAdaptive::Clipping::Runtime::GetSingleton();
     const auto settings = a_manager.GetSettings();
     const auto snapshot = a_manager.GetSnapshot();
-    if (settings.safeUninstallMode) {
-        TextWrappedUnformatted(L("mask_painter.title"));
-        TextColoredWrapped(
-            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
-            "%s",
-            L("mask_painter.safe_uninstall_blocked").c_str());
-        return;
-    }
-    if (!settings.clippingExperiment) {
-        TextWrappedUnformatted(L("mask_painter.title"));
-        TextColoredWrapped(
-            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
-            "%s",
-            L("mask_painter.clipping_disabled_readonly")
-                .c_str());
-        return;
-    }
     PollPendingMorphSave(a_manager);
+    if (settings.safeUninstallMode ||
+        !settings.clippingExperiment) {
+        if (!PainterHasUnsavedMasks()) {
+            ResetClipPainter(true);
+            return;
+        }
+        TextWrappedUnformatted(L("mask_painter.title"));
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+            "%s",
+            L(settings.safeUninstallMode ?
+                  "mask_painter.safe_uninstall_blocked" :
+                  "mask_painter.clipping_disabled_readonly")
+                .c_str());
+        const bool operationBusy =
+            g_painter.saving ||
+            g_painter.maskSaveAfterHeight ||
+            g_ui.pendingSaveRequest != 0;
+        ActionFlow blockedActions;
+        if (settings.safeUninstallMode) {
+            if (DrawCompactButton(
+                    blockedActions,
+                    L("settings.resume"),
+                    L("mask_painter.resume_safe_uninstall_help"),
+                    !operationBusy)) {
+                a_manager.ResumeAutomaticAdaptation();
+            }
+        } else if (DrawCompactButton(
+                       blockedActions,
+                       L("mask_painter.enable_and_continue"),
+                       L("mask_painter.enable_and_continue_help"),
+                       !operationBusy)) {
+            a_manager.SetSetting(
+                SettingId::kClippingExperiment,
+                true);
+        }
+        if (DrawCompactButton(
+                blockedActions,
+                L("mask_painter.discard_and_return"),
+                L("mask_painter.discard_and_return_help"),
+                !operationBusy)) {
+            ReturnFromClipPainter();
+            return;
+        }
+        if (operationBusy) {
+            TextDisabledWrapped(
+                "%s",
+                L("shoes.save_in_progress").c_str());
+        }
+        return;
+    }
 
     if (g_painter.phase == ClipPainterUi::Phase::loading) {
         const auto result =

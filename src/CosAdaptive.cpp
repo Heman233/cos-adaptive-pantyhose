@@ -4004,10 +4004,10 @@ void Manager::AutoCalibrateCurrent()
         const auto baselineValidation =
             runtime.ValidateShapeFitBaseline(
                 "auto_calibrate_preflight");
-        if (!baselineValidation.complete)
+        if (!baselineValidation.hasUsableShapes)
         {
             logger::warn(
-                "Auto calibration blocked before Morph/Override changes: Shape Fit baseline is incomplete profile='{}' shoe='{}' shapes={} trusted={}",
+                "Auto calibration blocked before Morph/Override changes: no usable trusted Shape Fit baseline profile='{}' shoe='{}' shapes={} trusted={}",
                 preflightSnapshot.profileId,
                 preflightSnapshot.shoeKey,
                 baselineValidation.shapes.size(),

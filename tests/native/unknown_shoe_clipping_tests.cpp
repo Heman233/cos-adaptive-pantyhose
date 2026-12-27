@@ -769,6 +769,23 @@ namespace
 				shoe.View(),
 				config) == 0,
 			"unchanged original hosiery must not be reported as a new penetration");
+		auto coveredBefore = original;
+		for (auto& vertex : coveredBefore.vertices)
+		{
+			vertex.z = 1.0F;
+		}
+		auto coveredAfter = coveredBefore;
+		for (auto& vertex : coveredAfter.vertices)
+		{
+			vertex.z = 1.05F;
+		}
+		Require(
+			CountShapeFitShoePenetrations(
+				coveredBefore.View(),
+				coveredAfter.View(),
+				shoe.View(),
+				config) == 0,
+			"pre-existing coverage within the allowed shell band must not be reclassified as newly introduced");
 		const auto penetrations = FindShapeFitShoePenetrations(
 			original.View(),
 			fitted.View(),

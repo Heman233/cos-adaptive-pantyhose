@@ -1951,6 +1951,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("RefreshCurrentStockingMesh(", header)
         self.assertIn("ValidateShapeFitBaseline(", header)
         self.assertIn("StockingMeshRefreshResult", header)
+        self.assertIn("HasTrustedStockingMeshBaseline(", header)
+        self.assertIn("bool hasUsableShapes{}", header)
         self.assertIn("RefreshStockingMesh()", manager_header)
         self.assertIn(
             "RollbackPendingCalibrationBeforeMeshRefresh()",
@@ -1969,14 +1971,36 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ]
         for required in (
             "RestoreAppliedDetailed(a_reason)",
+            "CacheFlatFootReferences(snapshot, stockings)",
+            "ShapeFit::AllowsShapeFitInput(",
             "BuildFlatBaselineCandidate(",
-            "input_restore_unresolved",
+            "input_source_untrusted:",
             "StockingMeshRefreshShapeStatus::",
-            "result.complete",
+            "HasTrustedStockingMeshBaseline(",
+            "result.hasUsableShapes",
         ):
             self.assertIn(required, validation_block)
+        self.assertNotIn(
+            "StockingMeshRefreshShapeStatus::\n\t\t\t\t\t\t\t\tfailed",
+            validation_block,
+            "missing references and untrusted Shapes must be skipped independently",
+        )
         self.assertNotIn("ClearShapeFitSession();", validation_block)
         self.assertNotIn("ApplyPlan(", validation_block)
+        cache_block = runtime[
+            runtime.index("std::size_t CacheFlatFootReferences("):
+            runtime.index(
+                "void LoadPackagedFlatFootReferences(",
+                runtime.index("std::size_t CacheFlatFootReferences("),
+            )
+        ]
+        for required in (
+            "ShouldCaptureFlatFootReference(",
+            "ShapeFit::AllowsShapeFitInput(",
+            "BuildFootReferenceSlice(",
+            "FootReferenceMatches(",
+        ):
+            self.assertIn(required, cache_block)
         refresh_block = runtime[
             runtime.index("StockingMeshRefreshResult RefreshCurrentStockingMesh("):
             runtime.index(
@@ -1992,11 +2016,13 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "LoadPackagedFlatFootReferences();",
             "CaptureAllStockingGeometries(",
             "BuildFlatBaselineCandidate(",
+            "ShapeFit::AllowsShapeFitInput(",
             "rollbackAddedShape(",
             "ApplyPlan(",
             "CreateDeepCopy(",
             "active.back().original =",
             "geometryCacheRefresh.store(true);",
+            "result.hasUsableShapes",
             "result.complete",
         ):
             self.assertIn(required, refresh_block)
@@ -2032,6 +2058,16 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             auto_calibrate.index("ValidateShapeFitBaseline("),
             auto_calibrate.index("SaveShapeFitTuningLocked()"),
             "all Shape baselines must be validated before persistent or Morph state changes",
+        )
+        self.assertIn(
+            "if (!baselineValidation.hasUsableShapes)",
+            auto_calibrate,
+            "a usable trusted Shape must be sufficient without accepting skipped Shapes",
+        )
+        self.assertNotIn(
+            "if (!baselineValidation.complete)",
+            auto_calibrate,
+            "one missing Shape reference must not reject the entire socks baseline",
         )
         self.assertIn("runtime.RestoreActiveNow(", auto_calibrate)
         self.assertNotIn("runtime.RestoreNow(", auto_calibrate)

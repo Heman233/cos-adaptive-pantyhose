@@ -2389,6 +2389,98 @@ namespace CosAdaptive::Clipping
 		bool painterSaveSucceeded{ false };
 		std::string painterSaveMessage;
 
+		std::size_t CacheFlatFootReferences(
+			const Snapshot& a_snapshot,
+			const std::span<const CapturedGeometry> a_stockings)
+		{
+			if (!ShouldCaptureFlatFootReference(
+				    this->hasNoHeelState.load(),
+				    this->noheelState.load()))
+			{
+				return 0;
+			}
+
+			std::size_t cachedFlatShapes = 0;
+			for (const auto& stocking : a_stockings)
+			{
+				if (!ShapeFit::AllowsShapeFitInput(
+					    stocking.inputStatus) ||
+				    !HasUsableWeightVectors(
+					    stocking.footWeights,
+					    stocking.toeWeights,
+					    stocking.vertices.size()))
+				{
+					continue;
+				}
+				const auto slice =
+					BuildFootReferenceSlice(
+						stocking.triangles,
+						stocking.footWeights,
+						stocking.toeWeights);
+				if (slice.topology == 0)
+				{
+					continue;
+				}
+				CachedFlatFootReference reference;
+				reference.triangles = slice.triangles;
+				reference.flatVertices.reserve(
+					slice.vertexIndices.size());
+				reference.footWeights.reserve(
+					slice.vertexIndices.size());
+				reference.toeWeights.reserve(
+					slice.vertexIndices.size());
+				for (const auto global :
+				     slice.vertexIndices)
+				{
+					reference.flatVertices.push_back(
+						stocking.vertices[global]);
+					reference.footWeights.push_back(
+						stocking.footWeights[global]);
+					reference.toeWeights.push_back(
+						stocking.toeWeights[global]);
+				}
+				reference.sourceStockingKey =
+					a_snapshot.stockingKey;
+				reference.sourceShapeName =
+					stocking.shapeName;
+				const auto key =
+					BuildFlatFootReferenceBucketKey(
+						a_snapshot.profileId,
+						slice.topology);
+				auto& bucket =
+					this->flatFootReferenceCache[key];
+				const auto existing =
+					std::ranges::find_if(
+						bucket,
+						[&](const auto& a_cached) {
+							return FootReferenceMatches(
+								a_cached,
+								slice,
+								stocking.footWeights,
+								stocking.toeWeights);
+						});
+				if (existing == bucket.end())
+				{
+					bucket.push_back(std::move(reference));
+				}
+				else
+				{
+					*existing = std::move(reference);
+				}
+				++cachedFlatShapes;
+			}
+			if (cachedFlatShapes != 0)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] cached flat foot references shapes={} profile='{}' stocking='{}' noheel={:.2f}",
+					cachedFlatShapes,
+					a_snapshot.profileId,
+					a_snapshot.stockingKey,
+					this->noheelState.load());
+			}
+			return cachedFlatShapes;
+		}
+
 		void LoadPackagedFlatFootReferences()
 		{
 			if (packagedFootReferencesLoaded)
@@ -7361,85 +7453,7 @@ namespace CosAdaptive::Clipping
 				ShouldCaptureFlatFootReference(
 					this->hasNoHeelState.load(),
 					this->noheelState.load());
-			if (captureFlatReference)
-			{
-				std::size_t cachedFlatShapes = 0;
-				for (const auto& stocking : stockings)
-				{
-					if (!HasUsableWeightVectors(
-							stocking.footWeights,
-							stocking.toeWeights,
-							stocking.vertices.size()))
-					{
-						continue;
-					}
-					const auto slice =
-						BuildFootReferenceSlice(
-							stocking.triangles,
-							stocking.footWeights,
-							stocking.toeWeights);
-					if (slice.topology == 0)
-					{
-						continue;
-					}
-					CachedFlatFootReference reference;
-					reference.triangles = slice.triangles;
-					reference.flatVertices.reserve(
-						slice.vertexIndices.size());
-					reference.footWeights.reserve(
-						slice.vertexIndices.size());
-					reference.toeWeights.reserve(
-						slice.vertexIndices.size());
-					for (const auto global :
-					     slice.vertexIndices)
-					{
-						reference.flatVertices.push_back(
-							stocking.vertices[global]);
-						reference.footWeights.push_back(
-							stocking.footWeights[global]);
-						reference.toeWeights.push_back(
-							stocking.toeWeights[global]);
-					}
-					reference.sourceStockingKey =
-						snapshot.stockingKey;
-					reference.sourceShapeName =
-						stocking.shapeName;
-					const auto key =
-						BuildFlatFootReferenceBucketKey(
-							snapshot.profileId,
-							slice.topology);
-					auto& bucket =
-						this->flatFootReferenceCache[key];
-					const auto existing =
-						std::ranges::find_if(
-							bucket,
-							[&](const auto& a_cached) {
-								return FootReferenceMatches(
-									a_cached,
-									slice,
-									stocking.footWeights,
-									stocking.toeWeights);
-							});
-					if (existing == bucket.end())
-					{
-						bucket.push_back(std::move(reference));
-					}
-					else
-					{
-						*existing = std::move(reference);
-					}
-					++cachedFlatShapes;
-				}
-				if (cachedFlatShapes != 0)
-				{
-					logger::debug(
-						"[UnknownShoeShapeFit] cached flat foot references shapes={} profile='{}' stocking='{}' noheel={:.2f}",
-						cachedFlatShapes,
-						snapshot.profileId,
-						snapshot.stockingKey,
-						this->noheelState.load());
-				}
-			}
+			(void)CacheFlatFootReferences(snapshot, stockings);
 			CapturedGeometry emptyShoe;
 			const CapturedGeometry* shoe = &emptyShoe;
 			std::string shoeReason;
@@ -9279,22 +9293,27 @@ namespace CosAdaptive::Clipping
 			{
 				return result;
 			}
+			(void)CacheFlatFootReferences(snapshot, stockings);
 			result.shapes.reserve(stockings.size());
-			std::size_t applicable = 0;
+			std::size_t skipped = 0;
 			for (const auto& stocking : stockings)
 			{
-				if (stocking.inputStatus ==
-					    ShapeFit::GeometrySource::retry ||
-				    stocking.inputStatus ==
-					    ShapeFit::GeometrySource::abandoned)
+				if (!ShapeFit::AllowsShapeFitInput(
+					    stocking.inputStatus))
 				{
 					result.shapes.push_back(
 						StockingMeshRefreshShape{
 							stocking.shapeName,
 							StockingMeshRefreshShapeStatus::
-								failed,
-							"input_restore_unresolved"
+								skipped,
+							std::format(
+								"input_source_untrusted:{}",
+								ShapeFit::
+									GeometrySourceName(
+										stocking
+											.inputStatus))
 						});
+					++skipped;
 					continue;
 				}
 				std::vector<Vec3> candidate;
@@ -9312,14 +9331,17 @@ namespace CosAdaptive::Clipping
 							stocking.shapeName,
 							isApplicable ?
 								StockingMeshRefreshShapeStatus::
-									failed :
+									skipped :
 								StockingMeshRefreshShapeStatus::
 									notApplicable,
 							std::move(reason)
 						});
+					if (isApplicable)
+					{
+						++skipped;
+					}
 					continue;
 				}
-				++applicable;
 				++result.trustedShapes;
 				result.shapes.push_back(
 					StockingMeshRefreshShape{
@@ -9329,21 +9351,19 @@ namespace CosAdaptive::Clipping
 						{}
 					});
 			}
-			result.complete =
-				applicable != 0 &&
-				std::ranges::all_of(
-					result.shapes,
-					[](const auto& a_shape) {
-						return a_shape.status !=
-						       StockingMeshRefreshShapeStatus::
-							       failed;
-					});
+			result.hasUsableShapes =
+				HasTrustedStockingMeshBaseline(
+					result.shapes);
+			result.complete = result.hasUsableShapes;
 			logger::info(
-				"[UnknownShoeShapeFit] baseline validation reason={} shapes={} trusted={} complete={}",
+				"[UnknownShoeShapeFit] baseline validation reason={} shapes={} trusted={} skipped={} usable={}",
 				a_reason,
 				result.shapes.size(),
 				result.trustedShapes,
-				result.complete ? "yes" : "no");
+				skipped,
+				result.hasUsableShapes ?
+					"yes" :
+					"no");
 			return result;
 		}
 
@@ -9390,8 +9410,9 @@ namespace CosAdaptive::Clipping
 			{
 				return result;
 			}
+			(void)CacheFlatFootReferences(snapshot, stockings);
 			result.shapes.reserve(stockings.size());
-			std::size_t applicable = 0;
+			std::size_t skipped = 0;
 			const auto rollbackAddedShape =
 				[&](const std::size_t a_activeBefore) {
 					if (active.size() <= a_activeBefore)
@@ -9424,19 +9445,22 @@ namespace CosAdaptive::Clipping
 			};
 			for (auto& stocking : stockings)
 			{
-				if (stocking.inputStatus ==
-					    ShapeFit::GeometrySource::retry ||
-				    stocking.inputStatus ==
-					    ShapeFit::GeometrySource::abandoned)
+				if (!ShapeFit::AllowsShapeFitInput(
+					    stocking.inputStatus))
 				{
-					reject(
-						stocking.shapeName,
-						std::format(
-							"input_restore_unresolved:{}",
-							ShapeFit::
-								GeometrySourceName(
-									stocking
-										.inputStatus)));
+					result.shapes.push_back(
+						StockingMeshRefreshShape{
+							stocking.shapeName,
+							StockingMeshRefreshShapeStatus::
+								skipped,
+							std::format(
+								"input_source_untrusted:{}",
+								ShapeFit::
+									GeometrySourceName(
+										stocking
+											.inputStatus))
+						});
+					++skipped;
 					continue;
 				}
 				std::vector<Vec3> candidate;
@@ -9451,14 +9475,14 @@ namespace CosAdaptive::Clipping
 				{
 					if (isApplicable)
 					{
-						++applicable;
+						++skipped;
 					}
 					result.shapes.push_back(
 						StockingMeshRefreshShape{
 							stocking.shapeName,
 							isApplicable ?
 								StockingMeshRefreshShapeStatus::
-									failed :
+									skipped :
 								StockingMeshRefreshShapeStatus::
 									notApplicable,
 							std::move(
@@ -9466,7 +9490,6 @@ namespace CosAdaptive::Clipping
 						});
 					continue;
 				}
-				++applicable;
 				PlanResult refreshPlan;
 				std::string applyReason;
 				const auto activeBefore =
@@ -9565,8 +9588,11 @@ namespace CosAdaptive::Clipping
 			{
 				geometryCacheRefresh.store(true);
 			}
+			result.hasUsableShapes =
+				HasTrustedStockingMeshBaseline(
+					result.shapes);
 			result.complete =
-				applicable != 0 &&
+				result.hasUsableShapes &&
 				std::ranges::all_of(
 					result.shapes,
 					[](const auto& a_shape) {
@@ -9575,10 +9601,11 @@ namespace CosAdaptive::Clipping
 							       failed;
 					});
 			logger::info(
-				"[UnknownShoeClipping] force refreshed stocking base reason={} shapes={} trusted={} complete={} restore_replaced={} restore_retry={}",
+				"[UnknownShoeClipping] force refreshed stocking base reason={} shapes={} trusted={} skipped={} complete={} restore_replaced={} restore_retry={}",
 				a_reason,
 				result.shapes.size(),
 				result.trustedShapes,
+				skipped,
 				result.complete ? "yes" : "no",
 				restoreReport.replacedCount,
 				restoreReport.retryCount);

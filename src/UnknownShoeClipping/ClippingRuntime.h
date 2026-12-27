@@ -2,11 +2,13 @@
 
 #include "UnknownShoeClipping/ClipMaskStore.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -75,6 +77,7 @@ namespace CosAdaptive::Clipping
 	enum class StockingMeshRefreshShapeStatus : std::uint8_t
 	{
 		trusted,
+		skipped,
 		notApplicable,
 		failed
 	};
@@ -92,8 +95,20 @@ namespace CosAdaptive::Clipping
 	{
 		std::vector<StockingMeshRefreshShape> shapes;
 		std::size_t trustedShapes{};
+		bool hasUsableShapes{};
 		bool complete{};
 	};
+
+	[[nodiscard]] constexpr bool HasTrustedStockingMeshBaseline(
+		const std::span<const StockingMeshRefreshShape> a_shapes) noexcept
+	{
+		return std::ranges::any_of(
+			a_shapes,
+			[](const auto& a_shape) {
+				return a_shape.status ==
+				       StockingMeshRefreshShapeStatus::trusted;
+			});
+	}
 
 	[[nodiscard]] inline bool ShouldCaptureFlatFootReference(
 		const bool a_hasNoHeel,

@@ -143,6 +143,19 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
             "void DrawClipMaskPainterPage(",
             "void DrawCurrentShoeClippingControls",
         )
+        blocked = page[
+            page.index("if (settings.safeUninstallMode ||"):
+            page.index("if (g_painter.phase == ClipPainterUi::Phase::loading)")
+        ]
+        self.assertIn("if (!PainterHasUnsavedMasks())", blocked)
+        self.assertIn("ResetClipPainter(true);", blocked)
+        self.assertIn("mask_painter.enable_and_continue", blocked)
+        self.assertIn("mask_painter.resume_safe_uninstall_help", blocked)
+        self.assertIn("a_manager.SetSetting(", blocked)
+        self.assertIn("a_manager.ResumeAutomaticAdaptation();", blocked)
+        self.assertIn("mask_painter.discard_and_return", blocked)
+        self.assertIn("ReturnFromClipPainter();", blocked)
+        self.assertNotIn("Delete", blocked)
         self.assertIn("mask_painter.discard_and_return", page)
         self.assertIn("ReturnFromClipPainter()", page)
         event = menu[menu.index("void __stdcall OnMenuEvent"):]
@@ -186,6 +199,34 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         self.assertIn("activity.auto_calibrate_morph_clear_failed", auto)
         self.assertIn("RollbackPendingCalibrationBeforeMeshRefresh();", auto)
         self.assertIn("runtime.ResetShapeFitSession();", auto)
+        refresh_failure = auto[
+            auto.index("const auto refreshResult ="):
+            auto.index("if (auto* player =", auto.index("const auto refreshResult ="))
+        ]
+        for required in (
+            "if (!refreshResult.complete)",
+            "runtime.RestoreActiveNow(",
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            "runtime.ResetShapeFitSession();",
+            "return;",
+        ):
+            self.assertIn(required, refresh_failure)
+        self.assertLess(
+            refresh_failure.index("runtime.RestoreActiveNow("),
+            refresh_failure.index("RollbackPendingCalibrationBeforeMeshRefresh();"),
+        )
+        morph_failure = auto[
+            auto.index("if (!cleared)"):
+            auto.index("} else {", auto.index("if (!cleared)"))
+        ]
+        for required in (
+            "runtime.RestoreActiveNow(",
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            "runtime.ResetShapeFitSession();",
+            "return;",
+        ):
+            self.assertIn(required, morph_failure)
+        self.assertNotIn("RequestShapeFitCalibration(", morph_failure)
 
         setter = block(
             manager,
@@ -276,6 +317,9 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
             "mask_painter.draft_owner_fmt",
             "mask_painter.return_to_equipment",
             "mask_painter.discard_and_return",
+            "mask_painter.enable_and_continue",
+            "mask_painter.enable_and_continue_help",
+            "mask_painter.resume_safe_uninstall_help",
             "mask_painter.geometry_stale_unsaved",
             "mask_painter.clipping_disabled_readonly",
             "profiles.mask_draft_stays_open",

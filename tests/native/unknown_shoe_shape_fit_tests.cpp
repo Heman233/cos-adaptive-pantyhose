@@ -13,8 +13,11 @@
 using CosAdaptive::Clipping::MeshView;
 using CosAdaptive::Clipping::PlannerConfig;
 using CosAdaptive::Clipping::ShouldCaptureFlatFootReference;
+using CosAdaptive::Clipping::StockingMeshRefreshShape;
+using CosAdaptive::Clipping::StockingMeshRefreshShapeStatus;
 using CosAdaptive::Clipping::TopologySignature;
 using CosAdaptive::Clipping::Vec3;
+using CosAdaptive::Clipping::HasTrustedStockingMeshBaseline;
 using CosAdaptive::ShapeFit::ApplyLocalShapeFitConstraints;
 using CosAdaptive::ShapeFit::PlanBoundShapeFit;
 using CosAdaptive::ShapeFit::PlanReferenceShapeTransfer;
@@ -611,6 +614,15 @@ namespace
 		Require(
 			ShouldCaptureFlatFootReference(true, 0.95F),
 			"verified flat endpoint should capture a flat reference");
+		Require(
+			ShouldCaptureFlatFootReference(true, 0.95F) &&
+				ShapeFit::AllowsShapeFitInput(
+					ShapeFit::GeometrySource::firstTakeover),
+			"trusted flat geometry should be eligible for reference capture");
+		Require(
+			!ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::replacedUnverified),
+			"replaced runtime geometry must never enter the flat reference cache");
 	}
 
 	void TestCachedDeltaUsesSameConstraintContractOnSameInput()
@@ -1148,6 +1160,112 @@ namespace
 			"untrusted shape must be rejected independently");
 	}
 
+	void TestTrustedBaselineShapesRemainIndependent()
+	{
+		const std::array partial{
+			StockingMeshRefreshShape{
+				"valid",
+				StockingMeshRefreshShapeStatus::trusted,
+				{}
+			},
+			StockingMeshRefreshShape{
+				"missing-reference",
+				StockingMeshRefreshShapeStatus::skipped,
+				"flat_reference_missing"
+			},
+			StockingMeshRefreshShape{
+				"untrusted",
+				StockingMeshRefreshShapeStatus::skipped,
+				"input_source_untrusted:replaced_unverified"
+			}
+		};
+		Require(
+			HasTrustedStockingMeshBaseline(partial),
+			"one trusted Shape must allow calibration without accepting skipped Shapes");
+
+		const std::array allSkipped{
+			StockingMeshRefreshShape{
+				"missing-reference",
+				StockingMeshRefreshShapeStatus::skipped,
+				"flat_reference_missing"
+			},
+			StockingMeshRefreshShape{
+				"untrusted",
+				StockingMeshRefreshShapeStatus::skipped,
+				"input_source_untrusted:replaced_unverified"
+			},
+			StockingMeshRefreshShape{
+				"no-foot-weights",
+				StockingMeshRefreshShapeStatus::notApplicable,
+				"foot_weights_unavailable"
+			}
+		};
+		Require(
+			!HasTrustedStockingMeshBaseline(allSkipped),
+			"all missing or untrusted Shapes must fail the global preflight");
+	}
+
+	void TestPlannerOutputPassesProductionValidationWithShoeContext()
+	{
+		auto current = Triangle(0.30F);
+		auto flat = Triangle(0.10F);
+		auto source = BilateralFoot(0.0F);
+		auto target = BilateralFoot(0.30F);
+		std::vector<float> sourceFoot;
+		std::vector<float> sourceToe;
+		std::vector<float> targetFoot;
+		std::vector<float> targetToe;
+		auto sourceView =
+			FootView(source, sourceFoot, sourceToe);
+		auto targetView =
+			FootView(target, targetFoot, targetToe);
+		std::vector<float> stockingFoot(3, 1.0F);
+		std::vector<float> stockingToe(3, 0.0F);
+		const auto config = BasicConfig();
+		const auto result = PlanReferenceShapeTransfer(
+			current.View(),
+			flat.View(),
+			stockingFoot,
+			stockingToe,
+			sourceView,
+			targetView,
+			config);
+		Require(
+			result.status == ShapeFitStatus::planned,
+			"real Planner fixture must produce a planned result");
+
+		const auto proof = MakeInputProof(
+			current,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		OwnedMesh shoe;
+		AddQuad(shoe, -3.0F, 3.0F, 100.0F);
+		PlannerConfig shoeConfig;
+		shoeConfig.maxCoverDistance = 1.0F;
+		shoeConfig.cellSize = 1.0F;
+		shoeConfig.minimumNormalAlignment = 0.5F;
+		shoeConfig.maxHiddenTriangleFraction = 1.0F;
+		const auto shoeView = shoe.View();
+		const auto validation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				ShapeFit::FingerprintVertices(
+					result.vertices),
+				result,
+				current.vertices,
+				current.triangles,
+				flat.vertices,
+				config,
+				&shoeView,
+				&shoeConfig);
+		Require(
+			validation.valid,
+			"real Planner output must pass the production gate when the shoe shell adds no new coverage");
+	}
+
 	void TestOutputValidationRejectsNewShoeCoverage()
 	{
 		const auto input = Triangle(0.0F);
@@ -1227,6 +1345,8 @@ int main()
 	TestLegacyCacheParsesButCannotHit();
 	TestOutputValidationRejectsUnsafeResults();
 	TestOneUntrustedShapeDoesNotRejectTrustedShape();
+	TestTrustedBaselineShapesRemainIndependent();
+	TestPlannerOutputPassesProductionValidationWithShoeContext();
 	TestOutputValidationRejectsNewShoeCoverage();
 	std::cout << "All unknown-shoe shape-fit planner tests passed\n";
 	return 0;
