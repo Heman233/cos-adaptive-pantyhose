@@ -6,7 +6,7 @@ RaceMenu/SKEE BodyMorph 调整脚部角度和袜履贴合状态。
 **Adjustable Pantyhose** 是 **AdeptivePantyhose** 思路的独立二创分支。它不修改源
 NIF、TRI、ESP/ESL 或存档，也不包含袜子、鞋、身体或其他服装资产。
 
-当前发布版本为 `2.7.0` 实验候选
+当前发布版本为 `2.7.0` beta（v39 实机验收构建）
 唯一发布形态：单个 CommonLibSSE-NG `flatrim` DLL，同时面向 SE 与 AE。
 许可证：`GPL-3.0-or-later`。
 
@@ -90,14 +90,14 @@ Safe Uninstall 的清理写入继续使用独立的安全清理通道。
 1. 安装并启用上述运行依赖与原始服装资产。
 2. 停用旧 `AdeptivePantyhose_SE.dll`、旧 OAR-IED 同名 DLL 及其他同时写同一
    Actor morph 的提供者。
-3. 在 MO2 中安装 `Adjustable Pantyhose-v2.7.0.zip`。
+3. 在 MO2 中安装 `Adjustable Pantyhose-v2.7.0-beta.zip`。
 4. 启用 `Adjustable Pantyhose` 并启动游戏。
 5. 确认日志出现插件版本、`DataLoaded`、`SKEE: BodyMorph v4 ready` 和
    `SKSE Menu Framework registered (mode=api-compatible, API=1, menuEvent=true)`。
 
 当前包的 `meta.ini` 使用 MO2 游戏插件标识 `gameName=SkyrimSE`，不是显示名称
 `Skyrim Special Edition`。如果 MO2 显示“此模组源于其他游戏”，通常表示正在安装
-旧版或错误重打包的 ZIP；请重新下载当前 `Adjustable Pantyhose-v2.7.0.zip`。该提示
+旧版或错误重打包的 ZIP；请重新下载当前 `Adjustable Pantyhose-v2.7.0-beta.zip`。该提示
 是归档元数据不匹配，不代表 DLL 内容来自其他游戏。打包规则见
 [`packaging/README.md`](packaging/README.md)。
 
@@ -192,16 +192,17 @@ build/msvc-flatrim-release/CosAdaptivePantyhose.pdb
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\package_dist.ps1 `
   -Source . `
-  -BuildDir .\build\msvc-flatrim-release
+  -BuildDir .\build\msvc-flatrim-release `
+  -ReleaseLabel beta
 ```
 
 输出：
 
 ```text
 dist/Adjustable Pantyhose/
-dist/Adjustable Pantyhose-v2.7.0.zip
-dist/Adjustable Pantyhose-v2.7.0.zip.sha256
-dist/Adjustable Pantyhose-v2.7.0.zip.manifest.sha256
+dist/Adjustable Pantyhose-v2.7.0-beta.zip
+dist/Adjustable Pantyhose-v2.7.0-beta.zip.sha256
+dist/Adjustable Pantyhose-v2.7.0-beta.zip.manifest.sha256
 ```
 
 N 网 ZIP 只包含运行文件、`meta.ini`、第三方声明和完整许可证材料。README、用户
@@ -250,7 +251,7 @@ manual_required
 
 常见判断：
 
-- **没有菜单**：先确认使用 v2.7.0，查看能力探测日志、DLL winner 和 `skse64.log`。
+- **没有菜单**：先确认使用 v2.7.0 beta，查看能力探测日志、DLL winner 和 `skse64.log`。
 - **没有 `BodyMorph v4 ready`**：先修 RaceMenu/SKEE，不要先怪 profile。
 - **`DLL is present but was not loaded`**：文件存在但 SKSE 没有加载模块，检查加载
   失败、依赖和游戏/SKSE 精确版本。

@@ -3396,6 +3396,14 @@ void DrawCurrentShoeClippingControls(Manager& a_manager,
                 runtimeStatus.fittedBoundVertices,
                 runtimeStatus.fitLocalFallbacks);
         } else if (runtimeStatus.shapeFitState ==
+                   CosAdaptive::Clipping::ShapeFitState::topologyFallback) {
+            TextColoredWrapped(
+                ImGuiMCP::ImVec4(0.35F, 0.80F, 1.0F, 1.0F),
+                L("settings.shape_fit_status_topology_fallback_fmt").c_str(),
+                runtimeStatus.movedVertices,
+                runtimeStatus.shapeFitStrengthApplied,
+                runtimeStatus.fitLocalFallbacks);
+        } else if (runtimeStatus.shapeFitState ==
                    CosAdaptive::Clipping::ShapeFitState::reduced) {
             TextColoredWrapped(
                 ImGuiMCP::ImVec4(1.0F, 0.72F, 0.25F, 1.0F),

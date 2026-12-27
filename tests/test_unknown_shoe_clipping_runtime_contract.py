@@ -90,9 +90,13 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "fit_clearance_fixes={}",
             "fit_max_push={:.3f}",
             "fit_max_pull={:.3f}",
+            "constraint_basis='{}' result_source='{}' route={}",
         ):
             self.assertIn(required, runtime)
-        self.assertNotIn("ShapeFit::PlanBoundShapeFit(", runtime)
+        self.assertEqual(
+            runtime.count("ShapeFit::PlanBoundShapeFit("),
+            1,
+        )
         self.assertNotIn("clip_skin_partition", runtime)
         self.assertNotIn("shape_fit_partition", runtime)
 
@@ -197,8 +201,19 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "part.toeWeights",
             "a_job.targetFeet",
             "result.planMs",
+            "reference_foot_topology_mismatch",
+            "ShapeFit::PlanBoundShapeFit(",
+            "partResult.topologyFallback = true",
         ):
             self.assertIn(required, worker)
+        self.assertLess(
+            worker.index("ShapeFit::PlanReferenceShapeTransfer("),
+            worker.index("reference_foot_topology_mismatch"),
+        )
+        self.assertLess(
+            worker.index("reference_foot_topology_mismatch"),
+            worker.index("ShapeFit::PlanBoundShapeFit("),
+        )
         for forbidden in (
             "RE::",
             "NiPointer",
@@ -585,6 +600,14 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             '"algorithmVersion",',
             '"finalVertices",',
             '"movedVertices",',
+            '"topologyFallback",',
+            '"sparseFinalVertices",',
+            '"sparseFinalVerticesFingerprint",',
+            "FingerprintSparseFinalVertices(",
+            "parsedSparseFinalFingerprint",
+            "persistedSparseFinalVertices",
+            "validatedSparsePersistedResult",
+            "trusted_sparse_persisted",
         ):
             self.assertIn(required, runtime)
         self.assertIn(
@@ -600,12 +623,26 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("std::ranges::any_of(", persisted)
         self.assertIn("seen[final.index] != 0", persisted)
         self.assertIn("final.position", persisted)
+        self.assertIn(
+            "!cachedPart->sparseFinalVertices &&",
+            persisted,
+        )
+        self.assertIn(
+            "!part.persistedSparseFinalVertices",
+            persisted,
+        )
+        self.assertIn("index <= previousIndex", runtime)
         self.assertNotIn(
             "config.maxPush *\n\t\t\t\t\t\t\t    4.0F",
             persisted,
             "cache restore must never widen the production displacement limit",
         )
         self.assertIn("ShapeFit::ValidateOutput(", persisted)
+        self.assertIn("cachedPart->topologyFallback", persisted)
+        self.assertIn(
+            "cachedPart->sparseFinalVertices ?",
+            persisted,
+        )
         self.assertNotIn("moved.delta", persisted)
         self.assertNotIn("cached.algorithmVersion <", persisted)
         self.assertIn(
@@ -621,11 +658,22 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
                 runtime.index("void PersistShapeFitResult("),
             )
         ]
+        self.assertIn("result.topologyFallback", saved)
         self.assertIn("part.finalVertices.reserve(", saved)
         self.assertIn("part.movedVertices =", saved)
         self.assertIn("part.outputVertexFingerprint =", saved)
         self.assertIn("part.inputProof = result.inputProof;", saved)
         self.assertIn("part.finalVertices.push_back(", saved)
+        self.assertIn("part.sparseFinalVertices = true;", saved)
+        self.assertIn("const Vec3 movement = Subtract(", saved)
+        self.assertIn(
+            "if (movementSquared <= 1.0e-10F)",
+            saved,
+        )
+        self.assertIn(
+            "part.sparseFinalVerticesFingerprint =",
+            saved,
+        )
 
     def test_shape_fit_lifecycle_proof_is_enforced_end_to_end(self) -> None:
         runtime = (
@@ -679,6 +727,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         for required in (
             "a_result->contextKey != a_contextKey",
             "ShapeFit::ValidateOutput(",
+            "!normalized.topologyFallback,",
+            "!normalized.persistedSparseFinalVertices);",
             "output rejected shape=",
             "validated->parts.push_back(",
         ):
@@ -696,9 +746,23 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "part.inputProof;",
             "part.outputVertexFingerprint",
             "ShapeFit::ValidateOutput(",
+            "!part.topologyFallback,",
+            "!part.persistedSparseFinalVertices);",
             "persisted result rejected shape=",
         ):
             self.assertIn(required, persisted)
+        self.assertIn(
+            "a_useFlatConstraintBaseline ?",
+            trust,
+        )
+        self.assertIn(
+            "a_flatVertices :",
+            trust,
+        )
+        self.assertIn(
+            "a_revalidateGeometry",
+            trust,
+        )
         context_key = runtime[
             runtime.index("BuildShapeFitContextKey("):
             runtime.index("BuildShapeFitInputProof(", runtime.index("BuildShapeFitContextKey("))
@@ -729,6 +793,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "TestRestoreTrustIsPerShape",
             "TestSameTopologyDifferentVerticesMissesCache",
             "TestLegacyCacheParsesButCannotHit",
+            "TestExactReferenceValidationUsesPlanConstraintBaseline",
             "TestOutputValidationRejectsUnsafeResults",
             "TestOneUntrustedShapeDoesNotRejectTrustedShape",
             "TestOutputValidationWarnsResidualShoeCoverage",
@@ -842,6 +907,39 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             '\t\t\ttrue);',
             commit,
             "saving an already applied fit must defer Runtime reapplication until the saved height Morph completes",
+        )
+        committed_record = commit.index(
+            "auto committedRecord ="
+        )
+        pending_reset = commit.index(
+            "m_impl->pendingShapeFitResult.reset();",
+            committed_record,
+        )
+        reapply_scope = commit.index(
+            "reapply.profileId =",
+            pending_reset,
+        )
+        self.assertLess(
+            committed_record,
+            pending_reset,
+            "successful save must move the pending record before resetting it",
+        )
+        self.assertLess(
+            pending_reset,
+            reapply_scope,
+            "saved Morph reapply scope must be populated after moving the pending record",
+        )
+        for required in (
+            "std::move(committedRecord.profileId)",
+            "std::move(committedRecord.stockingKey)",
+            "std::move(committedRecord.shoeKey)",
+            "for (const auto& part : committedRecord.parts)",
+        ):
+            self.assertIn(required, commit)
+        self.assertNotIn(
+            "record.profileId",
+            commit[pending_reset:],
+            "saved reapply must not read the pending record after it is destroyed",
         )
         evaluate = source[
             source.index("void Manager::EvaluatePlayer("):
@@ -1608,6 +1706,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "ResolveAutoCalibration(",
             "OnAutoCalibrationResolved(",
             "ShapeFitState::applied",
+            "ShapeFitState::topologyFallback",
             "ShapeFitState::reduced",
         ):
             self.assertIn(required, runtime)

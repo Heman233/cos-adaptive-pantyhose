@@ -192,6 +192,7 @@
     "settings.shape_fit_pending_save_close": "Foot-shape fit has unsaved changes; use the primary save action to commit and recalculate.",
     "settings.shape_fit_save_close_help": "Use the primary action on the current page to commit this shoe's foot-shape strength; the page stays open after saving.",
     "settings.shape_fit_status_applied_fmt": "Applied: moved %zu vertices, bound %zu, local corrections %zu",
+    "settings.shape_fit_status_topology_fallback_fmt": "Applied cross-topology compatibility fit: moved %zu vertices at %.0f%% strength with %zu local corrections",
     "settings.shape_fit_status_reduced_fmt": "Applied: moved %zu vertices; safety limits reduced the result to %.0f%% strength with %zu local corrections",
     "settings.shape_fit_status_background": "Calculating in the background; the menu, camera, and character animation remain responsive.",
     "settings.shape_fit_status_skipped_penetration": "Skipped: foot fitting would enter the shoe shell",

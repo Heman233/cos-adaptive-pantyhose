@@ -3,7 +3,9 @@ param(
     [string]$Source,
 
     [Parameter(Mandatory = $true)]
-    [string]$BuildDir
+    [string]$BuildDir,
+
+    [string]$ReleaseLabel = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +17,15 @@ if ($cmakeConfig -notmatch 'project\s*\(\s*CosAdaptivePantyhose\s+VERSION\s+(?<v
 $projectVersion = $Matches.version
 $projectName = 'Adjustable Pantyhose'
 $metaTemplatePath = Join-Path $Source 'packaging\meta.ini.in'
+if ($ReleaseLabel -and
+    $ReleaseLabel -notmatch '^[0-9A-Za-z][0-9A-Za-z0-9._-]*$') {
+    throw "ReleaseLabel contains unsupported characters: $ReleaseLabel"
+}
+$releaseVersion = if ([string]::IsNullOrWhiteSpace($ReleaseLabel)) {
+    $projectVersion
+} else {
+    "$projectVersion-$ReleaseLabel"
+}
 
 function Assert-DllVersion {
     param(
@@ -58,7 +69,7 @@ $metaTemplate = Get-Content -LiteralPath $metaTemplatePath -Raw
 if (-not $metaTemplate.Contains('@PROJECT_VERSION@', [StringComparison]::Ordinal)) {
     throw "meta.ini template is missing the @PROJECT_VERSION@ placeholder: $metaTemplatePath"
 }
-$metaContent = $metaTemplate.Replace('@PROJECT_VERSION@', $projectVersion)
+$metaContent = $metaTemplate.Replace('@PROJECT_VERSION@', $releaseVersion)
 $gameNameLines = @(
     [regex]::Matches($metaContent, '(?m)^gameName=.*$') |
         ForEach-Object { $_.Value.TrimEnd("`r") }
@@ -236,6 +247,9 @@ foreach ($requiredNotice in @(
 }
 
 $zipName = "$projectName-v$projectVersion.zip"
+if (-not [string]::IsNullOrWhiteSpace($ReleaseLabel)) {
+    $zipName = "$projectName-v$releaseVersion.zip"
+}
 $zipPath = Join-Path $distRoot $zipName
 Compress-Archive -Path (Join-Path $distDir '*') -DestinationPath $zipPath -Force
 
@@ -266,7 +280,9 @@ if ($zipDiff) {
 
 [pscustomobject]@{
     ok = $true
-    version = $projectVersion
+    version = $releaseVersion
+    binary_version = $projectVersion
+    release_label = $ReleaseLabel
     dist = $distDir
     zip = $zipPath
     sha256 = $hash

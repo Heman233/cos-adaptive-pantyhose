@@ -2801,6 +2801,8 @@ namespace CosAdaptive::Clipping
 			ShapeFit::ShapeFitResult result;
 			float strengthApplied{};
 			bool reduced{};
+			bool topologyFallback{};
+			bool persistedSparseFinalVertices{};
 		};
 		struct ShapeFitWorkerResult
 		{
@@ -2844,6 +2846,9 @@ namespace CosAdaptive::Clipping
 			float maximumEdgeRatio{ 1.0F };
 			std::uint64_t outputVertexFingerprint{};
 			std::vector<CachedShapeFitVertex> finalVertices;
+			bool sparseFinalVertices{};
+			std::uint64_t sparseFinalVerticesFingerprint{};
+			bool topologyFallback{};
 		};
 		struct CachedShapeFitResult
 		{
@@ -2984,6 +2989,25 @@ namespace CosAdaptive::Clipping
 				a_hash = HashFloat(a_hash, vertex.z);
 			}
 			return a_hash;
+		}
+
+		[[nodiscard]] static std::uint64_t
+			FingerprintSparseFinalVertices(
+				const std::span<
+					const CachedShapeFitVertex>
+					a_vertices) noexcept
+		{
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_vertices.size());
+			for (const auto& vertex : a_vertices)
+			{
+				hash = HashValue(hash, vertex.index);
+				hash = HashFloat(hash, vertex.position.x);
+				hash = HashFloat(hash, vertex.position.y);
+				hash = HashFloat(hash, vertex.position.z);
+			}
+			return hash;
 		}
 
 		[[nodiscard]] static std::uint64_t HashTriangles(
@@ -3341,10 +3365,20 @@ namespace CosAdaptive::Clipping
 							partItem.value(
 								"movedVertices",
 								std::size_t{});
+						part.topologyFallback =
+							partItem.value(
+								"topologyFallback",
+								false);
 						bool productionFieldsValid =
 							true;
+						std::optional<std::uint64_t>
+							parsedSparseFinalFingerprint;
 						if (productionRecord)
 						{
+							part.sparseFinalVertices =
+								partItem.value(
+									"sparseFinalVertices",
+									false);
 							const auto inputSourceName =
 								partItem.value(
 									"inputSource",
@@ -3376,6 +3410,14 @@ namespace CosAdaptive::Clipping
 									partItem.value(
 										"outputVertexFingerprint",
 										std::string{}));
+							if (part.sparseFinalVertices)
+							{
+								parsedSparseFinalFingerprint =
+									ParseHex64(
+										partItem.value(
+											"sparseFinalVerticesFingerprint",
+											std::string{}));
+							}
 							part.localFallbackVertices =
 								partItem.value(
 									"localFallbackVertices",
@@ -3418,6 +3460,11 @@ namespace CosAdaptive::Clipping
 									.has_value() &&
 								parsedOutputFingerprint
 									.has_value() &&
+								(!part.sparseFinalVertices ||
+								 (parsedSparseFinalFingerprint
+									  .has_value() &&
+								  *parsedSparseFinalFingerprint !=
+									  0)) &&
 								std::isfinite(
 									part
 										.maxPushObserved) &&
@@ -3439,7 +3486,14 @@ namespace CosAdaptive::Clipping
 									part
 										.maximumEdgeRatio) &&
 								part.maximumEdgeRatio >=
-									part.minimumEdgeRatio;
+									part.minimumEdgeRatio &&
+								(!part.sparseFinalVertices ||
+								 (part.flippedTriangles == 0 &&
+								  part.movedVertices != 0 &&
+								  part.minimumEdgeRatio >=
+									  0.25F &&
+								  part.maximumEdgeRatio <=
+									  4.0001F));
 							if (productionFieldsValid)
 							{
 								part.inputProof.contextKey =
@@ -3509,6 +3563,8 @@ namespace CosAdaptive::Clipping
 						part.finalVertices.reserve(
 							finalIter->size());
 						bool validPart = true;
+						std::uint32_t previousIndex = 0;
+						bool hasPreviousIndex = false;
 						for (const auto& final :
 						     *finalIter)
 						{
@@ -3534,7 +3590,18 @@ namespace CosAdaptive::Clipping
 							};
 							if (index >=
 								    kMaxRuntimeVertices ||
+							    (part.sparseFinalVertices &&
+								 index >=
+									 part.inputProof
+										 .inputVertices) ||
 							    !IsFinite(position))
+							{
+								validPart = false;
+								break;
+							}
+							if (part.sparseFinalVertices &&
+							    hasPreviousIndex &&
+							    index <= previousIndex)
 							{
 								validPart = false;
 								break;
@@ -3544,6 +3611,28 @@ namespace CosAdaptive::Clipping
 									index,
 									position
 								});
+							previousIndex = index;
+							hasPreviousIndex = true;
+						}
+						if (validPart &&
+						    part.sparseFinalVertices)
+						{
+							validPart =
+								!part.finalVertices.empty() &&
+								part.finalVertices.size() <=
+									part.inputProof
+										.inputVertices &&
+								parsedSparseFinalFingerprint
+									.has_value() &&
+								*parsedSparseFinalFingerprint ==
+									FingerprintSparseFinalVertices(
+										part
+											.finalVertices);
+							if (validPart)
+							{
+								part.sparseFinalVerticesFingerprint =
+									*parsedSparseFinalFingerprint;
+							}
 						}
 						if (validPart)
 						{
@@ -3672,6 +3761,18 @@ namespace CosAdaptive::Clipping
 							part.minimumEdgeRatio;
 						partJson["maximumEdgeRatio"] =
 							part.maximumEdgeRatio;
+						partJson["topologyFallback"] =
+							part.topologyFallback;
+						partJson["sparseFinalVertices"] =
+							part.sparseFinalVertices;
+						if (part.sparseFinalVertices)
+						{
+							partJson["sparseFinalVerticesFingerprint"] =
+								std::format(
+									"{:016X}",
+									part
+										.sparseFinalVerticesFingerprint);
+						}
 					}
 					parts.push_back(std::move(partJson));
 				}
@@ -3996,7 +4097,8 @@ namespace CosAdaptive::Clipping
 					candidate[final.index] =
 						final.position;
 				}
-				if (std::ranges::any_of(
+				if (!cachedPart->sparseFinalVertices &&
+				    std::ranges::any_of(
 					    seen,
 					    [](const auto value) {
 						    return value == 0;
@@ -4046,7 +4148,14 @@ namespace CosAdaptive::Clipping
 				part.result.stats.maximumEdgeRatio =
 					cachedPart->maximumEdgeRatio;
 				part.outputVertexFingerprint =
-					cachedPart->outputVertexFingerprint;
+					cachedPart->sparseFinalVertices ?
+						ShapeFit::FingerprintVertices(
+							part.result.vertices) :
+						cachedPart->outputVertexFingerprint;
+				part.topologyFallback =
+					cachedPart->topologyFallback;
+				part.persistedSparseFinalVertices =
+					cachedPart->sparseFinalVertices;
 
 				// Saved final vertices are absolute positions. Validate
 				// them against the current baseline instead of requiring
@@ -4095,7 +4204,9 @@ namespace CosAdaptive::Clipping
 							nullptr,
 						a_shoe != nullptr ?
 							&shoeConfig :
-							nullptr);
+							nullptr,
+						!part.topologyFallback,
+						!part.persistedSparseFinalVertices);
 				if (!validation.valid)
 				{
 					part.result.status =
@@ -4120,8 +4231,9 @@ namespace CosAdaptive::Clipping
 				part.outputVertexFingerprint =
 					validation.outputVertexFingerprint;
 				part.reduced =
+					part.topologyFallback ||
 					part.result.stats.localFallbackVertices !=
-					0;
+						0;
 				if (validation.repairedGeometry)
 				{
 					logger::debug(
@@ -4303,13 +4415,27 @@ namespace CosAdaptive::Clipping
 					result.result.stats.maximumEdgeRatio;
 				part.outputVertexFingerprint =
 					result.outputVertexFingerprint;
+				part.topologyFallback =
+					result.topologyFallback;
+				part.sparseFinalVertices = true;
 				part.finalVertices.reserve(
-					stocking->vertices.size());
+					part.movedVertices);
 				for (std::size_t vertex = 0;
 				     vertex <
 				     stocking->vertices.size();
 				     ++vertex)
 				{
+					const Vec3 movement = Subtract(
+						result.result.vertices[vertex],
+						stocking->vertices[vertex]);
+					const float movementSquared =
+						movement.x * movement.x +
+						movement.y * movement.y +
+						movement.z * movement.z;
+					if (movementSquared <= 1.0e-10F)
+					{
+						continue;
+					}
 					part.finalVertices.push_back(
 						CachedShapeFitVertex{
 							static_cast<
@@ -4319,6 +4445,13 @@ namespace CosAdaptive::Clipping
 								.vertices[vertex]
 						});
 				}
+				if (part.finalVertices.empty())
+				{
+					continue;
+				}
+				part.sparseFinalVerticesFingerprint =
+					FingerprintSparseFinalVertices(
+						part.finalVertices);
 				record.parts.push_back(std::move(part));
 				++savedParts;
 			}
@@ -4578,6 +4711,35 @@ namespace CosAdaptive::Clipping
 						targetFeetView,
 						config);
 				if (partResult.result.status ==
+					    ShapeFit::ShapeFitStatus::noCandidate &&
+				    partResult.result.reason ==
+					    "reference_foot_topology_mismatch")
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] topology fallback selected shape='{}' exact_reason={}",
+						partResult.shapeName,
+						partResult.result.reason);
+					partResult.topologyFallback = true;
+					partResult.result =
+						ShapeFit::PlanBoundShapeFit(
+							stockingView,
+							part.footWeights,
+							part.toeWeights,
+							sourceFeetView,
+							targetFeetView,
+							config);
+					logger::debug(
+						"[UnknownShoeShapeFit] topology fallback result shape='{}' status={} reason={} bound={} moved={}",
+						partResult.shapeName,
+						ShapeFit::StatusName(
+							partResult.result.status),
+						partResult.result.reason,
+						partResult.result.stats
+							.boundVertices,
+						partResult.result.stats
+							.movedVertices);
+				}
+				if (partResult.result.status ==
 				    ShapeFit::ShapeFitStatus::planned)
 				{
 					std::size_t movedBeforeClearance = 0;
@@ -4759,6 +4921,7 @@ namespace CosAdaptive::Clipping
 					partResult.strengthApplied =
 						static_cast<float>(a_job.strength);
 					partResult.reduced =
+						partResult.topologyFallback ||
 						partResult.result.stats
 								.localFallbackVertices !=
 							0;
@@ -4953,7 +5116,9 @@ namespace CosAdaptive::Clipping
 							nullptr,
 						a_shoe != nullptr ?
 							&shoeConfig :
-							nullptr);
+							nullptr,
+						!normalized.topologyFallback,
+						!normalized.persistedSparseFinalVertices);
 				if (!validation.valid)
 				{
 					logger::warn(
@@ -4985,6 +5150,7 @@ namespace CosAdaptive::Clipping
 						validation
 							.outputVertexFingerprint;
 					normalized.reduced =
+						normalized.topologyFallback ||
 						normalized.result.stats
 								.localFallbackVertices !=
 						0;
@@ -8221,18 +8387,47 @@ namespace CosAdaptive::Clipping
 			{
 				InvalidateShapeFit();
 			}
+			const bool validatedSparsePersistedResult =
+				fitFromPersistedCache &&
+				fitWorkerResult != nullptr &&
+				std::ranges::any_of(
+					fitWorkerResult->parts,
+					[](const auto& a_part) {
+						return a_part.result.status ==
+						       ShapeFit::ShapeFitStatus::planned;
+					}) &&
+				std::ranges::all_of(
+					fitWorkerResult->parts,
+					[](const auto& a_part) {
+						return a_part.result.status !=
+						           ShapeFit::ShapeFitStatus::planned ||
+						       a_part
+							       .persistedSparseFinalVertices;
+					});
 			const bool skipShapeFitRevalidation =
-				a_reason == "manual_mask_saved" &&
-				fitCacheHit &&
-				!fitFromPersistedCache &&
-				fitWorkerResult != nullptr;
+				validatedSparsePersistedResult ||
+				(a_reason == "manual_mask_saved" &&
+				 fitCacheHit &&
+				 !fitFromPersistedCache &&
+				 fitWorkerResult != nullptr);
 			if (skipShapeFitRevalidation)
 			{
-				logger::debug(
-					"[UnknownShoeShapeFit] retained already validated in-memory result after manual mask save profile='{}' stocking='{}' shoe='{}'",
-					snapshot.profileId,
-					snapshot.stockingKey,
-					snapshot.shoeKey);
+				if (validatedSparsePersistedResult)
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] retained trusted sparse persisted result source='trusted_sparse_persisted' profile='{}' stocking='{}' shoe='{}'",
+						snapshot.profileId,
+						snapshot.stockingKey,
+						snapshot.shoeKey);
+				}
+				else
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] retained already validated in-memory result after manual mask save profile='{}' stocking='{}' shoe='{}'",
+						snapshot.profileId,
+						snapshot.stockingKey,
+						snapshot.shoeKey);
+				}
 			}
 			else if (fitWorkerResult != nullptr)
 			{
@@ -8289,6 +8484,7 @@ namespace CosAdaptive::Clipping
 			float fitMaxPull = 0.0F;
 			float fitStrengthApplied = 0.0F;
 			bool fitReduced = false;
+			bool fitTopologyFallback = false;
 			bool fitMissingSourceWeights = false;
 			bool fitRejectedFlips = false;
 			bool fitRejectedStretch = false;
@@ -8527,7 +8723,7 @@ namespace CosAdaptive::Clipping
 							*partIter;
 						fitResult = &partResult.result;
 						logger::debug(
-							"[UnknownShoeShapeFit] result shape='{}' status={} reason={} bound={} moved={} clearance={} fallbacks={} flips={} edge={:.3f}..{:.3f} constraint_basis='{}'",
+							"[UnknownShoeShapeFit] result shape='{}' status={} reason={} bound={} moved={} clearance={} fallbacks={} flips={} edge={:.3f}..{:.3f} constraint_basis='{}' result_source='{}' route={}",
 							stocking.shapeName,
 							ShapeFit::StatusName(
 								partResult.result.status),
@@ -8546,9 +8742,15 @@ namespace CosAdaptive::Clipping
 								.minimumEdgeRatio,
 							partResult.result.stats
 								.maximumEdgeRatio,
+							partResult.topologyFallback ?
+								"current" :
+								"flat",
 							fitFromPersistedCache ?
 								"saved" :
-								"flat");
+								"computed",
+							partResult.topologyFallback ?
+								"topology_fallback" :
+								"exact_reference");
 						if (partResult.result.status ==
 						    ShapeFit::ShapeFitStatus::
 							    missingSourceWeights)
@@ -8585,6 +8787,9 @@ namespace CosAdaptive::Clipping
 							fitReduced =
 								fitReduced ||
 								partResult.reduced;
+							fitTopologyFallback =
+								fitTopologyFallback ||
+								partResult.topologyFallback;
 							fitStrengthApplied =
 								partResult
 									.strengthApplied;
@@ -8720,9 +8925,11 @@ namespace CosAdaptive::Clipping
 				std::chrono::steady_clock::now() - started);
 			const auto shapeFitState =
 				fitShapes != 0 ?
+				(fitTopologyFallback ?
+						ShapeFitState::topologyFallback :
 				(fitReduced ?
 						ShapeFitState::reduced :
-						ShapeFitState::applied) :
+						ShapeFitState::applied)) :
 				(fitPending ?
 						ShapeFitState::pending :
 				(fitMissingTargetWeights ?
@@ -8832,10 +9039,12 @@ namespace CosAdaptive::Clipping
 				fitShapes,
 				fitMovedVertices,
 				fitBoundVertices,
-				fitWorkerResult != nullptr &&
+				fitTopologyFallback ?
+					"compatibility" :
+					(fitWorkerResult != nullptr &&
 						fitWorkerResult->flatReferenceUsed ?
 					"reference" :
-					"none",
+					"none"),
 				targetFeet->partitionCount,
 				fitClearanceFixes,
 				fitLocalFallbacks,
@@ -11370,14 +11579,19 @@ namespace CosAdaptive::Clipping
 			return false;
 		}
 		m_impl->shapeFitResultCache = std::move(next);
+		auto committedRecord =
+			std::move(*m_impl->pendingShapeFitResult);
 		m_impl->pendingShapeFitResult.reset();
 		m_impl->savedShapeFitMorphReapply.emplace();
 		auto& reapply =
 			*m_impl->savedShapeFitMorphReapply;
-		reapply.profileId = record.profileId;
-		reapply.stockingKey = record.stockingKey;
-		reapply.shoeKey = record.shoeKey;
-		for (const auto& part : record.parts)
+		reapply.profileId =
+			std::move(committedRecord.profileId);
+		reapply.stockingKey =
+			std::move(committedRecord.stockingKey);
+		reapply.shoeKey =
+			std::move(committedRecord.shoeKey);
+		for (const auto& part : committedRecord.parts)
 		{
 			reapply.shapeNames.push_back(
 				part.shapeName);

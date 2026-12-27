@@ -33,6 +33,19 @@ def project_build_dir() -> Path:
     return WORKSPACE / "build" / DEFAULT_BUILD_PRESET
 
 
+def packaged_release_version() -> str:
+    meta_path = WORKSPACE / "dist" / "Adjustable Pantyhose" / "meta.ini"
+    if not meta_path.is_file():
+        return project_version()
+    match = re.search(
+        r"(?m)^version=(.+)$",
+        meta_path.read_text(encoding="utf-8"),
+    )
+    if not match:
+        raise AssertionError("Could not read version from packaged meta.ini")
+    return match.group(1).strip()
+
+
 def assert_version_marker(test: unittest.TestCase, dll: Path, version: str) -> None:
     test.assertTrue(dll.is_file(), f"Release artifact is missing: {dll}")
     data = dll.read_bytes()
@@ -67,7 +80,17 @@ class ReleaseArtifactTests(unittest.TestCase):
 
     def test_nexus_zip_is_runtime_only_and_license_complete(self) -> None:
         version = project_version()
-        zip_path = WORKSPACE / "dist" / f"Adjustable Pantyhose-v{version}.zip"
+        release_version = packaged_release_version()
+        self.assertTrue(
+            release_version == version or
+            release_version.startswith(f"{version}-"),
+            "Packaged release channel must keep the CMake binary version as its base",
+        )
+        zip_path = (
+            WORKSPACE
+            / "dist"
+            / f"Adjustable Pantyhose-v{release_version}.zip"
+        )
         self.assertTrue(zip_path.is_file(), f"Release ZIP is missing: {zip_path}")
         with zipfile.ZipFile(zip_path) as archive:
             expected_files = {
@@ -175,7 +198,7 @@ class ReleaseArtifactTests(unittest.TestCase):
                 line for line in meta_lines if line.startswith("gameName=")
             ]
             self.assertEqual(game_name_lines, ["gameName=SkyrimSE"])
-            self.assertIn(f"version={version}", meta)
+            self.assertIn(f"version={release_version}", meta)
             index = json.loads(
                 archive.read(
                     "SKSE/Plugins/CosAdaptivePantyhose/asset-morph-index.json"

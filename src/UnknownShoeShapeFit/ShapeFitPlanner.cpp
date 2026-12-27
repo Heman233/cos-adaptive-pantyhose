@@ -2278,9 +2278,9 @@ namespace CosAdaptive::ShapeFit
 				"stocking_foot_toe_weights_unavailable");
 		}
 
-		// The reference path is intentionally exact. A nearest-surface match
-		// between arbitrary foot topologies changes silhouette and folds, so
-		// incompatible references are rejected rather than approximated.
+		// The exact path stays index-exact and never silently switches to
+		// nearest-surface matching. Return a distinct reason so the runtime
+		// can choose an explicit bounded compatibility fallback when allowed.
 		if (a_sourceReference.vertices.size() !=
 		        a_targetFeet.vertices.size() ||
 		    !std::ranges::equal(

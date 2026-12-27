@@ -30,6 +30,7 @@ namespace CosAdaptive::Clipping
 		rejectedStretch,
 		noSafeVertices,
 		applied,
+		topologyFallback,
 		reduced,
 		skippedForPenetration
 	};

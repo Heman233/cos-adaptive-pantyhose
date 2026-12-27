@@ -532,6 +532,140 @@ namespace
 			"large reference displacement must not be clamped to the legacy range");
 	}
 
+	void TestExactReferenceValidationUsesPlanConstraintBaseline()
+	{
+		const auto flat = Triangle(0.10F);
+		auto current = flat;
+		float centerX = 0.0F;
+		float centerY = 0.0F;
+		for (const auto& vertex : current.vertices)
+		{
+			centerX += vertex.x;
+			centerY += vertex.y;
+		}
+		centerX /= static_cast<float>(current.vertices.size());
+		centerY /= static_cast<float>(current.vertices.size());
+		for (auto& vertex : current.vertices)
+		{
+			vertex.x =
+				centerX + (vertex.x - centerX) * 0.35F;
+			vertex.y =
+				centerY + (vertex.y - centerY) * 0.35F;
+		}
+
+		auto source = BilateralFoot(0.0F);
+		auto target = BilateralFoot(0.80F);
+		std::vector<float> sourceFoot;
+		std::vector<float> sourceToe;
+		std::vector<float> targetFoot;
+		std::vector<float> targetToe;
+		const auto sourceView =
+			FootView(source, sourceFoot, sourceToe);
+		const auto targetView =
+			FootView(target, targetFoot, targetToe);
+		std::vector<float> stockingFoot(3, 1.0F);
+		std::vector<float> stockingToe(3, 0.0F);
+		auto config = BasicConfig();
+		config.maxBindDistance = 4.0F;
+		config.maxPush = 12.0F;
+		config.maxPull = 12.0F;
+		config.minimumNormalDot = 0.0F;
+		config.maximumEdgeStretch = 2.5F;
+
+		const auto result = PlanReferenceShapeTransfer(
+			current.View(),
+			flat.View(),
+			stockingFoot,
+			stockingToe,
+			sourceView,
+			targetView,
+			config);
+		Require(
+			result.status == ShapeFitStatus::planned,
+			"exact reference fixture must plan");
+		ShapeFit::InputProof proof;
+		proof.contextKey = "context";
+		proof.profileId = "profile";
+		proof.stockingKey = "stocking";
+		proof.shoeKey = "shoe";
+		proof.shapeName = "shape";
+		proof.topology =
+			TopologySignature(
+				current.vertices.size(),
+				current.triangles);
+		proof.inputVertices = current.vertices.size();
+		proof.inputTriangles = current.triangles.size();
+		proof.inputVertexFingerprint =
+			ShapeFit::FingerprintVertices(
+				current.vertices);
+		proof.flatReferenceFingerprint =
+			ShapeFit::FingerprintVertices(
+				flat.vertices);
+		proof.strength = 50;
+		proof.source =
+			ShapeFit::GeometrySource::firstTakeover;
+		const auto fingerprint =
+			ShapeFit::FingerprintVertices(result.vertices);
+
+		const auto currentValidation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				current.vertices,
+				current.triangles,
+				flat.vertices,
+				config);
+		Require(
+			currentValidation.valid &&
+				currentValidation.repairedGeometry,
+			"validated against the live pose, the exact result should be unnecessarily repaired");
+
+		const auto flatValidation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				current.vertices,
+				current.triangles,
+				flat.vertices,
+				config,
+				nullptr,
+				nullptr,
+				true);
+		Require(
+			flatValidation.valid,
+			"exact reference validation must use the planner flat baseline");
+		Require(
+			!flatValidation.repairedGeometry,
+			"validation must not repair the exact result against a different geometry");
+		Require(
+			flatValidation.stats.maximumEdgeRatio <=
+				config.maximumEdgeStretch + 0.0001F,
+			"flat-baseline validation must preserve the planner edge contract");
+
+		const auto savedSparseValidation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				current.vertices,
+				current.triangles,
+				flat.vertices,
+				config,
+				nullptr,
+				nullptr,
+				false,
+				false);
+		Require(
+			savedSparseValidation.valid &&
+				!savedSparseValidation.repairedGeometry,
+			"trusted saved sparse results must survive a changed live boundary without a second repair");
+	}
+
 	void TestReferenceTransferIgnoresOversizedLiveNoHeel()
 	{
 		auto current = Triangle(-12.0F);
@@ -802,7 +936,7 @@ namespace
 			"different target topology must be rejected");
 		Require(
 			result.reason == "reference_foot_topology_mismatch",
-			"topology mismatch must not fall back to nearest-surface fitting");
+			"exact reference planning must not silently approximate");
 	}
 
 	ShapeFit::InputProof MakeInputProof(
@@ -830,6 +964,84 @@ namespace
 		proof.strength = 50;
 		proof.source = a_source;
 		return proof;
+	}
+
+	void TestTopologyMismatchUsesValidatedBoundFallback()
+	{
+		auto current = Triangle(0.30F);
+		const auto flat = Triangle(0.10F);
+		auto source = BilateralFoot(0.0F);
+		auto target = BilateralFoot(2.0F);
+		target.vertices.push_back({ -2.5F, 0.0F, 2.0F });
+		target.triangles[0] = { 0, 1, 8 };
+		target.triangles[1] = { 1, 2, 8 };
+		target.triangles.push_back({ 2, 3, 8 });
+		target.triangles.push_back({ 3, 0, 8 });
+		std::vector<float> sourceFoot;
+		std::vector<float> sourceToe;
+		std::vector<float> targetFoot;
+		std::vector<float> targetToe;
+		const auto sourceView =
+			FootView(source, sourceFoot, sourceToe);
+		const auto targetView =
+			FootView(target, targetFoot, targetToe);
+		std::vector<float> stockingFoot(3, 1.0F);
+		std::vector<float> stockingToe(3, 0.0F);
+		auto config = BasicConfig();
+		config.maxPush = 12.0F;
+		config.maxPull = 12.0F;
+
+		const auto exact = PlanReferenceShapeTransfer(
+			current.View(),
+			flat.View(),
+			stockingFoot,
+			stockingToe,
+			sourceView,
+			targetView,
+			config);
+		Require(
+			exact.status == ShapeFitStatus::noCandidate &&
+				exact.reason ==
+					"reference_foot_topology_mismatch",
+			"non-identical target topology must still stop the exact path");
+
+		const auto fallback = PlanBoundShapeFit(
+			current.View(),
+			stockingFoot,
+			stockingToe,
+			sourceView,
+			targetView,
+			config);
+		Require(
+			fallback.status == ShapeFitStatus::planned &&
+				fallback.reason ==
+					"weighted_source_to_target_binding",
+			"topology mismatch should be eligible for bounded compatibility fitting");
+		Require(
+			fallback.stats.boundVertices > 0 &&
+				fallback.stats.movedVertices > 0,
+			"compatibility fit must bind and move stocking vertices");
+
+		const auto proof = MakeInputProof(
+			current,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		const auto validation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				ShapeFit::FingerprintVertices(
+					fallback.vertices),
+				fallback,
+				current.vertices,
+				current.triangles,
+				flat.vertices,
+				config);
+		Require(
+			validation.valid,
+			"compatibility output must still pass the production output gate");
 	}
 
 	void TestRepeatedShapeFitHasStableFingerprints()
@@ -1664,6 +1876,7 @@ int main()
 	TestLocalStretchFallbackPreservesOtherMotion();
 	TestPartialFootWeightRemainsUsefulAndBounded();
 	TestReferenceTransferUsesFullTargetDisplacement();
+	TestExactReferenceValidationUsesPlanConstraintBaseline();
 		TestReferenceTransferIgnoresOversizedLiveNoHeel();
 	TestReferenceClearancePushesOutwardWithoutReverting();
 	TestFlatReferenceCaptureRequiresVerifiedFlatEndpoint();
@@ -1676,6 +1889,7 @@ int main()
 	TestRestoreTrustIsPerShape();
 	TestSameTopologyDifferentVerticesMissesCache();
 	TestLegacyCacheParsesButCannotHit();
+	TestTopologyMismatchUsesValidatedBoundFallback();
 	TestOutputValidationRejectsUnsafeResults();
 	TestOutputValidationRepairsRecoverableConstraints();
 	TestOneUntrustedShapeDoesNotRejectTrustedShape();

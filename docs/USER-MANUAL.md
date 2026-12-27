@@ -1,6 +1,6 @@
-# Adjustable Pantyhose v2.7.0 用户操作手册
+# Adjustable Pantyhose v2.7.0 beta 用户操作手册
 
-> 适用版本：`2.7.0`
+> 适用版本：`2.7.0 beta`
 > 目标运行时：Skyrim SE `1.5.97`；显式白名单中的 Skyrim AE 1.6.x；
 > AE `1.7.104` 为已构建静态兼容版本（尚未实机验收）
 > 适用范围：玩家角色；NPC、随从和生物支持尚未实现
@@ -88,7 +88,7 @@ AE 1.6.x 白名单可执行普通 Morph、实时 Preview 和 Override 路径。A
 
 1. 关闭游戏和 MO2。
 2. 在 MO2 中选择“从文件安装模组”。
-3. 安装 `Adjustable Pantyhose-v2.7.0.zip`。
+3. 安装 `Adjustable Pantyhose-v2.7.0-beta.zip`。
 4. 启用 `Adjustable Pantyhose`。
 5. 确保旧 AdeptivePantyhose 两个提供者保持停用。
 6. 启动游戏并读取一个测试存档。

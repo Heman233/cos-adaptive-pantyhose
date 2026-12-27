@@ -261,7 +261,9 @@ namespace CosAdaptive::ShapeFit
 		const std::span<const Vec3> a_flatVertices,
 		const ShapeFitConfig& a_config,
 		const MeshView* const a_shoeSurface,
-		const Clipping::PlannerConfig* const a_shoeConfig)
+		const Clipping::PlannerConfig* const a_shoeConfig,
+		const bool a_useFlatConstraintBaseline,
+		const bool a_revalidateGeometry)
 	{
 		if (!AllowsShapeFitInput(a_expectedProof.source))
 		{
@@ -382,26 +384,33 @@ namespace CosAdaptive::ShapeFit
 		}
 
 		const MeshView stockingView{
-			.vertices = a_inputVertices,
+			.vertices =
+				a_useFlatConstraintBaseline ?
+					a_flatVertices :
+					a_inputVertices,
 			.normals = {},
 			.triangles = a_inputTriangles,
 			.eligibleVertices = {}
 		};
 		std::vector<Vec3> constrained = a_result.vertices;
-		const auto constraints =
-			ApplyLocalShapeFitConstraints(
-				stockingView,
-				a_config,
-				constrained);
-		if (!constraints.valid ||
-		    constraints.flippedTriangles != 0 ||
-		    constraints.minimumEdgeRatio <
-			    1.0F / a_config.maximumEdgeStretch ||
-		    constraints.maximumEdgeRatio >
-			    a_config.maximumEdgeStretch)
+		ShapeFitConstraintResult constraints;
+		if (a_revalidateGeometry)
 		{
-			return Reject(
-				"shape_fit_output_geometry_constraints_rejected");
+			constraints =
+				ApplyLocalShapeFitConstraints(
+					stockingView,
+					a_config,
+					constrained);
+			if (!constraints.valid ||
+			    constraints.flippedTriangles != 0 ||
+			    constraints.minimumEdgeRatio <
+				    1.0F / a_config.maximumEdgeStretch ||
+			    constraints.maximumEdgeRatio >
+				    a_config.maximumEdgeStretch)
+			{
+				return Reject(
+					"shape_fit_output_geometry_constraints_rejected");
+			}
 		}
 
 		ShapeFitStats recomputed = a_result.stats;
@@ -412,8 +421,11 @@ namespace CosAdaptive::ShapeFit
 		recomputed.pulledVertices = 0;
 		recomputed.maxPushObserved = 0.0F;
 		recomputed.maxPullObserved = 0.0F;
-		recomputed.localFallbackVertices +=
-			constraints.localFallbackVertices;
+		if (a_revalidateGeometry)
+		{
+			recomputed.localFallbackVertices +=
+				constraints.localFallbackVertices;
+		}
 		for (std::size_t index = 0;
 		     index < constrained.size();
 		     ++index)
@@ -456,15 +468,19 @@ namespace CosAdaptive::ShapeFit
 					magnitude);
 			}
 		}
-		recomputed.flippedTriangles =
-			constraints.flippedTriangles;
-		recomputed.minimumEdgeRatio =
-			constraints.minimumEdgeRatio;
-		recomputed.maximumEdgeRatio =
-			constraints.maximumEdgeRatio;
+		if (a_revalidateGeometry)
+		{
+			recomputed.flippedTriangles =
+				constraints.flippedTriangles;
+			recomputed.minimumEdgeRatio =
+				constraints.minimumEdgeRatio;
+			recomputed.maximumEdgeRatio =
+				constraints.maximumEdgeRatio;
+		}
 		const auto repairedGeometry =
 			!SameVertices(constrained, a_result.vertices);
-		if (recomputed.movedVertices == 0)
+		if (a_revalidateGeometry &&
+		    recomputed.movedVertices == 0)
 		{
 			return Reject(
 				"shape_fit_output_geometry_constraints_rejected");
@@ -477,7 +493,8 @@ namespace CosAdaptive::ShapeFit
 
 		std::size_t residualShoePenetrationVertices = 0;
 		std::size_t residualShoePenetrationTriangles = 0;
-		if (a_shoeSurface != nullptr &&
+		if (a_revalidateGeometry &&
+		    a_shoeSurface != nullptr &&
 		    (!a_shoeSurface->vertices.empty() ||
 		     !a_shoeSurface->triangles.empty()))
 		{

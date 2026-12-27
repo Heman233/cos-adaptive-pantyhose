@@ -1,8 +1,8 @@
 # Adjustable Pantyhose
 
-版本：2.7.0
+版本：2.7.0 beta
 目标运行时：Skyrim SE 1.5.97；显式白名单中的 Skyrim AE 1.6.x；AE 1.7.104
-仅为候选初始化
+Beta 发布包流程
 构建形态：CommonLibSSE-NG `flatrim` 单 DLL
 
 源码、问题反馈与开发文档：
@@ -22,6 +22,10 @@ Release 产物，不是使用 Debug CRT、关闭优化或改变运行参数的 D
 Adjustable Pantyhose-v<version>.zip
 Adjustable Pantyhose-v<version>-dev.zip
 ```
+
+预发布通道通过 `package_dist.ps1 -ReleaseLabel beta` 写入 ZIP 名称和 `meta.ini`，
+例如 `Adjustable Pantyhose-v2.7.0-beta.zip`；DLL 的数值版本与版本资源继续使用
+`2.7.0`，避免把发布通道误当成 ABI 或配置格式变化。
 
 - 用户纯净包用于 Nexus 发布，只包含运行文件、元数据、第三方声明和完整许可证。
 - 开发调试包仅供内部排障和归档，至少包含与用户包相同的 DLL、同次构建的 PDB、
@@ -193,11 +197,12 @@ Skyrim SE 1.5.97 实机验收菜单语言切换、未知鞋实时预览/保存�
 v2.5.1 增加 SKSE Menu Framework 能力探测、旧版核心菜单兼容、晚加载重试和可选
 菜单能力降级。它不改变 profile、袜子、鞋履、overrides 或安全卸载数据格式。
 v2.7.0 的自动 Feet 捕获、来源/目标绑定、局部 clearance 和运行时法线/切线更新通过
-单 DLL 实验构建；常驻画布、光脚外观层、无鞋壳回退和 schemaVersion 4 分层遮罩继续
-保留。实验修订把脚模规划移到后台线程，统一 3D 主保存真实提交脚形强度，将逐鞋
+单 DLL 正式构建；常驻画布、光脚外观层、无鞋壳回退和 schemaVersion 4 分层遮罩继续
+保留。正式晋升把脚模规划移到后台线程，统一 3D 主保存真实提交脚形强度，将逐鞋
 记录与 Profile 摘要放入“日志 / 数据档案”页，并对翻转、拉伸和鞋壳 clearance 共用
 最终局部约束门禁。
-测试与构建门禁后，仍需在目标游戏环境完成实机验收。
+v39 已通过用户实机回归后标记为 v2.7.0 beta；未列资产与运行时组合仍按兼容矩阵
+和后续实机反馈验证。
 
 ## 回滚
 

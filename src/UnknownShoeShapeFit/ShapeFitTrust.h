@@ -94,5 +94,12 @@ namespace CosAdaptive::ShapeFit
 		std::span<const Vec3> a_flatVertices,
 		const ShapeFitConfig& a_config,
 		const MeshView* a_shoeSurface = nullptr,
-		const Clipping::PlannerConfig* a_shoeConfig = nullptr);
+		const Clipping::PlannerConfig* a_shoeConfig = nullptr,
+		// Exact reference plans constrain against flat vertices. Use the same
+		// baseline for final validation instead of re-constraining the live pose.
+		const bool a_useFlatConstraintBaseline = false,
+		// Saved sparse results already passed geometry and shoe coverage
+		// checks before persistence. Reusing them across a pose change must
+		// not revalidate unchanged live boundary vertices against a new pose.
+		const bool a_revalidateGeometry = true);
 }

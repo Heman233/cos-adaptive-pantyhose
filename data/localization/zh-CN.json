@@ -192,6 +192,7 @@
     "settings.shape_fit_pending_save_close": "脚形贴合有未保存更改；点击主保存按钮提交并重新计算。",
     "settings.shape_fit_save_close_help": "用当前页面的主保存按钮提交这双鞋的脚形贴合强度；保存后保持当前页面。",
     "settings.shape_fit_status_applied_fmt": "已应用：移动 %zu 个顶点，绑定 %zu，局部修正 %zu",
+    "settings.shape_fit_status_topology_fallback_fmt": "已应用跨拓扑兼容贴合：移动 %zu 个顶点；当前强度 %.0f%%；局部修正 %zu 个顶点",
     "settings.shape_fit_status_reduced_fmt": "已应用：移动 %zu 个顶点；已按安全边界降低至 %.0f%% 强度，局部修正 %zu 个顶点",
     "settings.shape_fit_status_background": "后台计算中；菜单、镜头和角色动画可继续操作。",
     "settings.shape_fit_status_skipped_penetration": "已跳过：脚形贴合会进入鞋壳",
