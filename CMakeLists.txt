@@ -167,6 +167,8 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS OR COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNT
         src/UnknownShoeClipping/MeshSubdivision.h
         src/UnknownShoeShapeFit/ShapeFitPlanner.cpp
         src/UnknownShoeShapeFit/ShapeFitPlanner.h
+        src/UnknownShoeShapeFit/ShapeFitTrust.cpp
+        src/UnknownShoeShapeFit/ShapeFitTrust.h
     )
     target_compile_features(cos_unknown_shoe_clipping_core PUBLIC cxx_std_23)
     target_compile_options(cos_unknown_shoe_clipping_core PRIVATE

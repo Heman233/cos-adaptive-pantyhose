@@ -150,13 +150,16 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "this->shapeFit.load() &&",
             "shapeFitStrength > 0",
             "visibleVertices",
-            "if (!RestoreApplied(\"recompute\"))",
+            "RestoreAppliedDetailed(\"recompute\")",
+            "currentShapeInputTrust",
             "LookupShapeFitContext(",
             "ResolveShapeFitJob(",
             "BuildShapeFitJob(",
+            "ValidateShapeFitWorkerResult(",
             "InvalidateShapeFit()",
         ):
             self.assertIn(required, block)
+        self.assertNotIn('if (!RestoreApplied("recompute"))', block)
         evaluate = runtime[
             runtime.index("void EvaluateMain("):
             runtime.index("bool ApplyPlan(", runtime.index("void EvaluateMain("))
@@ -173,7 +176,11 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("HasUsableWeightVectors(", job_builder)
         self.assertNotIn("PlanClipping(", block)
         self.assertIn("AdoptedRestore::replaced", runtime)
-        self.assertIn("partition became unavailable", block)
+        self.assertIn(
+            "eligible shapes will continue independently",
+            block,
+            "an unverified replacement must be isolated per Shape",
+        )
 
     def test_shape_fit_worker_is_pure_coalesced_and_generation_checked(self) -> None:
         runtime = (
@@ -358,8 +365,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "menu close must disarm an activated slider even without Preview state",
         )
         channels = source[
-            source.index("void Manager::ApplyChannels("):
-            source.index("auto Manager::ResolvePathChanged(", source.index("void Manager::ApplyChannels("))
+            source.index("auto Manager::ApplyChannels("):
+            source.index("auto Manager::ResolvePathChanged(", source.index("auto Manager::ApplyChannels("))
         ]
         self.assertIn("if (a_requestRuntimeEvaluation)", channels)
         self.assertIn("RequestEvaluation(", channels)
@@ -540,14 +547,23 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "BuildPersistedShapeFitResult",
             "BuildShapeFitContextKey(",
             "a_includeCurrentStockingVertices",
+            "shapeFitContextKey",
+            "productionContextKey",
+            "inputVertexFingerprint",
+            "flatReferenceFingerprint",
+            "outputVertexFingerprint",
+            "MatchesProductionIdentity(",
             "shapeFitStrength,\n"
             "\t\t\t\t\t\t\tfalse,\n"
             "\t\t\t\t\t\t\tfalse);",
-            "ApplyLocalShapeFitConstraints(",
+            "ShapeFit::ValidateOutput(",
             "persisted_shape_fit_result",
             "PersistShapeFitResult(",
             "shapeFitResultCache",
             "kShapeFitResultAlgorithmVersion",
+            "kLegacyShapeFitResultAlgorithmVersion",
+            "IsSupportedCacheAlgorithm(",
+            "legacyRecord",
             '"algorithmVersion",',
             '"finalVertices",',
             '"movedVertices",',
@@ -567,12 +583,18 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("seen[final.index] != 0", persisted)
         self.assertIn("final.position", persisted)
         self.assertNotIn(
-            "ApplyLocalShapeFitConstraints(",
+            "config.maxPush *\n\t\t\t\t\t\t\t    4.0F",
             persisted,
-            "v16 must restore saved final vertices without a second safety rescale",
+            "cache restore must never widen the production displacement limit",
         )
+        self.assertIn("ShapeFit::ValidateOutput(", persisted)
         self.assertNotIn("moved.delta", persisted)
         self.assertNotIn("cached.algorithmVersion <", persisted)
+        self.assertIn(
+            "ShapeFit::MatchesProductionIdentity(",
+            persisted,
+            "cache hit must bind the complete production context",
+        )
         self.assertIn('"saved"', runtime)
         saved = runtime[
             runtime.index("void PersistShapeFitResult("):
@@ -582,8 +604,103 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             )
         ]
         self.assertIn("part.finalVertices.reserve(", saved)
-        self.assertIn("++part.movedVertices", saved)
+        self.assertIn("part.movedVertices =", saved)
+        self.assertIn("part.outputVertexFingerprint =", saved)
+        self.assertIn("part.inputProof = result.inputProof;", saved)
         self.assertIn("part.finalVertices.push_back(", saved)
+
+    def test_shape_fit_lifecycle_proof_is_enforced_end_to_end(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        trust = (
+            WORKSPACE / "src" / "UnknownShoeShapeFit" / "ShapeFitTrust.cpp"
+        ).read_text(encoding="utf-8")
+        native = (
+            WORKSPACE / "tests" / "native" / "unknown_shoe_shape_fit_tests.cpp"
+        ).read_text(encoding="utf-8")
+
+        job_builder = runtime[
+            runtime.index("ShapeFitJob BuildShapeFitJob("):
+            runtime.index("static ShapeFitWorkerResult RunShapeFitJob(")
+        ]
+        guard = job_builder.index(
+            "if (!ShapeFit::AllowsShapeFitInput("
+        )
+        part_creation = job_builder.index("ShapeFitJobPart part;")
+        self.assertLess(
+            guard,
+            part_creation,
+            "an untrusted Shape must not even enter the Worker job",
+        )
+        for required in (
+            "part.inputProof =",
+            "BuildShapeFitInputProof(",
+            "ShapeFit::kProductionAlgorithmVersion",
+            "ShapeFit::kProductionCoordinateSpace",
+        ):
+            self.assertIn(required, job_builder)
+
+        worker = runtime[
+            runtime.index("static ShapeFitWorkerResult RunShapeFitJob("):
+            runtime.index("ValidateShapeFitWorkerResult(")
+        ]
+        for required in (
+            "partResult.inputProof =",
+            "partResult.outputVertexFingerprint =",
+            "result.strength =",
+            "result.algorithmVersion =",
+            "result.coordinateSpace =",
+        ):
+            self.assertIn(required, worker)
+
+        validation = runtime[
+            runtime.index("ValidateShapeFitWorkerResult("):
+            runtime.index("void InvalidateShapeFit()")
+        ]
+        for required in (
+            "a_result->contextKey != a_contextKey",
+            "ShapeFit::ValidateOutput(",
+            "output rejected shape=",
+            "validated->parts.push_back(",
+        ):
+            self.assertIn(required, validation)
+
+        persisted = runtime[
+            runtime.index("BuildPersistedShapeFitResult("):
+            runtime.index("void PersistShapeFitResult(")
+        ]
+        for required in (
+            "ShapeFit::MatchesProductionIdentity(",
+            "part.outputVertexFingerprint",
+            "ShapeFit::ValidateOutput(",
+            "persisted result rejected shape=",
+        ):
+            self.assertIn(required, persisted)
+
+        for required in (
+            "shape_fit_input_source_untrusted",
+            "shape_fit_result_identity_mismatch",
+            "shape_fit_input_proof_mismatch",
+            "shape_fit_input_non_finite",
+            "shape_fit_flat_reference_non_finite",
+            "shape_fit_input_triangle_out_of_range",
+            "shape_fit_output_fingerprint_mismatch",
+            "shape_fit_output_non_finite",
+            "shape_fit_output_displacement_exceeds_limit",
+            "shape_fit_output_geometry_constraints_rejected",
+            "shape_fit_output_shoe_clearance_rejected",
+        ):
+            self.assertIn(required, trust)
+        for behavior in (
+            "TestRepeatedShapeFitHasStableFingerprints",
+            "TestRestoreTrustIsPerShape",
+            "TestSameTopologyDifferentVerticesMissesCache",
+            "TestLegacyCacheParsesButCannotHit",
+            "TestOutputValidationRejectsUnsafeResults",
+            "TestOneUntrustedShapeDoesNotRejectTrustedShape",
+        ):
+            self.assertIn(behavior, native)
 
     def test_shape_fit_cache_rows_are_visible_in_shoe_archive(self) -> None:
         source = (
@@ -722,10 +839,19 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         source = (
             WORKSPACE / "src" / "CosAdaptive.cpp"
         ).read_text(encoding="utf-8")
+        restore_block = runtime[
+            runtime.index("RestoreAppliedReport RestoreAppliedDetailed("):
+            runtime.index("void RequestPainterRefreshAfterApply()")
+        ]
         self.assertIn(
-            "return abandonedCount == 0 && retryCount == 0;",
-            runtime,
-            "a deferred restore must never be treated as a clean base",
+            "return RestoreAppliedDetailed(a_reason).AllRestored() &&\n"
+            "\t\t\t       persistentShapeInputTrust.empty();",
+            restore_block,
+            "a replacement, retry, or abandoned Shape must never be treated as a clean base",
+        )
+        self.assertIn(
+            "replacedUnverified",
+            restore_block,
         )
         barefoot = runtime[
             runtime.index("void Runtime::OnBarefootSnapshot("):
@@ -811,12 +937,16 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "const bool a_fullPrecision",
         ):
             self.assertIn(required, restore_block)
-        applied_start = runtime.index("bool RestoreApplied")
+        applied_start = runtime.index(
+            "RestoreAppliedReport RestoreAppliedDetailed("
+        )
         applied_end = runtime.index("void SetStatus", applied_start)
         applied_block = runtime[applied_start:applied_end]
         for required in (
             "adopted == AdoptedRestore::replaced",
-            "++replacedCount",
+            "++report.replacedCount",
+            "ShapeFit::GeometrySource::",
+            "replacedUnverified",
             "Retire(entry.ours)",
             "continue;",
         ):
@@ -1819,30 +1949,58 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             )
         )["strings"]
         self.assertIn("RefreshCurrentStockingMesh(", header)
+        self.assertIn("ValidateShapeFitBaseline(", header)
+        self.assertIn("StockingMeshRefreshResult", header)
         self.assertIn("RefreshStockingMesh()", manager_header)
         self.assertIn(
             "RollbackPendingCalibrationBeforeMeshRefresh()",
             manager_header,
         )
+        validation_block = runtime[
+            runtime.index(
+                "StockingMeshRefreshResult ValidateShapeFitBaseline("
+            ):
+            runtime.index(
+                "StockingMeshRefreshResult RefreshCurrentStockingMesh(",
+                runtime.index(
+                    "StockingMeshRefreshResult ValidateShapeFitBaseline("
+                ),
+            )
+        ]
+        for required in (
+            "RestoreAppliedDetailed(a_reason)",
+            "BuildFlatBaselineCandidate(",
+            "input_restore_unresolved",
+            "StockingMeshRefreshShapeStatus::",
+            "result.complete",
+        ):
+            self.assertIn(required, validation_block)
+        self.assertNotIn("ClearShapeFitSession();", validation_block)
+        self.assertNotIn("ApplyPlan(", validation_block)
         refresh_block = runtime[
-            runtime.index("bool RefreshCurrentStockingMesh("):
-            runtime.index("Runtime::Runtime()", runtime.index("bool RefreshCurrentStockingMesh("))
+            runtime.index("StockingMeshRefreshResult RefreshCurrentStockingMesh("):
+            runtime.index(
+                "Runtime::Runtime()",
+                runtime.index(
+                    "StockingMeshRefreshResult RefreshCurrentStockingMesh("
+                ),
+            )
         ]
         for required in (
             "ClearShapeFitSession();",
-            "RestoreApplied(a_reason)",
+            "RestoreAppliedDetailed(a_reason)",
             "LoadPackagedFlatFootReferences();",
             "CaptureAllStockingGeometries(",
-            "FootReferenceMatches(",
-            "candidate[slice.vertexIndices[local]] =",
-            "match->flatVertices[local]",
+            "BuildFlatBaselineCandidate(",
+            "rollbackAddedShape(",
             "ApplyPlan(",
             "CreateDeepCopy(",
             "active.back().original =",
             "geometryCacheRefresh.store(true);",
+            "result.complete",
         ):
             self.assertIn(required, refresh_block)
-        self.assertNotIn("active.pop_back();", refresh_block)
+        self.assertIn("active.pop_back();", refresh_block)
         self.assertNotIn("Retire(applied.original);", refresh_block)
         self.assertNotIn("BuildSmoothNormals(", refresh_block)
         self.assertIn(
@@ -1866,6 +2024,17 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             'RefreshCurrentStockingMesh(\n                "auto_calibrate_clean_base")',
             auto_calibrate,
         )
+        self.assertIn(
+            'ValidateShapeFitBaseline(\n                "auto_calibrate_preflight")',
+            auto_calibrate,
+        )
+        self.assertLess(
+            auto_calibrate.index("ValidateShapeFitBaseline("),
+            auto_calibrate.index("SaveShapeFitTuningLocked()"),
+            "all Shape baselines must be validated before persistent or Morph state changes",
+        )
+        self.assertIn("runtime.RestoreActiveNow(", auto_calibrate)
+        self.assertNotIn("runtime.RestoreNow(", auto_calibrate)
         safe_uninstall = manager[
             manager.index("void Manager::SafeUninstall()"):
             manager.index(
@@ -1897,11 +2066,29 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "m_pendingCalibrationHeight",
             "pending.previousOverride",
             "pending.previousAppliedChannels",
+            "pending.previousShapeFitExperiment",
+            "pending.previousShapeFitTuning",
             "m_overrides[*scopedKey] = *pending.previousOverride;",
             "ApplyChannels(",
             "SetFootReferenceState(",
+            "SaveSettingsLocked()",
+            "SaveShapeFitTuningLocked()",
         ):
             self.assertIn(required, rollback)
+        resolved = manager[
+            manager.index("void Manager::OnAutoCalibrationResolved("):
+            manager.index(
+                "auto Manager::SaveCurrent(",
+                manager.index("void Manager::OnAutoCalibrationResolved("),
+            )
+        ]
+        for required in (
+            "pending.previousShapeFitExperiment",
+            "pending.previousShapeFitTuning",
+            "SaveSettingsLocked()",
+            "SaveShapeFitTuningLocked()",
+        ):
+            self.assertIn(required, resolved)
         manual_refresh = manager[
             manager.index("void Manager::RefreshStockingMesh()"):
             manager.index(
@@ -1941,9 +2128,11 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "pristine.skin->skinPartition =",
             "pristine.partition;",
             "active.erase(iter);",
-            "pristinePartitions.clear();",
+            "remaining.emplace(",
+            "pristinePartitions =\n\t\t\t\tstd::move(remaining);",
         ):
             self.assertIn(required, pristine_restore)
+        self.assertNotIn("pristinePartitions.clear();", pristine_restore)
         self.assertIn('L("settings.shape_fit_refresh_mesh")', menu)
         self.assertIn('L("settings.shape_fit_refresh_mesh_help")', menu)
         self.assertIn("a_manager.RefreshStockingMesh();", menu)

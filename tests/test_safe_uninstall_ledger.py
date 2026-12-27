@@ -59,7 +59,7 @@ class AppliedChannelLedgerTests(unittest.TestCase):
         self.assertNotIn("override.channels", safe_block)
 
     def test_manager_has_no_unmediated_morph_write_path(self) -> None:
-        apply_start = self.source.index("void Manager::ApplyChannels")
+        apply_start = self.source.index("auto Manager::ApplyChannels")
         apply_end = self.source.index("auto Manager::ResolvePathChanged", apply_start)
         apply_block = self.source[apply_start:apply_end]
         safe_start = self.source.index("void Manager::SafeUninstall()")

@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string_view>
 #include <vector>
 
@@ -251,6 +252,63 @@ namespace
 				found.record->hidden ==
 					std::vector<std::uint32_t>{ 2, 3 },
 			"v1 masks must retain parent-triangle semantics");
+		std::error_code ec;
+		std::filesystem::remove_all(directory, ec);
+	}
+
+	void TestStoreSaveFailureLeavesExistingFileUntouched()
+	{
+		const auto stamp =
+			std::chrono::steady_clock::now()
+				.time_since_epoch()
+				.count();
+		const auto directory =
+			std::filesystem::temp_directory_path() /
+			std::format(
+				"cos-adaptive-mask-save-failure-test-{}",
+				stamp);
+		const auto path =
+			directory / "clipping-masks.json";
+		const auto temporary =
+			std::filesystem::path{
+				path.string() + ".tmp"
+			};
+		std::filesystem::create_directories(directory);
+
+		ClipMaskStore store;
+		ClipMaskRecord record;
+		record.identity = Identity();
+		record.hidden = { 1, 2 };
+		Require(
+			store.Upsert(record, 10),
+			"mask record should be added before save-failure test");
+		std::string error;
+		Require(
+			store.Save(path, error),
+			"initial mask store save should succeed");
+		std::ifstream input{ path, std::ios::binary };
+		const std::string before{
+			std::istreambuf_iterator<char>{ input },
+			std::istreambuf_iterator<char>{}
+		};
+		Require(
+			!before.empty(),
+			"saved mask store should contain data");
+
+		std::filesystem::create_directories(temporary);
+		error.clear();
+		Require(
+			!store.Save(path, error),
+			"save must report failure when the temporary path is unusable");
+		std::ifstream verify{ path, std::ios::binary };
+		const std::string after{
+			std::istreambuf_iterator<char>{ verify },
+			std::istreambuf_iterator<char>{}
+		};
+		Require(
+			after == before,
+			"failed mask save must leave the existing file byte-for-byte untouched");
+
 		std::error_code ec;
 		std::filesystem::remove_all(directory, ec);
 	}
@@ -602,6 +660,7 @@ int main()
 	TestManualMaskMergeAndTopologyMismatch();
 	TestLayeredManualCompositionKeepsAppearanceAuthority();
 	TestStoreRoundTripAndReplace();
+	TestStoreSaveFailureLeavesExistingFileUntouched();
 	TestStoreLoadsSchemaV1();
 	TestStoreLoadsSchemaV2();
 	TestStoreLoadsSchemaV3AsShoeLayer();

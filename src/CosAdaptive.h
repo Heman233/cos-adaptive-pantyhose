@@ -339,6 +339,7 @@ public:
     [[nodiscard]] auto GetSnapshot() const -> Snapshot;
     [[nodiscard]] auto GetSettings() const -> Settings;
     [[nodiscard]] auto IsDataReady() const -> bool;
+    [[nodiscard]] auto CanWriteNormalMorphs() const -> bool;
 
     void PreviewChannel(std::string_view a_channel, float a_value);
     void PreviewDefaultChannels();
@@ -392,6 +393,11 @@ private:
         std::optional<float> heelElevation;
         std::optional<ShoeOverride> previousOverride;
         std::vector<MorphValue> previousAppliedChannels;
+        bool restoreShapeFitSettings = false;
+        bool previousShapeFitExperiment = false;
+        bool previousClippingShapeFit = false;
+        bool hadPreviousShapeFitTuning = false;
+        std::optional<ShapeFitTuning> previousShapeFitTuning;
         std::uint64_t transactionId = 0;
     };
 
@@ -441,11 +447,13 @@ private:
     void ClearPreviewStateLocked();
     void ClearPreviewLocked();
     void MarkPreviewSnapshotStaleLocked();
-    void ApplyChannels(RE::Actor& a_player,
-                       const std::vector<MorphValue>& a_channels,
-                       bool a_mustUpdate,
-                       MorphWritePolicy::Intent a_intent = MorphWritePolicy::Intent::kNormal,
-                       bool a_requestRuntimeEvaluation = true);
+    bool ApplyChannels(
+        RE::Actor& a_player,
+        const std::vector<MorphValue>& a_channels,
+        bool a_mustUpdate,
+        MorphWritePolicy::Intent a_intent =
+            MorphWritePolicy::Intent::kNormal,
+        bool a_requestRuntimeEvaluation = true);
 
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;

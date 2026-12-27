@@ -218,10 +218,13 @@ class UiRegressionTests(unittest.TestCase):
         manual = (WORKSPACE / "docs" / "USER-MANUAL.md").read_text(encoding="utf-8")
         for required in (
             "快速开始",
-            "学习 / 校准当前鞋",
+            "当前实验构建的手动调整与自动校准",
             "脚部状态和丝袜角度",
             "设置内的适配档案",
             "恢复默认值",
+            "逐鞋归档",
+            "返回装备页",
+            "草稿所属原始会话",
             "袜子角度自动识别（实验）",
             "未知鞋策略",
             "一键安全卸载",
@@ -229,6 +232,8 @@ class UiRegressionTests(unittest.TestCase):
             "常见问题",
         ):
             self.assertIn(required, manual)
+        self.assertIn("旧版“学习 / 校准”按钮", manual)
+        self.assertIn("不进入当前菜单", manual)
         package_script = (WORKSPACE / "tools" / "package_dist.ps1").read_text(
             encoding="utf-8"
         )
@@ -412,21 +417,21 @@ class UiRegressionTests(unittest.TestCase):
             resolver.index("const auto defaultHeelElevation"),
             resolver.index("if (shoeOverride.has_value()"),
         )
+        default_start = source.index(
+            'snapshot.defaultChannelSource = "profile";'
+        )
         default_channels = source[
-            source.index("snapshot.defaultChannelSource = \"profile\";"):
-            source.index(
-                "snapshot.defaultChannelSource = \"preview\";",
-                source.index('snapshot.defaultChannelSource = "profile";'),
-            )
+            default_start :
+            source.index("if (preview.has_value())", default_start)
         ]
         self.assertIn("defaultHeelElevation.value_or(0.0F)", default_channels)
         self.assertNotIn("BeginManualShapeFitTakeover(", restore)
-        for required in (
+        self.assertIn(
             'snapshot.defaultChannelSource = "profile"',
-            'snapshot.defaultChannelSource = "preview"',
-            'snapshot.defaultChannelSource = "applied"',
-        ):
-            self.assertIn(required, source)
+            default_channels,
+        )
+        self.assertNotIn('defaultChannelSource = "preview"', source)
+        self.assertNotIn('defaultChannelSource = "applied"', source)
         self.assertNotIn("SaveCurrent(", restore)
         self.assertNotIn("MessageBox", restore)
 
@@ -606,7 +611,8 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("profileSwitchGuard", menu)
         self.assertIn("profiles.unsaved_block", menu)
         self.assertIn("settings.safe_pauses_equipment_controls", menu)
-        self.assertNotIn("manager.RestoreOverride(currentRow->key)", menu)
+        self.assertIn("a_manager.RestoreOverride(row.key);", menu)
+        self.assertIn("a_manager.DeleteShoeData(row.key);", menu)
 
     def test_slider_zero_and_schema_guard_are_explicit(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
@@ -620,7 +626,8 @@ class UiRegressionTests(unittest.TestCase):
             "DrawMorphAdjustmentSection(\n"
             "        manager,\n"
             "        snapshot,\n"
-            "        safePaused)"
+            "        safePaused,\n"
+            "        true)"
         )
         definition = menu.index("void DrawMorphSaveCloseAction")
         flow = menu.index("ActionFlow saveCloseActions;", definition)
@@ -833,7 +840,10 @@ class UiRegressionTests(unittest.TestCase):
             menu.index("auto DrawClipMaskPainterFooter")
         ]
         self.assertIn("runtime.SaveMaskPainter(", helpers)
-        self.assertNotIn('L("mask_painter.back")', footer)
+        self.assertIn(
+            'L("mask_painter.return_to_equipment")',
+            footer,
+        )
         self.assertNotIn("ResetClipPainter(true);", footer)
 
     def test_unified_footer_save_combines_height_then_mask_without_closing(self) -> None:
@@ -908,6 +918,7 @@ class UiRegressionTests(unittest.TestCase):
         ]
         self.assertIn('BeginTable(\n            "cos-shoes"', archive)
         self.assertIn("a_manager.DeleteShoeData(row.key);", archive)
+        self.assertIn("a_manager.RestoreOverride(row.key);", archive)
         self.assertIn('"shoes.action.delete_all"', archive)
         log = menu[
             menu.index("void DrawStatusAndLog()"):
@@ -923,7 +934,11 @@ class UiRegressionTests(unittest.TestCase):
         ]
         self.assertIn("DrawMorphAdjustmentSection(", page)
         self.assertNotIn("DrawCurrentShoeClippingControls", page)
-        self.assertIn("L(\"mask_painter.saved_stays_open\")", page)
+        self.assertIn('"mask_painter.saved_stays_open"', page)
+        self.assertIn(
+            '"mask_painter.saved_original_owner_only"',
+            page,
+        )
         self.assertNotIn(
             "if (result.succeeded) {\n                ResetClipPainter(true);",
             page,

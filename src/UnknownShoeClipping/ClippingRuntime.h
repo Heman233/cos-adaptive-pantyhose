@@ -72,6 +72,29 @@ namespace CosAdaptive::Clipping
 		};
 	};
 
+	enum class StockingMeshRefreshShapeStatus : std::uint8_t
+	{
+		trusted,
+		notApplicable,
+		failed
+	};
+
+	struct StockingMeshRefreshShape
+	{
+		std::string shapeName;
+		StockingMeshRefreshShapeStatus status{
+			StockingMeshRefreshShapeStatus::failed
+		};
+		std::string reason;
+	};
+
+	struct StockingMeshRefreshResult
+	{
+		std::vector<StockingMeshRefreshShape> shapes;
+		std::size_t trustedShapes{};
+		bool complete{};
+	};
+
 	[[nodiscard]] inline bool ShouldCaptureFlatFootReference(
 		const bool a_hasNoHeel,
 		const float a_noheel) noexcept
@@ -98,6 +121,13 @@ namespace CosAdaptive::Clipping
 		std::string shoeKey;
 		std::size_t recordCount{};
 		std::size_t hiddenTriangles{};
+	};
+
+	struct PersistedDataMutationResult
+	{
+		bool succeeded{ true };
+		bool changed{ false };
+		std::string message;
 	};
 
 	struct MaskPainterPart
@@ -143,7 +173,9 @@ namespace CosAdaptive::Clipping
 		std::uint64_t requestId{};
 		bool complete{ false };
 		bool succeeded{ false };
+		bool geometryRefreshStale{ false };
 		std::string message;
+		std::string geometryRefreshMessage;
 		std::shared_ptr<const MaskPainterSession> session;
 	};
 
@@ -208,9 +240,10 @@ namespace CosAdaptive::Clipping
 			std::string_view a_profileId,
 			std::string_view a_stockingKey,
 			std::string_view a_shoeKey);
-		[[nodiscard]] bool DeletePersistedShoeData(
+		[[nodiscard]] PersistedDataMutationResult DeletePersistedShoeData(
 			std::string_view a_profileId,
 			std::string_view a_shoeKey);
+		[[nodiscard]] PersistedDataMutationResult ClearPersistedExperimentData();
 		[[nodiscard]] std::uint64_t RequestMaskPainter();
 		[[nodiscard]] MaskPainterLoadResult GetMaskPainterResult(
 			std::uint64_t a_requestId) const;
@@ -228,8 +261,11 @@ namespace CosAdaptive::Clipping
 			std::uint64_t a_requestId) const;
 		void SetMorphPreviewActive(bool a_active);
 		void RefreshMaskPainterAfterMorphUpdate();
-		[[nodiscard]] bool RefreshCurrentStockingMesh(
+		[[nodiscard]] StockingMeshRefreshResult
+		RefreshCurrentStockingMesh(
 			std::string_view a_reason);
+		[[nodiscard]] StockingMeshRefreshResult
+		ValidateShapeFitBaseline(std::string_view a_reason);
 		void ResetShapeFitSession();
 		void OnBarefootSnapshot(std::string_view a_reason);
 		void RequestPostLoadRecovery();
@@ -237,6 +273,7 @@ namespace CosAdaptive::Clipping
 			std::string_view a_reason,
 			std::uint64_t a_autoCalibrationTransaction = 0);
 		void RequestEvaluation(std::string_view a_reason);
+		void RestoreActiveNow(std::string_view a_reason);
 		void RestoreNow(std::string_view a_reason);
 		void OnDisable(std::string_view a_reason);
 

@@ -89,7 +89,7 @@ class StageAChannelTests(unittest.TestCase):
     def test_multichannel_commit_and_cleanup_are_single_operations(self) -> None:
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(encoding="utf-8")
         apply_body = source[
-            source.index("void Manager::ApplyChannels") :
+            source.index("auto Manager::ApplyChannels") :
             source.index("auto Manager::ResolvePathChanged")
         ]
         self.assertIn("for (const auto& channel : a_channels)", apply_body)

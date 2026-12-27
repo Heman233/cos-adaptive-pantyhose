@@ -1,4 +1,5 @@
 #include "UnknownShoeShapeFit/ShapeFitPlanner.h"
+#include "UnknownShoeShapeFit/ShapeFitTrust.h"
 #include "UnknownShoeClipping/ClippingRuntime.h"
 
 #include <algorithm>
@@ -10,7 +11,9 @@
 #include <vector>
 
 using CosAdaptive::Clipping::MeshView;
+using CosAdaptive::Clipping::PlannerConfig;
 using CosAdaptive::Clipping::ShouldCaptureFlatFootReference;
+using CosAdaptive::Clipping::TopologySignature;
 using CosAdaptive::Clipping::Vec3;
 using CosAdaptive::ShapeFit::ApplyLocalShapeFitConstraints;
 using CosAdaptive::ShapeFit::PlanBoundShapeFit;
@@ -21,6 +24,8 @@ using CosAdaptive::ShapeFit::ShapeFitResult;
 using CosAdaptive::ShapeFit::ShapeFitStatus;
 using CosAdaptive::ShapeFit::StabilizeReferenceShapeFitDisplacement;
 using CosAdaptive::ShapeFit::WeightedFootView;
+
+namespace ShapeFit = CosAdaptive::ShapeFit;
 
 namespace
 {
@@ -775,6 +780,421 @@ namespace
 			result.reason == "reference_foot_topology_mismatch",
 			"topology mismatch must not fall back to nearest-surface fitting");
 	}
+
+	ShapeFit::InputProof MakeInputProof(
+		const OwnedMesh& a_input,
+		const OwnedMesh& a_flat,
+		const ShapeFit::GeometrySource a_source,
+		const std::string_view a_shapeName,
+		const std::string_view a_contextKey)
+	{
+		ShapeFit::InputProof proof;
+		proof.contextKey = a_contextKey;
+		proof.profileId = "profile";
+		proof.stockingKey = "stocking";
+		proof.shoeKey = "shoe";
+		proof.shapeName = a_shapeName;
+		proof.topology = TopologySignature(
+			a_input.vertices.size(),
+			a_input.triangles);
+		proof.inputVertices = a_input.vertices.size();
+		proof.inputTriangles = a_input.triangles.size();
+		proof.inputVertexFingerprint =
+			ShapeFit::FingerprintVertices(a_input.vertices);
+		proof.flatReferenceFingerprint =
+			ShapeFit::FingerprintVertices(a_flat.vertices);
+		proof.strength = 50;
+		proof.source = a_source;
+		return proof;
+	}
+
+	void TestRepeatedShapeFitHasStableFingerprints()
+	{
+		const auto stocking = Triangle(-0.2F);
+		const auto target = BilateralFoot();
+		const auto inputFingerprint =
+			ShapeFit::FingerprintVertices(
+				stocking.vertices);
+		const auto first =
+			PlanShapeFit(
+				stocking.View(),
+				target.View(),
+				BasicConfig());
+		const auto second =
+			PlanShapeFit(
+				stocking.View(),
+				target.View(),
+				BasicConfig());
+		Require(
+			first.status == ShapeFitStatus::planned &&
+				second.status == ShapeFitStatus::planned,
+			"repeated shape fit must plan");
+		Require(
+			ShapeFit::FingerprintVertices(
+				stocking.vertices) ==
+				inputFingerprint,
+			"shape fit must not mutate its input");
+		Require(
+			ShapeFit::FingerprintVertices(
+				first.vertices) ==
+				ShapeFit::FingerprintVertices(
+					second.vertices),
+			"repeated calculation must have a stable output fingerprint");
+	}
+
+	void TestRestoreTrustIsPerShape()
+	{
+		Require(
+			ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::firstTakeover),
+			"first takeover should be trusted");
+		Require(
+			ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::restoredExact),
+			"exact restore should be trusted");
+		Require(
+			ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::restoredAdopted),
+			"proved adopted restore should be trusted");
+		Require(
+			!ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::replacedUnverified),
+			"replacement must not become a shape-fit input");
+		Require(
+			!ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::retry),
+			"retry must not become a shape-fit input");
+		Require(
+			!ShapeFit::AllowsShapeFitInput(
+				ShapeFit::GeometrySource::abandoned),
+			"abandoned restore must not become a shape-fit input");
+	}
+
+	void TestSameTopologyDifferentVerticesMissesCache()
+	{
+		const auto original = Triangle();
+		auto changed = Triangle();
+		changed.vertices[0].x += 0.5F;
+		const auto originalFingerprint =
+			ShapeFit::FingerprintVertices(
+				original.vertices);
+		const auto changedFingerprint =
+			ShapeFit::FingerprintVertices(
+				changed.vertices);
+		Require(
+			TopologySignature(
+				original.vertices.size(),
+				original.triangles) ==
+				TopologySignature(
+					changed.vertices.size(),
+					changed.triangles),
+			"fixture must keep identical topology");
+		Require(
+			originalFingerprint !=
+				changedFingerprint,
+			"changed vertex must change the input fingerprint");
+		const auto originalProof = MakeInputProof(
+			original,
+			original,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context-a");
+		const auto changedProof = MakeInputProof(
+			changed,
+			changed,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context-b");
+		Require(
+			originalProof.inputVertexFingerprint !=
+				changedProof.inputVertexFingerprint,
+			"proof must bind vertex positions, not just topology");
+		Require(
+			!ShapeFit::MatchesProductionIdentity(
+				4,
+				ShapeFit::kProductionCoordinateSpace,
+				"context-a",
+				"context-b"),
+			"different production context must miss");
+	}
+
+	void TestLegacyCacheParsesButCannotHit()
+	{
+		Require(
+			ShapeFit::IsSupportedCacheAlgorithm(3),
+			"algorithm version 3 remains parseable");
+		Require(
+			ShapeFit::IsSupportedCacheAlgorithm(4),
+			"current algorithm version is supported");
+		Require(
+			!ShapeFit::HasCurrentProductionIdentity(
+				3,
+				ShapeFit::kProductionCoordinateSpace,
+				"legacy-key"),
+			"legacy cache lacks production proof");
+		Require(
+			!ShapeFit::MatchesProductionIdentity(
+				3,
+				ShapeFit::kProductionCoordinateSpace,
+				"legacy-key",
+				"legacy-key"),
+			"legacy cache must never hit trusted runtime");
+		Require(
+			ShapeFit::MatchesProductionIdentity(
+				4,
+				ShapeFit::kProductionCoordinateSpace,
+				"production-key",
+				"production-key"),
+			"matching version 4 identity should be eligible");
+	}
+
+	void TestOutputValidationRejectsUnsafeResults()
+	{
+		const auto input = Triangle();
+		auto flat = Triangle();
+		flat.vertices[0].z = 0.0F;
+		const auto proof = MakeInputProof(
+			input,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		ShapeFitResult valid;
+		valid.status = ShapeFitStatus::planned;
+		valid.reason = "fixture";
+		valid.vertices = input.vertices;
+		for (auto& vertex : valid.vertices)
+		{
+			vertex.z += 0.25F;
+		}
+		const auto validFingerprint =
+			ShapeFit::FingerprintVertices(
+				valid.vertices);
+		const auto validation = ShapeFit::ValidateOutput(
+			proof,
+			proof,
+			validFingerprint,
+			valid,
+			input.vertices,
+			input.triangles,
+			flat.vertices,
+			BasicConfig());
+		Require(
+			validation.valid,
+			"bounded output fixture must pass the gate");
+
+		auto nonFiniteInput = input;
+		nonFiniteInput.vertices[0].x =
+			std::numeric_limits<float>::quiet_NaN();
+		const auto nonFiniteProof = MakeInputProof(
+			nonFiniteInput,
+			nonFiniteInput,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		const auto nonFiniteInputCheck =
+			ShapeFit::ValidateOutput(
+				nonFiniteProof,
+				nonFiniteProof,
+				ShapeFit::FingerprintVertices(
+					nonFiniteInput.vertices),
+				valid,
+				nonFiniteInput.vertices,
+				nonFiniteInput.triangles,
+				nonFiniteInput.vertices,
+				BasicConfig());
+		Require(
+			!nonFiniteInputCheck.valid &&
+				nonFiniteInputCheck.reason ==
+					"shape_fit_input_non_finite",
+			"non-finite Shape Fit input must stop before calculation");
+
+		auto invalidIndexInput = input;
+		invalidIndexInput.triangles[0][0] = 99;
+		const auto invalidIndexProof = MakeInputProof(
+			invalidIndexInput,
+			invalidIndexInput,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		const auto invalidIndexCheck =
+			ShapeFit::ValidateOutput(
+				invalidIndexProof,
+				invalidIndexProof,
+				ShapeFit::FingerprintVertices(
+					invalidIndexInput.vertices),
+				valid,
+				invalidIndexInput.vertices,
+				invalidIndexInput.triangles,
+				invalidIndexInput.vertices,
+				BasicConfig());
+		Require(
+			!invalidIndexCheck.valid &&
+				invalidIndexCheck.reason ==
+					"shape_fit_input_triangle_out_of_range",
+			"out-of-range Shape Fit input must stop before indexing");
+
+		const auto rejected = [&](ShapeFitResult a_result,
+		                          ShapeFit::InputProof a_resultProof,
+		                          const std::uint64_t a_fingerprint) {
+			const auto check = ShapeFit::ValidateOutput(
+				proof,
+				a_resultProof,
+				a_fingerprint,
+				a_result,
+				input.vertices,
+				input.triangles,
+				flat.vertices,
+				BasicConfig());
+			Require(
+				!check.valid && !check.reason.empty(),
+				"unsafe output must be rejected with a reason");
+		};
+
+		auto nanResult = valid;
+		nanResult.vertices[0].x =
+			std::numeric_limits<float>::quiet_NaN();
+		rejected(
+			nanResult,
+			proof,
+			validFingerprint);
+
+		auto infiniteResult = valid;
+		infiniteResult.vertices[0].y =
+			std::numeric_limits<float>::infinity();
+		rejected(
+			infiniteResult,
+			proof,
+			validFingerprint);
+
+		auto oversized = valid;
+		oversized.vertices[0].z += 20.0F;
+		rejected(
+			oversized,
+			proof,
+			ShapeFit::FingerprintVertices(
+				oversized.vertices));
+
+		auto wrongCount = valid;
+		wrongCount.vertices.pop_back();
+		rejected(
+			wrongCount,
+			proof,
+			validFingerprint);
+
+		auto wrongTopologyProof = proof;
+		wrongTopologyProof.topology ^= 1U;
+		rejected(
+			valid,
+			wrongTopologyProof,
+			validFingerprint);
+
+		rejected(
+			valid,
+			proof,
+			validFingerprint ^ 1U);
+	}
+
+	void TestOneUntrustedShapeDoesNotRejectTrustedShape()
+	{
+		const auto input = Triangle();
+		const auto flat = Triangle();
+		const auto trustedProof = MakeInputProof(
+			input,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"trusted",
+			"context");
+		const auto untrustedProof = MakeInputProof(
+			input,
+			flat,
+			ShapeFit::GeometrySource::replacedUnverified,
+			"replaced",
+			"context");
+		ShapeFitResult result;
+		result.status = ShapeFitStatus::planned;
+		result.reason = "fixture";
+		result.vertices = input.vertices;
+		for (auto& vertex : result.vertices)
+		{
+			vertex.z += 0.25F;
+		}
+		const auto fingerprint =
+			ShapeFit::FingerprintVertices(
+				result.vertices);
+		const auto trusted = ShapeFit::ValidateOutput(
+			trustedProof,
+			trustedProof,
+			fingerprint,
+			result,
+			input.vertices,
+			input.triangles,
+			flat.vertices,
+			BasicConfig());
+		const auto untrusted = ShapeFit::ValidateOutput(
+			untrustedProof,
+			untrustedProof,
+			fingerprint,
+			result,
+			input.vertices,
+			input.triangles,
+			flat.vertices,
+			BasicConfig());
+		Require(
+			trusted.valid,
+			"trusted shape should remain eligible");
+		Require(
+			!untrusted.valid,
+			"untrusted shape must be rejected independently");
+	}
+
+	void TestOutputValidationRejectsNewShoeCoverage()
+	{
+		const auto input = Triangle(0.0F);
+		const auto flat = input;
+		const auto proof = MakeInputProof(
+			input,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		ShapeFitResult result;
+		result.status = ShapeFitStatus::planned;
+		result.reason = "fixture";
+		result.vertices = input.vertices;
+		for (auto& vertex : result.vertices)
+		{
+			vertex.z = 1.0F;
+		}
+		OwnedMesh shoe;
+		AddQuad(shoe, -3.0F, 3.0F, 1.5F);
+		const auto fingerprint =
+			ShapeFit::FingerprintVertices(
+				result.vertices);
+		PlannerConfig shoeConfig;
+		shoeConfig.maxCoverDistance = 1.0F;
+		shoeConfig.cellSize = 1.0F;
+		shoeConfig.minimumNormalAlignment = 0.5F;
+		shoeConfig.maxHiddenTriangleFraction = 1.0F;
+		const auto shoeView = shoe.View();
+		const auto validation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				input.vertices,
+				input.triangles,
+				flat.vertices,
+				BasicConfig(),
+				&shoeView,
+				&shoeConfig);
+		Require(
+			!validation.valid &&
+				validation.reason ==
+					"shape_fit_output_shoe_clearance_rejected",
+			"new shoe coverage must be rejected by the shared output gate");
+	}
 }
 
 int main()
@@ -801,6 +1221,13 @@ int main()
 	TestReferenceTransferTapersLowWeightAnkleBoundary();
 	TestLegacyReferenceCacheUsesTheSameBoundaryStabilizer();
 	TestReferenceTransferRejectsNonIdenticalTargetTopology();
+	TestRepeatedShapeFitHasStableFingerprints();
+	TestRestoreTrustIsPerShape();
+	TestSameTopologyDifferentVerticesMissesCache();
+	TestLegacyCacheParsesButCannotHit();
+	TestOutputValidationRejectsUnsafeResults();
+	TestOneUntrustedShapeDoesNotRejectTrustedShape();
+	TestOutputValidationRejectsNewShoeCoverage();
 	std::cout << "All unknown-shoe shape-fit planner tests passed\n";
 	return 0;
 }
