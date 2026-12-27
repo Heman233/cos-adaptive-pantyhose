@@ -208,6 +208,14 @@ namespace CosAdaptive::Clipping
 			bool subdivided{ false };
 		};
 
+		struct PristinePartition
+		{
+			RE::NiPointer<RE::BSGeometry> geometry;
+			RE::NiPointer<RE::NiSkinInstance> skin;
+			RE::NiPointer<RE::NiSkinPartition> partition;
+			std::string shapeName;
+		};
+
 		class RendererLock final
 		{
 		public:
@@ -2286,6 +2294,10 @@ namespace CosAdaptive::Clipping
 		const void* cachedTargetRoot{};
 		CapturedFeetGeometry cachedTarget;
 		std::vector<ActivePartition> active;
+		std::unordered_map<
+			RE::BSGeometry*,
+			PristinePartition>
+			pristinePartitions;
 		std::vector<
 			std::pair<
 				std::chrono::steady_clock::time_point,
@@ -4440,6 +4452,77 @@ namespace CosAdaptive::Clipping
 				abandonedCount);
 			active = std::move(remaining);
 			return abandonedCount == 0 && retryCount == 0;
+		}
+
+		bool RestorePristineApplied(
+			const std::string_view a_reason)
+		{
+			if (pristinePartitions.empty())
+			{
+				return RestoreApplied(a_reason);
+			}
+			RendererLock lock;
+			if (!lock)
+			{
+				logger::warn(
+					"[UnknownShoeClipping] pristine restore deferred reason={} detail=renderer_lock_unavailable",
+					a_reason);
+				return false;
+			}
+
+			std::size_t restored = 0;
+			bool complete = true;
+			for (auto& [geometry, pristine] :
+			     pristinePartitions)
+			{
+				if (pristine.skin == nullptr ||
+				    pristine.partition == nullptr)
+				{
+					complete = false;
+					continue;
+				}
+				auto* current =
+					pristine.skin->skinPartition.get();
+				if (current != pristine.partition.get())
+				{
+					RE::NiPointer<RE::NiSkinPartition>
+						currentPointer;
+					if (current != nullptr)
+					{
+						currentPointer.reset(current);
+					}
+					pristine.skin->skinPartition =
+						pristine.partition;
+					Retire(currentPointer);
+					++restored;
+				}
+
+				for (auto iter = active.begin();
+				     iter != active.end();)
+				{
+					if (iter->geometry.get() != geometry)
+					{
+						++iter;
+						continue;
+					}
+					if (iter->ours != pristine.partition)
+					{
+						Retire(iter->ours);
+					}
+					if (iter->original != pristine.partition)
+					{
+						Retire(iter->original);
+					}
+					iter = active.erase(iter);
+				}
+			}
+			pristinePartitions.clear();
+			logger::info(
+				"[UnknownShoeClipping] pristine restore reason={} shapes={} complete={}",
+				a_reason,
+				restored,
+				complete ? "yes" : "no");
+			return complete;
 		}
 
 		void RequestPainterRefreshAfterApply()
@@ -8089,6 +8172,18 @@ namespace CosAdaptive::Clipping
 			applied.positionsFullPrecision =
 				a_stocking.positionsFullPrecision;
 			applied.subdivided = subdivided;
+			if (!pristinePartitions.contains(
+					a_stocking.geometry.get()))
+			{
+				pristinePartitions.emplace(
+					a_stocking.geometry.get(),
+					PristinePartition{
+						a_stocking.geometry,
+						a_stocking.skin,
+						a_stocking.partition,
+						a_stocking.shapeName
+					});
+			}
 			active.push_back(std::move(applied));
 			a_stocking.skin->skinPartition = copiedPointer;
 			return true;
@@ -8208,15 +8303,50 @@ namespace CosAdaptive::Clipping
 						applyReason);
 					continue;
 				}
-				if (!active.empty() &&
-				    active.back().geometry ==
-					    stocking.geometry)
+				if (active.empty() ||
+				    active.back().geometry !=
+					    stocking.geometry ||
+				    active.back().ours == nullptr)
 				{
-					auto applied =
-						std::move(active.back());
-					active.pop_back();
-					Retire(applied.original);
+					logger::warn(
+						"[UnknownShoeClipping] force refresh could not retain reversible base shape='{}' reason={}",
+						stocking.shapeName,
+						a_reason);
+					RestoreApplied(a_reason);
+					continue;
 				}
+				RE::NiPointer<RE::NiObject> refreshedBaseObject;
+				active.back().ours->CreateDeepCopy(
+					refreshedBaseObject);
+				if (!refreshedBaseObject)
+				{
+					logger::warn(
+						"[UnknownShoeClipping] force refresh base copy failed shape='{}' reason={}",
+						stocking.shapeName,
+						a_reason);
+					RestoreApplied(a_reason);
+					continue;
+				}
+				auto* refreshedBase =
+					refreshedBaseObject ?
+						netimmerse_cast<
+							RE::NiSkinPartition*>(
+							refreshedBaseObject.get()) :
+						nullptr;
+				if (refreshedBase == nullptr)
+				{
+					logger::warn(
+						"[UnknownShoeClipping] force refresh base copy type mismatch shape='{}' reason={}",
+						stocking.shapeName,
+						a_reason);
+					RestoreApplied(a_reason);
+					continue;
+				}
+				RE::NiPointer<RE::NiSkinPartition>
+					refreshedBasePointer;
+				refreshedBasePointer.reset(refreshedBase);
+				active.back().original =
+					std::move(refreshedBasePointer);
 				++refreshed;
 			}
 
@@ -9011,7 +9141,7 @@ namespace CosAdaptive::Clipping
 	{
 		m_impl->CancelPostLoadRecovery();
 		m_impl->PurgeRetired();
-		m_impl->RestoreApplied(a_reason);
+		m_impl->RestorePristineApplied(a_reason);
 		m_impl->SetStatus("idle: restored");
 	}
 

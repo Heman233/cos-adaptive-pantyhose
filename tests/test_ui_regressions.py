@@ -400,6 +400,8 @@ class UiRegressionTests(unittest.TestCase):
             "previewChanged = !m_snapshot.previewActive",
             "std::abs(previewIter->second -",
             "previewChanged && m_settings.realTimePreview",
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            "ResetShapeFitSession();",
         ):
             self.assertIn(required, restore)
         resolver = source[

@@ -3419,7 +3419,7 @@ void Manager::DiscardPendingCalibrationHeightLocked()
     m_pendingCalibrationHeight.reset();
 }
 
-void Manager::RollbackPendingCalibrationBeforeMeshRefresh()
+auto Manager::RollbackPendingCalibrationBeforeMeshRefresh() -> bool
 {
     std::vector<MorphValue> restoreChannels;
     bool restoreAppliedState = false;
@@ -3428,7 +3428,7 @@ void Manager::RollbackPendingCalibrationBeforeMeshRefresh()
     {
         std::scoped_lock lock{m_mutex};
         if (!m_pendingCalibrationHeight.has_value()) {
-            return;
+            return false;
         }
         auto pending = std::move(*m_pendingCalibrationHeight);
         m_pendingCalibrationHeight.reset();
@@ -3479,7 +3479,7 @@ void Manager::RollbackPendingCalibrationBeforeMeshRefresh()
     }
 
     if (!restoreAppliedState) {
-        return;
+        return true;
     }
     if (auto* player = RE::PlayerCharacter::GetSingleton();
         player != nullptr) {
@@ -3493,6 +3493,7 @@ void Manager::RollbackPendingCalibrationBeforeMeshRefresh()
     Clipping::Runtime::GetSingleton().SetFootReferenceState(
         hasNoHeel,
         noheel);
+    return true;
 }
 
 void Manager::MarkPreviewSnapshotStaleLocked()
@@ -3563,6 +3564,11 @@ void Manager::PreviewChannel(std::string_view a_channel, float a_value)
 
 void Manager::PreviewDefaultChannels()
 {
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+    if (RollbackPendingCalibrationBeforeMeshRefresh()) {
+        Clipping::Runtime::GetSingleton().ResetShapeFitSession();
+    }
+#endif
     bool previewEnabled = false;
     bool previewChanged = false;
     std::string defaultSource;
@@ -4960,7 +4966,7 @@ void Manager::RefreshStockingMesh()
 {
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
     QueueTask([this]() {
-        RollbackPendingCalibrationBeforeMeshRefresh();
+        (void)RollbackPendingCalibrationBeforeMeshRefresh();
         const bool refreshed =
             Clipping::Runtime::GetSingleton()
                 .RefreshCurrentStockingMesh(
@@ -5255,12 +5261,9 @@ void Manager::SafeUninstall()
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         auto& runtime =
             Clipping::Runtime::GetSingleton();
-        RollbackPendingCalibrationBeforeMeshRefresh();
-        if (!runtime.RefreshCurrentStockingMesh(
-                "safe_uninstall"))
-        {
-            runtime.RestoreNow("safe_uninstall");
-        }
+        (void)RollbackPendingCalibrationBeforeMeshRefresh();
+        runtime.ResetShapeFitSession();
+        runtime.RestoreNow("safe_uninstall");
 #endif
 
         std::unordered_set<std::string> morphNames{std::string{kNoHeelMorph}};

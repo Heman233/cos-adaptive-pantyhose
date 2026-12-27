@@ -1837,12 +1837,18 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "candidate[slice.vertexIndices[local]] =",
             "match->flatVertices[local]",
             "ApplyPlan(",
-            "active.pop_back();",
-            "Retire(applied.original);",
+            "CreateDeepCopy(",
+            "active.back().original =",
             "geometryCacheRefresh.store(true);",
         ):
             self.assertIn(required, refresh_block)
+        self.assertNotIn("active.pop_back();", refresh_block)
+        self.assertNotIn("Retire(applied.original);", refresh_block)
         self.assertNotIn("BuildSmoothNormals(", refresh_block)
+        self.assertIn(
+            "if (!pristinePartitions.contains(",
+            runtime,
+        )
         refresh_apply = refresh_block[
             refresh_block.index("if (!ApplyPlan("):
             refresh_block.index(
@@ -1867,18 +1873,23 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
                 manager.index("void Manager::SafeUninstall()"),
             )
         ]
-        self.assertIn(
+        for required in (
+            "runtime.ResetShapeFitSession();",
+            'runtime.RestoreNow("safe_uninstall");',
+        ):
+            self.assertIn(required, safe_uninstall)
+        self.assertNotIn(
             'RefreshCurrentStockingMesh(\n                "safe_uninstall")',
             safe_uninstall,
         )
         rollback = manager[
             manager.index(
-                "void Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+                "auto Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
             ):
             manager.index(
                 "void Manager::MarkPreviewSnapshotStaleLocked()",
                 manager.index(
-                    "void Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+                    "auto Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
                 ),
             )
         ]
@@ -1907,6 +1918,32 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             safe_uninstall,
         )
         self.assertIn("void Manager::RefreshStockingMesh()", manager)
+        restore_now = runtime[
+            runtime.index("void Runtime::RestoreNow("):
+            runtime.index(
+                "void Runtime::OnDisable(",
+                runtime.index("void Runtime::RestoreNow("),
+            )
+        ]
+        self.assertIn(
+            "m_impl->RestorePristineApplied(a_reason);",
+            restore_now,
+        )
+        pristine_restore = runtime[
+            runtime.index("bool RestorePristineApplied("):
+            runtime.index(
+                "void RequestPainterRefreshAfterApply()",
+                runtime.index("bool RestorePristineApplied(")
+            )
+        ]
+        for required in (
+            "pristinePartitions",
+            "pristine.skin->skinPartition =",
+            "pristine.partition;",
+            "active.erase(iter);",
+            "pristinePartitions.clear();",
+        ):
+            self.assertIn(required, pristine_restore)
         self.assertIn('L("settings.shape_fit_refresh_mesh")', menu)
         self.assertIn('L("settings.shape_fit_refresh_mesh_help")', menu)
         self.assertIn("a_manager.RefreshStockingMesh();", menu)

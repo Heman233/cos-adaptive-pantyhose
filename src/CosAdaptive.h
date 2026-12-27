@@ -435,7 +435,8 @@ private:
     void QueueTask(std::function<void()> a_task);
     void AppendActivity(std::string a_message);
     void DiscardPendingCalibrationHeightLocked();
-    void RollbackPendingCalibrationBeforeMeshRefresh();
+    [[nodiscard]] auto RollbackPendingCalibrationBeforeMeshRefresh()
+        -> bool;
     [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
     void ClearPreviewStateLocked();
     void ClearPreviewLocked();

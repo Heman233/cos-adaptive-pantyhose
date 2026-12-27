@@ -256,7 +256,11 @@ Runtime behavior:
   normals, tangents, bitangent signs, and tube shading, preventing color changes.
 - "Restore defaults" computes the Profile/shoe-rule default independently from
   player height overrides, and repeated clicks at the same value do not resend
-  an identical Morph.
+  an identical Morph. If auto calibration is unresolved, it first rolls back
+  that unsaved calibration and resets the shape-fit session.
+- Refreshed mesh copies remain reversible, while the original partition from
+  before the plugin first took control is retained separately. Safe Uninstall
+  restores that original partition before clearing morphs.
 - The manual canvas uses red hide and green restore brushes, undo, reset view,
   and a collapsible display section. Every edit remains a draft until the
   page's primary save action is clicked. A successful mask save keeps the
