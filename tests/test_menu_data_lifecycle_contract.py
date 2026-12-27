@@ -130,6 +130,10 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
 
     def test_return_discard_and_safe_uninstall_never_silent_drop(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        self.assertIn(
+            "UnknownShoeClipping/MaskPainterSaveFlow.h",
+            menu,
+        )
         footer = block(
             menu,
             "auto DrawClipMaskPainterFooter(",
@@ -158,6 +162,23 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         self.assertNotIn("Delete", blocked)
         self.assertIn("mask_painter.discard_and_return", page)
         self.assertIn("ReturnFromClipPainter()", page)
+        self.assertLess(
+            page.index("PollPendingUiSaves(a_manager);"),
+            page.index("if (settings.safeUninstallMode ||"),
+        )
+        save_flow = block(
+            menu,
+            "void AdvanceClipMaskPainterSave(",
+            "// 纯 UI 抽取：遮罩操作栏",
+        )
+        for required in (
+            "ResolveMaskPainterSaveAction(",
+            "GetMaskPainterSaveResult(",
+            "g_painter.saving = false;",
+            "savedDraft.committedHidden =",
+            "g_painter.message",
+        ):
+            self.assertIn(required, save_flow)
         event = menu[menu.index("void __stdcall OnMenuEvent"):]
         self.assertIn("!PainterHasUnsavedMasks()", event)
         settings = menu[menu.index("void DrawSettings()"):]
@@ -201,32 +222,42 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         self.assertIn("runtime.ResetShapeFitSession();", auto)
         refresh_failure = auto[
             auto.index("const auto refreshResult ="):
-            auto.index("if (auto* player =", auto.index("const auto refreshResult ="))
+            auto.index("auto* player =", auto.index("const auto refreshResult ="))
         ]
         for required in (
             "if (!refreshResult.complete)",
-            "runtime.RestoreActiveNow(",
             "RollbackPendingCalibrationBeforeMeshRefresh();",
             "runtime.ResetShapeFitSession();",
             "return;",
         ):
             self.assertIn(required, refresh_failure)
-        self.assertLess(
-            refresh_failure.index("runtime.RestoreActiveNow("),
-            refresh_failure.index("RollbackPendingCalibrationBeforeMeshRefresh();"),
+        self.assertIn(
+            "Clipping::StockingMeshBaseCommitMode::deferred,",
+            refresh_failure,
         )
         morph_failure = auto[
             auto.index("if (!cleared)"):
             auto.index("} else {", auto.index("if (!cleared)"))
         ]
         for required in (
-            "runtime.RestoreActiveNow(",
             "RollbackPendingCalibrationBeforeMeshRefresh();",
             "runtime.ResetShapeFitSession();",
             "return;",
         ):
             self.assertIn(required, morph_failure)
         self.assertNotIn("RequestShapeFitCalibration(", morph_failure)
+        self.assertNotIn(
+            "runtime.ActivateDeferredStockingMeshBase(",
+            auto,
+            "Automatic calibration must activate after the queued SKEE Morph update",
+        )
+        self.assertIn("runtimePendingTransaction", auto)
+        self.assertIn(
+            "runtime.PendingDeferredStockingMeshBaseTransaction();",
+            auto,
+        )
+        self.assertIn("skee.QueueModelUpdate(", auto)
+        self.assertIn("autoCalibrationTransaction", auto)
 
         setter = block(
             manager,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UnknownShoeClipping/ClipMaskStore.h"
+#include "UnknownShoeClipping/StockingMeshRefreshTransaction.h"
 
 #include <algorithm>
 #include <array>
@@ -95,6 +96,7 @@ namespace CosAdaptive::Clipping
 	{
 		std::vector<StockingMeshRefreshShape> shapes;
 		std::size_t trustedShapes{};
+		std::size_t restoredPristineShapes{};
 		bool hasUsableShapes{};
 		bool complete{};
 	};
@@ -278,7 +280,26 @@ namespace CosAdaptive::Clipping
 		void RefreshMaskPainterAfterMorphUpdate();
 		[[nodiscard]] StockingMeshRefreshResult
 		RefreshCurrentStockingMesh(
+			std::string_view a_reason,
+			StockingMeshBaseCommitMode a_commitMode =
+				StockingMeshBaseCommitMode::immediate,
+			std::uint64_t a_transactionId = 0,
+			bool a_allowUnverifiedPristineRestore = false);
+		[[nodiscard]] bool ActivateDeferredStockingMeshBase(
+			std::uint64_t a_transactionId,
 			std::string_view a_reason);
+		[[nodiscard]] bool CommitDeferredStockingMeshBase(
+			std::uint64_t a_transactionId,
+			std::string_view a_reason);
+		[[nodiscard]] bool RollbackDeferredStockingMeshBase(
+			std::uint64_t a_transactionId,
+			std::string_view a_reason);
+		[[nodiscard]] std::uint64_t
+		PendingDeferredStockingMeshBaseTransaction() const;
+		void ContinueDeferredStockingMeshBaseForAutoCalibration(
+			std::uint64_t a_transactionId);
+		void NotifyKnownMorphModelUpdateCompleted(
+			bool a_reapplySavedShapeFit = false);
 		[[nodiscard]] StockingMeshRefreshResult
 		ValidateShapeFitBaseline(std::string_view a_reason);
 		void ResetShapeFitSession();

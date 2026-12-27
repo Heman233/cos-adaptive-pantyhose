@@ -43,6 +43,58 @@ foreach ($requiredPath in @(
     }
 }
 
+$sourceFull = [IO.Path]::GetFullPath($Source)
+$buildFull = [IO.Path]::GetFullPath($BuildDir)
+$newestSourceHeader = Get-ChildItem `
+    -LiteralPath (Join-Path $sourceFull 'src') `
+    -Recurse -File |
+    Where-Object {
+        $_.Extension -in @('.h', '.hpp', '.hxx', '.in')
+    } |
+    Sort-Object LastWriteTimeUtc -Descending |
+    Select-Object -First 1
+if ($null -eq $newestSourceHeader) {
+    throw "Could not find source headers under: $sourceFull\src"
+}
+$objectRoots = @(
+    (Join-Path $buildFull 'CMakeFiles\CosAdaptivePantyhose.dir'),
+    (Join-Path $buildFull 'CMakeFiles\cos_unknown_shoe_clipping_core.dir')
+)
+$compiledObjects = @(
+    foreach ($objectRoot in $objectRoots) {
+        if (Test-Path -LiteralPath $objectRoot) {
+            Get-ChildItem -LiteralPath $objectRoot -Recurse -File -Filter '*.obj'
+        }
+    }
+)
+if ($compiledObjects.Count -eq 0) {
+    throw "No plugin/core object files were found under: $buildFull"
+}
+$staleObjects = @(
+    $compiledObjects | Where-Object {
+        $_.LastWriteTimeUtc -lt $newestSourceHeader.LastWriteTimeUtc
+    }
+)
+if ($staleObjects.Count -gt 0) {
+    $sample = ($staleObjects |
+        Select-Object -First 8 |
+        ForEach-Object { $_.FullName }) -join "`n"
+    throw @"
+Refusing to package a potentially mixed-ABI build.
+Newest header: $($newestSourceHeader.FullName) [$($newestSourceHeader.LastWriteTimeUtc.ToString('o'))]
+Stale object count: $($staleObjects.Count)
+$sample
+Run a clean rebuild with:
+  cmake --build --preset msvc-flatrim-release --clean-first
+"@
+}
+foreach ($buildOutput in @($dll, $pdb)) {
+    if ((Get-Item -LiteralPath $buildOutput).LastWriteTimeUtc -lt
+        $newestSourceHeader.LastWriteTimeUtc) {
+        throw "Refusing to package stale build output: $buildOutput"
+    }
+}
+
 $dllBytes = [IO.File]::ReadAllBytes($dll)
 $dllText =
     [Text.Encoding]::ASCII.GetString($dllBytes) +

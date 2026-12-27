@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
@@ -46,10 +47,12 @@ public:
     [[nodiscard]] auto GetNamespacedMorphValue(RE::Actor& a_actor,
                                                std::string_view a_morphName) const
         -> std::optional<float>;
-    void QueueModelUpdate(
+    [[nodiscard]] bool QueueModelUpdate(
         RE::Actor& a_actor,
         bool a_refreshCanvasAfterMorph = false,
-        bool a_requestRuntimeAfterMorph = false);
+        bool a_requestRuntimeAfterMorph = false,
+        std::uint64_t a_autoCalibrationTransaction = 0,
+        bool a_reapplySavedShapeFitAfterMorph = false);
 
 private:
     IBodyMorphInterface* m_bodyMorph = nullptr;

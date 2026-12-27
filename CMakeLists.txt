@@ -52,6 +52,7 @@ set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/OverrideScope.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/RuntimePolicy.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEModelUpdateBatch.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClipPlanner.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClipMaskStore.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/UnknownShoeClipping/ClippingRuntime.h"

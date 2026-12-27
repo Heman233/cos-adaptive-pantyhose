@@ -238,6 +238,34 @@ namespace CosAdaptive::Clipping
 			bool subdivided{ false };
 		};
 
+		struct DeferredStockingMeshBaseShape
+		{
+			RE::NiPointer<RE::BSGeometry> geometry;
+			RE::NiPointer<RE::NiSkinInstance> skin;
+			RE::NiPointer<RE::NiSkinPartition> rollbackOriginal;
+			RE::NiPointer<RE::NiSkinPartition> refreshedBase;
+			RE::NiPointer<RE::NiSkinPartition> staged;
+			std::string shapeName;
+			DeferredStockingMeshBasePhase phase{
+				DeferredStockingMeshBasePhase::staged
+			};
+			bool knownMorphRebuildPending{};
+		};
+
+		struct DeferredStockingMeshBaseTransaction
+		{
+			std::uint64_t transactionId{};
+			std::vector<DeferredStockingMeshBaseShape> shapes;
+		};
+
+		struct SavedShapeFitMorphReapply
+		{
+			std::string profileId;
+			std::string stockingKey;
+			std::string shoeKey;
+			std::vector<std::string> shapeNames;
+		};
+
 		struct PristinePartition
 		{
 			RE::NiPointer<RE::BSGeometry> geometry;
@@ -277,6 +305,13 @@ namespace CosAdaptive::Clipping
 		private:
 			RE::BSGraphics::Renderer* m_renderer{};
 		};
+
+		[[nodiscard]] std::uintptr_t PartitionIdentity(
+			const RE::NiSkinPartition* a_partition) noexcept
+		{
+			return reinterpret_cast<std::uintptr_t>(
+				a_partition);
+		}
 
 		bool IsFinite(const Vec3& a_value) noexcept
 		{
@@ -1725,6 +1760,7 @@ namespace CosAdaptive::Clipping
 			{
 				return;
 			}
+			const auto plannedFit = a_fit;
 			const auto originalNormals = BuildSmoothNormals(
 				a_stocking.vertices,
 				a_stocking.triangles);
@@ -1859,12 +1895,9 @@ namespace CosAdaptive::Clipping
 				constraints.localFallbackVertices;
 			if (!constraints.valid)
 			{
-				a_fit.status =
-					ShapeFit::ShapeFitStatus::noCandidate;
+				a_fit = plannedFit;
 				a_fit.reason =
-					"local_shape_constraints_unresolved";
-				a_fit.vertices.clear();
-				a_fit.normals.clear();
+					"local_clearance_skipped_constraints";
 				return;
 			}
 
@@ -1918,9 +1951,9 @@ namespace CosAdaptive::Clipping
 			}
 			if (a_fit.stats.movedVertices == 0)
 			{
-				a_fit.status = ShapeFit::ShapeFitStatus::noCandidate;
+				a_fit = plannedFit;
 				a_fit.reason =
-					"local_shoe_clearance_removed_all_displacement";
+					"local_clearance_skipped_zero_displacement";
 			}
 		}
 
@@ -2342,6 +2375,8 @@ namespace CosAdaptive::Clipping
 		const void* cachedTargetRoot{};
 		CapturedFeetGeometry cachedTarget;
 		std::vector<ActivePartition> active;
+		std::optional<DeferredStockingMeshBaseTransaction>
+			deferredStockingMeshBases;
 		std::unordered_map<
 			RE::BSGeometry*,
 			ShapeFit::GeometrySource>
@@ -2857,6 +2892,8 @@ namespace CosAdaptive::Clipping
 			shapeFitResultCache;
 		std::optional<CachedShapeFitResult>
 			pendingShapeFitResult;
+		std::optional<SavedShapeFitMorphReapply>
+			savedShapeFitMorphReapply;
 		std::unordered_set<std::uint64_t>
 			savedShapeFitResultGenerations;
 
@@ -3007,11 +3044,21 @@ namespace CosAdaptive::Clipping
 			hash = HashValue(
 				hash,
 				static_cast<std::uint64_t>(a_strength));
-			hash = HashVertices(hash, a_sourceFeet.vertices);
+			if (a_includeCurrentStockingVertices)
+			{
+				hash = HashVertices(
+					hash,
+					a_sourceFeet.vertices);
+			}
 			hash = HashTriangles(hash, a_sourceFeet.triangles);
 			hash = HashWeights(hash, a_sourceFeet.footWeights);
 			hash = HashWeights(hash, a_sourceFeet.toeWeights);
-			hash = HashVertices(hash, a_targetFeet.vertices);
+			if (a_includeCurrentStockingVertices)
+			{
+				hash = HashVertices(
+					hash,
+					a_targetFeet.vertices);
+			}
 			hash = HashTriangles(hash, a_targetFeet.triangles);
 			hash = HashWeights(hash, a_targetFeet.footWeights);
 			hash = HashWeights(hash, a_targetFeet.toeWeights);
@@ -3020,7 +3067,12 @@ namespace CosAdaptive::Clipping
 				a_shoe != nullptr ? 1U : 0U);
 			if (a_shoe != nullptr)
 			{
-				hash = HashVertices(hash, a_shoe->vertices);
+				if (a_includeCurrentStockingVertices)
+				{
+					hash = HashVertices(
+						hash,
+						a_shoe->vertices);
+				}
 				hash = HashTriangles(hash, a_shoe->triangles);
 			}
 			for (std::size_t stockingIndex = 0;
@@ -3740,9 +3792,46 @@ namespace CosAdaptive::Clipping
 				const int a_strength)
 		{
 			LoadShapeFitResultCache();
-			const auto found =
+			auto found =
 				shapeFitResultCache.find(
 					std::string{ a_persistentKey });
+			bool matchedStableIdentity = false;
+			if (found == shapeFitResultCache.end())
+			{
+				for (auto iter =
+					     shapeFitResultCache.begin();
+				     iter != shapeFitResultCache.end();
+				     ++iter)
+				{
+					const auto& cached =
+						iter->second;
+					if (cached.strength != a_strength ||
+					    FoldAscii(cached.profileId) !=
+						    FoldAscii(a_snapshot.profileId) ||
+					    FoldAscii(cached.stockingKey) !=
+						    FoldAscii(a_snapshot.stockingKey) ||
+					    FoldAscii(cached.shoeKey) !=
+						    FoldAscii(a_snapshot.shoeKey) ||
+					    !ShapeFit::HasCurrentProductionIdentity(
+						    static_cast<std::uint32_t>(
+							    cached
+								    .algorithmVersion),
+						    cached.coordinateSpace,
+						    cached.productionContextKey))
+					{
+						continue;
+					}
+					if (found ==
+						    shapeFitResultCache.end() ||
+					    cached.updatedAt >
+						    found->second.updatedAt)
+					{
+						found = iter;
+					}
+				}
+				matchedStableIdentity =
+					found != shapeFitResultCache.end();
+			}
 			if (found == shapeFitResultCache.end())
 			{
 				logger::debug(
@@ -3754,20 +3843,18 @@ namespace CosAdaptive::Clipping
 				return nullptr;
 			}
 			const auto& cached = found->second;
-			if (!ShapeFit::MatchesProductionIdentity(
+			if (!ShapeFit::HasCurrentProductionIdentity(
 				    static_cast<std::uint32_t>(
 					    cached.algorithmVersion),
 				    cached.coordinateSpace,
-				    cached.productionContextKey,
-				    a_productionContextKey) ||
+				    cached.productionContextKey) ||
 			    cached.strength != a_strength ||
-			    cached.profileId != a_snapshot.profileId ||
-			    cached.stockingKey != a_snapshot.stockingKey ||
-			    cached.shoeKey != a_snapshot.shoeKey ||
-			    cached.targetPartitions !=
-				    a_targetFeet.partitionCount ||
-			    cached.targetVertices !=
-				    a_targetFeet.vertices.size())
+			    FoldAscii(cached.profileId) !=
+				    FoldAscii(a_snapshot.profileId) ||
+			    FoldAscii(cached.stockingKey) !=
+				    FoldAscii(a_snapshot.stockingKey) ||
+			    FoldAscii(cached.shoeKey) !=
+				    FoldAscii(a_snapshot.shoeKey))
 			{
 				logger::debug(
 					"[UnknownShoeShapeFit] persisted result cache miss reason=metadata_mismatch profile='{}' stocking='{}' shoe='{}'",
@@ -3775,6 +3862,15 @@ namespace CosAdaptive::Clipping
 					a_snapshot.stockingKey,
 					a_snapshot.shoeKey);
 				return nullptr;
+			}
+			if (matchedStableIdentity)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] persisted result matched by stable equipment identity profile='{}' stocking='{}' shoe='{}' strength={}",
+					a_snapshot.profileId,
+					a_snapshot.stockingKey,
+					a_snapshot.shoeKey,
+					a_strength);
 			}
 
 			auto result = std::make_shared<
@@ -3795,9 +3891,9 @@ namespace CosAdaptive::Clipping
 			result->sourceFeetUsed = cached.sourceFeetUsed;
 			result->flatReferenceUsed = true;
 			result->targetPartitions =
-				cached.targetPartitions;
+				a_targetFeet.partitionCount;
 			result->targetVertices =
-				cached.targetVertices;
+				a_targetFeet.vertices.size();
 			result->parts.reserve(a_stockings.size());
 
 			std::size_t planned = 0;
@@ -3952,11 +4048,11 @@ namespace CosAdaptive::Clipping
 				part.outputVertexFingerprint =
 					cachedPart->outputVertexFingerprint;
 
+				// Saved final vertices are absolute positions. Validate
+				// them against the current baseline instead of requiring
+				// the live vertex fingerprint from the producing session.
 				auto recordedProof =
-					cachedPart->inputProof;
-				// The current restore path proves how this identical
-				// geometry became eligible; the cache records where the
-				// vertices were originally produced.
+					part.inputProof;
 				recordedProof.source =
 					part.inputProof.source;
 				const MeshView shoeView{
@@ -3983,7 +4079,7 @@ namespace CosAdaptive::Clipping
 				};
 				const auto shoeConfig =
 					MakeHintPlannerConfig();
-				const auto validation =
+				auto validation =
 					ShapeFit::ValidateOutput(
 						part.inputProof,
 						recordedProof,
@@ -4016,15 +4112,72 @@ namespace CosAdaptive::Clipping
 						std::move(part));
 					continue;
 				}
+				part.result.vertices =
+					std::move(validation.finalVertices);
+				part.result.normals =
+					std::move(validation.finalNormals);
 				part.result.stats = validation.stats;
+				part.outputVertexFingerprint =
+					validation.outputVertexFingerprint;
+				part.reduced =
+					part.result.stats.localFallbackVertices !=
+					0;
+				if (validation.repairedGeometry)
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] persisted result constraints repaired shape='{}' vertices={} fallbacks={}",
+						stocking.shapeName,
+						part.result.stats.movedVertices,
+						part.result.stats.localFallbackVertices);
+				}
+				if (!validation.reason.empty())
+				{
+					part.result.reason =
+						validation.reason;
+				}
+				if (validation
+						.residualShoePenetrationVertices !=
+					    0 ||
+				    validation
+							.residualShoePenetrationTriangles !=
+					    0)
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] persisted result kept with residual shoe clearance shape='{}' vertices={} triangles={}",
+						stocking.shapeName,
+						validation
+							.residualShoePenetrationVertices,
+						validation
+							.residualShoePenetrationTriangles);
+				}
 				result->flatReferenceUsed = true;
 				++planned;
 				result->parts.push_back(std::move(part));
 			}
 			if (planned == 0)
 			{
+				std::string rejectedDetail{"unknown"};
+				std::string rejectedShape;
+				for (const auto& part :
+				     result->parts)
+				{
+					if (part.result.status ==
+					    ShapeFit::ShapeFitStatus::planned)
+					{
+						continue;
+					}
+					rejectedShape = part.shapeName;
+					if (!part.result.reason.empty())
+					{
+						rejectedDetail =
+							part.result.reason;
+					}
+					break;
+				}
 				logger::debug(
-					"[UnknownShoeShapeFit] persisted result cache miss reason=constraints_rejected profile='{}' stocking='{}' shoe='{}'",
+					"[UnknownShoeShapeFit] persisted result cache miss reason=constraints_rejected detail='{}' shape='{}' profile='{}' stocking='{}' shoe='{}'",
+					rejectedDetail,
+					rejectedShape,
 					a_snapshot.profileId,
 					a_snapshot.stockingKey,
 					a_snapshot.shoeKey);
@@ -4325,6 +4478,21 @@ namespace CosAdaptive::Clipping
 			result.targetPartitions = a_job.targetPartitions;
 			result.targetVertices = a_job.targetVertices;
 			result.parts.reserve(a_job.parts.size());
+			const auto expectedShapeFitResultAbi =
+				(static_cast<std::uint64_t>(
+					 ShapeFit::kShapeFitResultAbiVersion) <<
+				 32U) |
+				sizeof(ShapeFit::ShapeFitResult);
+			const bool shapeFitResultAbiMatches =
+				ShapeFit::ProductionShapeFitResultAbiIdentity() ==
+				expectedShapeFitResultAbi;
+			if (!shapeFitResultAbiMatches)
+			{
+				logger::error(
+					"[UnknownShoeShapeFit] production ABI mismatch expected={:016X} planner={:016X}; clean rebuild required",
+					expectedShapeFitResultAbi,
+					ShapeFit::ProductionShapeFitResultAbiIdentity());
+			}
 			const ShapeFit::WeightedFootView sourceFeetView{
 				.vertices = a_job.sourceFeet.vertices,
 				.triangles = a_job.sourceFeet.triangles,
@@ -4352,6 +4520,16 @@ namespace CosAdaptive::Clipping
 					a_job.targetVertices;
 				partResult.result.stats.targetTriangles =
 					a_job.targetFeet.triangles.size();
+				if (!shapeFitResultAbiMatches)
+				{
+					partResult.result.status =
+						ShapeFit::ShapeFitStatus::invalidInput;
+					partResult.result.reason =
+						"shape_fit_result_abi_mismatch";
+					result.parts.push_back(
+						std::move(partResult));
+					continue;
+				}
 				if (!part.weightsUsable)
 				{
 					partResult.result.status =
@@ -4399,6 +4577,177 @@ namespace CosAdaptive::Clipping
 						sourceFeetView,
 						targetFeetView,
 						config);
+				if (partResult.result.status ==
+				    ShapeFit::ShapeFitStatus::planned)
+				{
+					std::size_t movedBeforeClearance = 0;
+					std::size_t penetrationVertices = 0;
+					std::size_t penetrationTriangles = 0;
+					if (!a_job.shoeVertices.empty() &&
+					    !a_job.shoeTriangles.empty() &&
+					    partResult.result.vertices.size() ==
+						    part.vertices.size())
+					{
+						std::vector<std::uint8_t>
+							movedMask(
+								part.vertices.size(),
+								0);
+						for (std::size_t vertex = 0;
+						     vertex <
+						     part.vertices.size();
+						     ++vertex)
+						{
+							const auto& original =
+								part
+									.vertices
+									[vertex];
+							const auto& fitted =
+								partResult
+									.result
+									.vertices
+									[vertex];
+							if (original.x ==
+								    fitted.x &&
+							    original.y ==
+								    fitted.y &&
+							    original.z ==
+								    fitted.z)
+							{
+								continue;
+							}
+							movedMask[vertex] = 1;
+							++movedBeforeClearance;
+						}
+						if (movedBeforeClearance != 0)
+						{
+							const auto originalNormals =
+								BuildSmoothNormals(
+									part
+										.vertices,
+									part
+										.triangles);
+							const auto fittedNormals =
+								BuildSmoothNormals(
+									partResult
+										.result
+										.vertices,
+									part
+										.triangles);
+							const MeshView originalView{
+								.vertices =
+									part.vertices,
+								.normals =
+									originalNormals,
+								.triangles =
+									part.triangles,
+								.eligibleVertices =
+									{}
+							};
+							const MeshView fittedView{
+								.vertices =
+									partResult
+										.result
+										.vertices,
+								.normals =
+									fittedNormals,
+								.triangles =
+									part.triangles,
+								.eligibleVertices =
+									movedMask
+							};
+							const MeshView shoeView{
+								.vertices =
+									a_job
+										.shoeVertices,
+								.normals = {},
+								.triangles =
+									a_job
+										.shoeTriangles,
+								.eligibleVertices =
+									{}
+							};
+							const auto penetrations =
+								FindShapeFitShoePenetrations(
+									originalView,
+									fittedView,
+									shoeView,
+									MakeHintPlannerConfig());
+							penetrationVertices =
+								penetrations
+									.vertices
+									.size();
+							penetrationTriangles =
+								penetrations
+									.triangles
+									.size();
+						}
+					}
+					const auto plannedMoved =
+						movedBeforeClearance;
+					if (!a_job.shoeVertices.empty() &&
+					    !a_job.shoeTriangles.empty())
+					{
+						const MeshView shoeView{
+							.vertices =
+								a_job
+									.shoeVertices,
+							.normals = {},
+							.triangles =
+								a_job
+									.shoeTriangles,
+							.eligibleVertices = {}
+						};
+						ApplyLocalShapeFitClearance(
+							stockingView,
+							shoeView,
+							MakeHintPlannerConfig(),
+							config,
+							partResult.result);
+					}
+					if (partResult.result.status ==
+					    ShapeFit::ShapeFitStatus::planned)
+					{
+						std::size_t movedAfterClearance = 0;
+						for (std::size_t vertex = 0;
+						     vertex < part.vertices.size() &&
+						     vertex <
+							     partResult
+								     .result
+								     .vertices
+								     .size();
+						     ++vertex)
+						{
+							const auto& original =
+								part
+									.vertices
+									[vertex];
+							const auto& fitted =
+								partResult
+									.result
+									.vertices
+									[vertex];
+							if (original.x !=
+								    fitted.x ||
+							    original.y !=
+								    fitted.y ||
+							    original.z !=
+								    fitted.z)
+							{
+								++movedAfterClearance;
+							}
+						}
+						logger::debug(
+							"[UnknownShoeShapeFit] local shoe clearance shape='{}' vertex_penetrations={} triangle_penetrations={} moved_before={} moved_after={} clearance_fixes={}",
+							partResult.shapeName,
+							penetrationVertices,
+							penetrationTriangles,
+							plannedMoved,
+							movedAfterClearance,
+							partResult.result
+								.stats
+								.clearanceFixes);
+					}
+				}
 				if (partResult.result.status ==
 				    ShapeFit::ShapeFitStatus::planned)
 				{
@@ -4565,10 +4914,33 @@ namespace CosAdaptive::Clipping
 						std::move(normalized));
 					continue;
 				}
-				const auto validation =
+				auto resultProof =
+					found->inputProof;
+				if (normalized.inputProof.source !=
+					    resultProof.source &&
+				    ShapeFit::AllowsShapeFitInput(
+					    normalized.inputProof.source) &&
+				    ShapeFit::AllowsShapeFitInput(
+					    resultProof.source))
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] accepted trusted source transition shape='{}' result_source='{}' current_source='{}'",
+						stocking.shapeName,
+						ShapeFit::GeometrySourceName(
+							resultProof.source),
+						ShapeFit::GeometrySourceName(
+							normalized
+								.inputProof
+								.source));
+					resultProof.source =
+						normalized
+							.inputProof
+							.source;
+				}
+				auto validation =
 					ShapeFit::ValidateOutput(
 						normalized.inputProof,
-						found->inputProof,
+						resultProof,
 						found
 							->outputVertexFingerprint,
 						normalized.result,
@@ -4599,11 +4971,55 @@ namespace CosAdaptive::Clipping
 				}
 				else
 				{
+					normalized.result.vertices =
+						std::move(
+							validation
+								.finalVertices);
+					normalized.result.normals =
+						std::move(
+							validation
+								.finalNormals);
 					normalized.result.stats =
 						validation.stats;
 					normalized.outputVertexFingerprint =
 						validation
 							.outputVertexFingerprint;
+					normalized.reduced =
+						normalized.result.stats
+								.localFallbackVertices !=
+						0;
+					if (validation.repairedGeometry)
+					{
+						logger::debug(
+							"[UnknownShoeShapeFit] worker result constraints repaired shape='{}' vertices={} fallbacks={}",
+							stocking.shapeName,
+							normalized.result.stats
+								.movedVertices,
+							normalized.result.stats
+								.localFallbackVertices);
+					}
+					if (!validation.reason.empty())
+					{
+						normalized.result.reason =
+							validation.reason;
+					}
+					if (validation
+							.residualShoePenetrationVertices !=
+						    0 ||
+					    validation
+								.residualShoePenetrationTriangles !=
+						    0)
+					{
+						normalized.result.reason =
+							validation.reason;
+						logger::debug(
+							"[UnknownShoeShapeFit] planned result kept with residual shoe clearance shape='{}' vertices={} triangles={}",
+							stocking.shapeName,
+							validation
+								.residualShoePenetrationVertices,
+							validation
+								.residualShoePenetrationTriangles);
+					}
 				}
 				validated->parts.push_back(
 					std::move(normalized));
@@ -4682,6 +5098,7 @@ namespace CosAdaptive::Clipping
 			shapeFitCalibrationRequested.store(false);
 			autoCalibrationTransaction.store(0);
 			pendingShapeFitResult.reset();
+			savedShapeFitMorphReapply.reset();
 			{
 				std::scoped_lock lock{ statusMutex };
 				publishedStatus.shapeFitSavePending =
@@ -5466,6 +5883,10 @@ namespace CosAdaptive::Clipping
 			}
 			pristinePartitions =
 				std::move(remaining);
+			if (complete)
+			{
+				deferredStockingMeshBases.reset();
+			}
 			logger::info(
 				"[UnknownShoeClipping] pristine restore reason={} shapes={} complete={}",
 				a_reason,
@@ -7800,7 +8221,20 @@ namespace CosAdaptive::Clipping
 			{
 				InvalidateShapeFit();
 			}
-			if (fitWorkerResult != nullptr)
+			const bool skipShapeFitRevalidation =
+				a_reason == "manual_mask_saved" &&
+				fitCacheHit &&
+				!fitFromPersistedCache &&
+				fitWorkerResult != nullptr;
+			if (skipShapeFitRevalidation)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] retained already validated in-memory result after manual mask save profile='{}' stocking='{}' shoe='{}'",
+					snapshot.profileId,
+					snapshot.stockingKey,
+					snapshot.shoeKey);
+			}
+			else if (fitWorkerResult != nullptr)
 			{
 				fitWorkerResult =
 					ValidateShapeFitWorkerResult(
@@ -9367,12 +9801,424 @@ namespace CosAdaptive::Clipping
 			return result;
 		}
 
+		bool ConsumeSavedShapeFitMorphReapply()
+		{
+			if (!savedShapeFitMorphReapply.has_value())
+			{
+				logger::warn(
+					"[UnknownShoeClipping] saved Shape Fit Morph reapply has no saved result to restore");
+				return false;
+			}
+			auto saved =
+				std::move(*savedShapeFitMorphReapply);
+			savedShapeFitMorphReapply.reset();
+			const auto snapshot =
+				Manager::GetSingleton().GetSnapshot();
+			if (FoldAscii(saved.profileId) !=
+				    FoldAscii(snapshot.profileId) ||
+			    FoldAscii(saved.stockingKey) !=
+				    FoldAscii(snapshot.stockingKey) ||
+			    FoldAscii(saved.shoeKey) !=
+				    FoldAscii(snapshot.shoeKey))
+			{
+				logger::warn(
+					"[UnknownShoeClipping] saved Shape Fit Morph reapply scope mismatch; preserving saved geometry without reapplication saved_profile='{}' saved_stocking='{}' saved_shoe='{}' current_profile='{}' current_stocking='{}' current_shoe='{}'",
+					saved.profileId,
+					saved.stockingKey,
+					saved.shoeKey,
+					snapshot.profileId,
+					snapshot.stockingKey,
+					snapshot.shoeKey);
+				return false;
+			}
+			const std::unordered_set<std::string>
+				savedShapeNames(
+					saved.shapeNames.begin(),
+					saved.shapeNames.end());
+			std::vector<std::size_t> accepted;
+			for (std::size_t index = 0;
+			     index < active.size();
+			     ++index)
+			{
+				auto& entry = active[index];
+				if (!savedShapeNames.contains(
+					    entry.shapeName))
+				{
+					continue;
+				}
+				const bool geometryIdentityMatches =
+					entry.geometry != nullptr &&
+					entry.skin != nullptr &&
+					entry.geometry
+							->GetGeometryRuntimeData()
+							.skinInstance.get() ==
+						entry.skin.get();
+				auto* current =
+					entry.skin != nullptr ?
+						entry.skin
+							->skinPartition
+							.get() :
+						nullptr;
+				const bool layoutCompatible =
+					SamePartitionLayout(
+						current,
+						entry.ours.get()) &&
+					SamePartitionLayout(
+						current,
+						entry.original.get());
+				if (!geometryIdentityMatches ||
+				    !layoutCompatible)
+				{
+					logger::warn(
+						"[UnknownShoeClipping] saved Shape Fit Morph reapply skipped incompatible shape='{}' geometry_identity={} layout_compatible={}",
+						entry.shapeName,
+						geometryIdentityMatches ?
+							"yes" :
+							"no",
+						layoutCompatible ?
+							"yes" :
+							"no");
+					continue;
+				}
+				const auto trust =
+					current ==
+							entry.original.get() ?
+						ShapeFit::GeometrySource::
+							restoredExact :
+						ShapeFit::GeometrySource::
+							restoredAdopted;
+				currentShapeInputTrust[
+					entry.geometry.get()] =
+					trust;
+				persistentShapeInputTrust[
+					entry.geometry.get()] =
+					trust;
+				Retire(entry.ours);
+				accepted.push_back(index);
+			}
+			if (accepted.empty())
+			{
+				logger::warn(
+					"[UnknownShoeClipping] saved Shape Fit Morph reapply found no compatible active shape shape_count={}",
+					saved.shapeNames.size());
+				return false;
+			}
+			for (auto iter = accepted.rbegin();
+			     iter != accepted.rend();
+			     ++iter)
+			{
+				active.erase(
+					active.begin() +
+					static_cast<std::ptrdiff_t>(
+						*iter));
+			}
+			logger::info(
+				"[UnknownShoeClipping] saved Shape Fit Morph reapply accepted known Morph rebuild shapes={} profile='{}' stocking='{}' shoe='{}'",
+				accepted.size(),
+				saved.profileId,
+				saved.stockingKey,
+				saved.shoeKey);
+			return true;
+		}
+
+		void NotifyKnownMorphModelUpdateCompleted(
+			const bool a_reapplySavedShapeFit = false)
+		{
+			if (a_reapplySavedShapeFit &&
+			    deferredStockingMeshBases.has_value())
+			{
+				logger::warn(
+					"[UnknownShoeClipping] saved Shape Fit Morph reapply deferred to active automatic calibration transaction={}",
+					deferredStockingMeshBases
+						->transactionId);
+			}
+			else if (a_reapplySavedShapeFit)
+			{
+				(void)ConsumeSavedShapeFitMorphReapply();
+			}
+			if (!deferredStockingMeshBases.has_value() ||
+			    deferredStockingMeshBases->shapes.empty())
+			{
+				return;
+			}
+			auto& transaction =
+				*deferredStockingMeshBases;
+			const bool allStaged =
+				std::ranges::all_of(
+					transaction.shapes,
+					[](const auto& a_shape) {
+						return a_shape.phase ==
+						       DeferredStockingMeshBasePhase::
+							       staged;
+					});
+			const bool allActivated =
+				std::ranges::all_of(
+					transaction.shapes,
+					[](const auto& a_shape) {
+						return a_shape.phase ==
+						       DeferredStockingMeshBasePhase::
+							       activated;
+					});
+			if (!allStaged && !allActivated)
+			{
+				return;
+			}
+			for (auto& shape : transaction.shapes)
+			{
+				shape.knownMorphRebuildPending = true;
+			}
+			logger::debug(
+				"[UnknownShoeClipping] deferred baseline observed known Morph update transaction={} phase={} shapes={}",
+				transaction.transactionId,
+				allStaged ?
+					"staged" :
+					"activated",
+				transaction.shapes.size());
+		}
+
 		StockingMeshRefreshResult RefreshCurrentStockingMesh(
-			const std::string_view a_reason)
+			const std::string_view a_reason,
+			const StockingMeshBaseCommitMode a_commitMode,
+			const std::uint64_t a_transactionId,
+			const bool a_allowUnverifiedPristineRestore)
 		{
 			StockingMeshRefreshResult result;
+			if (a_allowUnverifiedPristineRestore &&
+			    deferredStockingMeshBases.has_value())
+			{
+				logger::warn(
+					"[UnknownShoeClipping] manual pristine restore blocked by an unresolved automatic calibration reason={} active_transaction={}",
+					a_reason,
+					deferredStockingMeshBases
+						->transactionId);
+				return result;
+			}
+			if (a_commitMode ==
+			        StockingMeshBaseCommitMode::deferred &&
+			    (a_transactionId == 0 ||
+			     deferredStockingMeshBases.has_value()))
+			{
+				logger::warn(
+					"[UnknownShoeClipping] deferred stocking baseline cannot start reason={} transaction={} pending={}",
+					a_reason,
+					a_transactionId,
+					deferredStockingMeshBases.has_value() ?
+						"yes" :
+						"no");
+				return result;
+			}
+			if (a_commitMode ==
+			    StockingMeshBaseCommitMode::deferred)
+			{
+				deferredStockingMeshBases.emplace();
+				deferredStockingMeshBases
+					->transactionId = a_transactionId;
+			}
 			const auto restoreReport =
 				RestoreAppliedDetailed(a_reason);
+			std::unordered_map<
+				RE::BSGeometry*,
+				std::string>
+				pristineRecoveryFailures;
+			if (a_allowUnverifiedPristineRestore)
+			{
+				std::vector<RE::BSGeometry*>
+					recoveryCandidates;
+				for (const auto& [geometry, status] :
+				     persistentShapeInputTrust)
+				{
+					if (status ==
+						    ShapeFit::GeometrySource::
+							    replacedUnverified &&
+					    pristinePartitions.contains(
+						    geometry))
+					{
+						recoveryCandidates.push_back(
+							geometry);
+					}
+				}
+				if (!recoveryCandidates.empty())
+				{
+					const auto recordFailure =
+						[&](RE::BSGeometry* a_geometry,
+						    const std::string_view a_failure) {
+							pristineRecoveryFailures[
+								a_geometry] =
+								std::string{
+									a_failure
+								};
+							const auto iter =
+								pristinePartitions
+									.find(
+										a_geometry);
+							const auto shapeName =
+								iter !=
+										pristinePartitions
+											.end() ?
+									iter->second
+										.shapeName :
+									std::string{
+										"<unknown>"
+									};
+							logger::warn(
+								"[UnknownShoeClipping] manual pristine restore rejected shape='{}' reason={} detail={}",
+								shapeName,
+								a_reason,
+								a_failure);
+						};
+					RendererLock lock;
+					if (!lock)
+					{
+						for (auto* geometry :
+						     recoveryCandidates)
+						{
+							recordFailure(
+								geometry,
+								"renderer_lock_unavailable");
+						}
+					}
+					else
+					{
+						for (auto* geometry :
+						     recoveryCandidates)
+						{
+							const auto iter =
+								pristinePartitions
+									.find(
+										geometry);
+							if (iter ==
+							    pristinePartitions
+								    .end())
+							{
+								recordFailure(
+									geometry,
+									"pristine_record_missing");
+								continue;
+							}
+							auto& pristine =
+								iter->second;
+							auto* current =
+								pristine.skin
+									!= nullptr ?
+								pristine.skin
+									->skinPartition
+									.get() :
+								nullptr;
+							const auto decision =
+								ResolveManualPristineRecovery(
+									pristine.geometry
+											.get() ==
+										geometry &&
+										pristine.skin !=
+											nullptr &&
+										pristine.partition !=
+											nullptr,
+									pristine.skin !=
+											nullptr &&
+										geometry
+												->GetGeometryRuntimeData()
+												.skinInstance
+												.get() ==
+											pristine.skin
+												.get(),
+									current ==
+										pristine.partition
+											.get(),
+									current == nullptr ||
+										current ==
+											pristine
+												.partition
+												.get() ||
+										SamePartitionLayout(
+											current,
+											pristine
+												.partition
+												.get()));
+							if (decision !=
+							    ManualPristineRecoveryDecision::
+								    restore)
+							{
+								recordFailure(
+									geometry,
+									decision ==
+											ManualPristineRecoveryDecision::
+												ownershipIncomplete ?
+										"pristine_ownership_incomplete" :
+										(decision ==
+													ManualPristineRecoveryDecision::
+														skinIdentityMismatch ?
+											 "skin_instance_identity_mismatch" :
+											 "partition_layout_mismatch"));
+								continue;
+							}
+							if (current !=
+							    pristine.partition.get())
+							{
+								RE::NiPointer<
+									RE::NiSkinPartition>
+									currentPointer;
+								if (current !=
+								    nullptr)
+								{
+									currentPointer
+										.reset(
+											current);
+								}
+								pristine.skin
+									->skinPartition =
+									pristine
+										.partition;
+								Retire(
+									currentPointer);
+							}
+							for (auto activeIter =
+									 active.begin();
+							     activeIter !=
+							     active.end();)
+							{
+								if (activeIter
+									    ->geometry
+									    .get() !=
+								    geometry)
+								{
+									++activeIter;
+									continue;
+								}
+								if (activeIter->ours !=
+								    pristine
+									    .partition)
+								{
+									Retire(
+										activeIter
+											->ours);
+								}
+								if (activeIter
+									    ->original !=
+								    pristine
+									    .partition)
+								{
+									Retire(
+										activeIter
+											->original);
+								}
+								activeIter =
+									active.erase(
+										activeIter);
+							}
+							persistentShapeInputTrust
+								.erase(
+									geometry);
+							currentShapeInputTrust
+								.erase(
+									geometry);
+							pristinePartitions
+								.erase(iter);
+							++result
+								  .restoredPristineShapes;
+						}
+					}
+				}
+			}
 			auto& manager = Manager::GetSingleton();
 			const auto snapshot = manager.GetSnapshot();
 			auto* player = RE::PlayerCharacter::GetSingleton();
@@ -9448,17 +10294,35 @@ namespace CosAdaptive::Clipping
 				if (!ShapeFit::AllowsShapeFitInput(
 					    stocking.inputStatus))
 				{
+					const auto recoveryFailure =
+						pristineRecoveryFailures
+							.find(
+								stocking
+									.geometry
+									.get());
 					result.shapes.push_back(
 						StockingMeshRefreshShape{
 							stocking.shapeName,
-							StockingMeshRefreshShapeStatus::
-								skipped,
-							std::format(
-								"input_source_untrusted:{}",
-								ShapeFit::
-									GeometrySourceName(
-										stocking
-											.inputStatus))
+							recoveryFailure !=
+									pristineRecoveryFailures
+										.end() ?
+								StockingMeshRefreshShapeStatus::
+									failed :
+								StockingMeshRefreshShapeStatus::
+									skipped,
+							recoveryFailure !=
+									pristineRecoveryFailures
+										.end() ?
+								std::format(
+									"manual_pristine_restore_failed:{}",
+									recoveryFailure
+										->second) :
+								std::format(
+									"input_source_untrusted:{}",
+									ShapeFit::
+										GeometrySourceName(
+											stocking
+												.inputStatus))
 						});
 					++skipped;
 					continue;
@@ -9565,14 +10429,37 @@ namespace CosAdaptive::Clipping
 				RE::NiPointer<RE::NiSkinPartition>
 					refreshedBasePointer;
 				refreshedBasePointer.reset(refreshedBase);
-				active.back().original =
-					std::move(refreshedBasePointer);
-				if (stocking.geometry != nullptr)
+				if (a_commitMode ==
+				    StockingMeshBaseCommitMode::deferred)
 				{
-					persistentShapeInputTrust.erase(
-						stocking.geometry.get());
-					currentShapeInputTrust.erase(
-						stocking.geometry.get());
+					DeferredStockingMeshBaseShape deferred;
+					deferred.geometry =
+						active.back().geometry;
+					deferred.skin =
+						active.back().skin;
+					deferred.rollbackOriginal =
+						active.back().original;
+					deferred.refreshedBase =
+						std::move(refreshedBasePointer);
+					deferred.staged =
+						active.back().ours;
+					deferred.shapeName =
+						stocking.shapeName;
+					deferredStockingMeshBases
+						->shapes.push_back(
+							std::move(deferred));
+				}
+				else
+				{
+					active.back().original =
+						std::move(refreshedBasePointer);
+					if (stocking.geometry != nullptr)
+					{
+						persistentShapeInputTrust.erase(
+							stocking.geometry.get());
+						currentShapeInputTrust.erase(
+							stocking.geometry.get());
+					}
 				}
 				++result.trustedShapes;
 				result.shapes.push_back(
@@ -9584,7 +10471,9 @@ namespace CosAdaptive::Clipping
 					});
 			}
 
-			if (result.trustedShapes != 0)
+			if (result.trustedShapes != 0 &&
+			    a_commitMode ==
+				    StockingMeshBaseCommitMode::immediate)
 			{
 				geometryCacheRefresh.store(true);
 			}
@@ -9609,7 +10498,9 @@ namespace CosAdaptive::Clipping
 				result.complete ? "yes" : "no",
 				restoreReport.replacedCount,
 				restoreReport.retryCount);
-			if (result.complete)
+			if (result.complete &&
+			    a_commitMode ==
+				    StockingMeshBaseCommitMode::immediate)
 			{
 				ClearShapeFitSession();
 				SetStatus(
@@ -9618,6 +10509,616 @@ namespace CosAdaptive::Clipping
 					ClippingState::disabled);
 			}
 			return result;
+		}
+
+		bool ActivateDeferredStockingMeshBase(
+			const std::uint64_t a_transactionId,
+			const std::string_view a_reason)
+		{
+			if (!deferredStockingMeshBases.has_value() ||
+			    deferredStockingMeshBases->transactionId !=
+				    a_transactionId ||
+			    deferredStockingMeshBases->shapes.empty())
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline activation has no matching transaction reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+			auto& transaction =
+				*deferredStockingMeshBases;
+			const auto allActivated =
+				std::ranges::all_of(
+					transaction.shapes,
+					[](const auto& a_shape) {
+						return a_shape.phase ==
+						       DeferredStockingMeshBasePhase::
+							       activated;
+					});
+			if (allActivated)
+			{
+				return true;
+			}
+			if (std::ranges::any_of(
+				    transaction.shapes,
+				    [](const auto& a_shape) {
+					    return a_shape.phase ==
+					           DeferredStockingMeshBasePhase::
+						           activated;
+				    }))
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline activation found a partial prior activation reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+
+			const auto validate = [&]() {
+				for (const auto& shape :
+				     transaction.shapes)
+				{
+					if (shape.geometry == nullptr ||
+					    shape.skin == nullptr ||
+					    shape.rollbackOriginal == nullptr ||
+					    shape.refreshedBase == nullptr ||
+					    shape.staged == nullptr)
+					{
+						logger::error(
+							"[UnknownShoeClipping] deferred baseline activation has incomplete ownership shape='{}' reason={} transaction={}",
+							shape.shapeName,
+							a_reason,
+							a_transactionId);
+						return false;
+					}
+					const bool geometryIdentityMatches =
+						shape.geometry
+								->GetGeometryRuntimeData()
+								.skinInstance.get() ==
+							shape.skin.get();
+					if (!geometryIdentityMatches)
+					{
+						logger::error(
+							"[UnknownShoeClipping] deferred baseline activation geometry skin identity changed shape='{}' reason={} transaction={}",
+							shape.shapeName,
+							a_reason,
+							a_transactionId);
+						return false;
+					}
+					auto* current =
+						shape.skin->skinPartition.get();
+					const auto decision =
+						ResolveDeferredStockingMeshBaseDecision(
+							DeferredStockingMeshBaseRequest::
+								activate,
+							shape.phase,
+							PartitionIdentity(current),
+							PartitionIdentity(
+								shape.staged.get()),
+							PartitionIdentity(
+								shape.refreshedBase.get()),
+							PartitionIdentity(
+								shape.rollbackOriginal.get()));
+					if (decision !=
+					    DeferredStockingMeshBaseDecision::
+						    activateRefreshed)
+					{
+						const bool layoutCompatible =
+							SamePartitionLayout(
+								current,
+								shape.staged.get()) &&
+							SamePartitionLayout(
+								current,
+								shape.refreshedBase.get()) &&
+							SamePartitionLayout(
+								current,
+								shape.rollbackOriginal.get());
+						if (CanAcceptKnownMorphRebuildForDeferredActivation(
+							    shape.phase,
+							    geometryIdentityMatches,
+							    true,
+							    layoutCompatible,
+							    shape
+								    .knownMorphRebuildPending))
+						{
+							logger::info(
+								"[UnknownShoeClipping] deferred baseline activation accepted known Morph rebuild shape='{}' reason={} transaction={}",
+								shape.shapeName,
+								a_reason,
+								a_transactionId);
+						}
+						else
+						{
+							logger::error(
+								"[UnknownShoeClipping] deferred baseline activation identity mismatch shape='{}' reason={} transaction={} known_morph={} layout_compatible={}",
+								shape.shapeName,
+								a_reason,
+								a_transactionId,
+								shape
+										.knownMorphRebuildPending ?
+									"yes" :
+									"no",
+								layoutCompatible ?
+									"yes" :
+									"no");
+							return false;
+						}
+					}
+					const auto activeMatches =
+						std::ranges::count_if(
+							active,
+							[&](const auto& a_entry) {
+								return a_entry.geometry ==
+										   shape.geometry &&
+								       a_entry.original ==
+										   shape.rollbackOriginal &&
+								       a_entry.ours ==
+										   shape.staged;
+							});
+					if (activeMatches != 1)
+					{
+						logger::error(
+							"[UnknownShoeClipping] deferred baseline activation lost active rollback entry shape='{}' reason={} transaction={} matches={}",
+							shape.shapeName,
+							a_reason,
+							a_transactionId,
+							activeMatches);
+						return false;
+					}
+				}
+				return true;
+			};
+			if (!validate())
+			{
+				return false;
+			}
+
+			RendererLock lock;
+			if (!lock)
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline activation renderer lock unavailable reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+			if (!validate())
+			{
+				return false;
+			}
+
+			for (auto& shape : transaction.shapes)
+			{
+				shape.skin->skinPartition =
+					shape.refreshedBase;
+				const auto iter =
+					std::ranges::find_if(
+						active,
+						[&](const auto& a_entry) {
+							return a_entry.geometry ==
+									   shape.geometry &&
+							       a_entry.original ==
+									   shape.rollbackOriginal &&
+							       a_entry.ours ==
+									   shape.staged;
+						});
+				auto entry = std::move(*iter);
+				active.erase(iter);
+				Retire(entry.ours);
+				shape.phase =
+					DeferredStockingMeshBasePhase::
+						activated;
+				shape.staged.reset();
+			}
+			geometryCacheRefresh.store(true);
+			logger::info(
+				"[UnknownShoeClipping] deferred stocking baseline activated reason={} transaction={} shapes={}",
+				a_reason,
+				a_transactionId,
+				transaction.shapes.size());
+			return true;
+		}
+
+		bool CommitDeferredStockingMeshBase(
+			const std::uint64_t a_transactionId,
+			const std::string_view a_reason)
+		{
+			if (!deferredStockingMeshBases.has_value() ||
+			    deferredStockingMeshBases->transactionId !=
+				    a_transactionId ||
+			    deferredStockingMeshBases->shapes.empty())
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline commit has no matching transaction reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+			auto& transaction =
+				*deferredStockingMeshBases;
+			for (const auto& shape :
+			     transaction.shapes)
+			{
+				if (shape.skin == nullptr ||
+				    shape.refreshedBase == nullptr ||
+				    shape.rollbackOriginal == nullptr)
+				{
+					logger::error(
+						"[UnknownShoeClipping] deferred baseline commit has incomplete ownership shape='{}' reason={} transaction={}",
+						shape.shapeName,
+						a_reason,
+						a_transactionId);
+					return false;
+				}
+				const auto decision =
+					ResolveDeferredStockingMeshBaseDecision(
+						DeferredStockingMeshBaseRequest::
+							commit,
+						shape.phase,
+						PartitionIdentity(
+							shape.skin != nullptr ?
+								shape.skin
+									->skinPartition
+									.get() :
+								nullptr),
+						PartitionIdentity(
+							shape.staged.get()),
+						PartitionIdentity(
+							shape.refreshedBase.get()),
+						PartitionIdentity(
+							shape.rollbackOriginal.get()));
+				if (decision !=
+				    DeferredStockingMeshBaseDecision::
+					    commitRefreshed)
+				{
+					logger::error(
+						"[UnknownShoeClipping] deferred baseline commit identity mismatch shape='{}' reason={} transaction={}",
+						shape.shapeName,
+						a_reason,
+						a_transactionId);
+					return false;
+				}
+			}
+			for (const auto& shape :
+			     transaction.shapes)
+			{
+				if (shape.geometry != nullptr)
+				{
+					persistentShapeInputTrust.erase(
+						shape.geometry.get());
+					currentShapeInputTrust.erase(
+						shape.geometry.get());
+				}
+			}
+			const auto shapes =
+				transaction.shapes.size();
+			deferredStockingMeshBases.reset();
+			geometryCacheRefresh.store(true);
+			logger::info(
+				"[UnknownShoeClipping] deferred stocking baseline committed reason={} transaction={} shapes={}",
+				a_reason,
+				a_transactionId,
+				shapes);
+			return true;
+		}
+
+		bool RollbackDeferredStockingMeshBase(
+			const std::uint64_t a_transactionId,
+			const std::string_view a_reason)
+		{
+			if (!deferredStockingMeshBases.has_value())
+			{
+				if (a_transactionId == 0)
+				{
+					return true;
+				}
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline rollback has no matching transaction reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+			if (deferredStockingMeshBases->transactionId !=
+			    a_transactionId)
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline rollback transaction mismatch reason={} requested={} active={}",
+					a_reason,
+					a_transactionId,
+					deferredStockingMeshBases->transactionId);
+				return false;
+			}
+			if (deferredStockingMeshBases->shapes.empty())
+			{
+				deferredStockingMeshBases.reset();
+				return true;
+			}
+
+			struct RollbackPlan
+			{
+				std::size_t shapeIndex{};
+				RE::NiSkinPartition* activeOurs{};
+			};
+			auto& transaction =
+				*deferredStockingMeshBases;
+			std::vector<RollbackPlan> plans;
+			plans.reserve(transaction.shapes.size());
+
+			RendererLock lock;
+			if (!lock)
+			{
+				logger::error(
+					"[UnknownShoeClipping] deferred baseline rollback renderer lock unavailable reason={} transaction={}",
+					a_reason,
+					a_transactionId);
+				return false;
+			}
+
+			for (std::size_t shapeIndex = 0;
+			     shapeIndex < transaction.shapes.size();
+			     ++shapeIndex)
+			{
+				auto& shape =
+					transaction.shapes[shapeIndex];
+				if (shape.skin == nullptr ||
+				    shape.rollbackOriginal == nullptr ||
+				    shape.refreshedBase == nullptr)
+				{
+					logger::error(
+						"[UnknownShoeClipping] deferred baseline rollback has incomplete ownership shape='{}' reason={} transaction={}",
+						shape.shapeName,
+						a_reason,
+						a_transactionId);
+					return false;
+				}
+				const bool geometryIdentityMatches =
+					shape.geometry != nullptr &&
+					shape.geometry
+							->GetGeometryRuntimeData()
+							.skinInstance.get() ==
+						shape.skin.get();
+				if (!geometryIdentityMatches)
+				{
+					logger::error(
+						"[UnknownShoeClipping] deferred baseline rollback geometry skin identity changed shape='{}' reason={} transaction={}",
+						shape.shapeName,
+						a_reason,
+						a_transactionId);
+					return false;
+				}
+				auto* current =
+					shape.skin->skinPartition.get();
+				auto normalizedCurrent =
+					PartitionIdentity(current);
+				RE::NiSkinPartition* activeOurs =
+					nullptr;
+
+				if (current !=
+				        shape.rollbackOriginal.get() &&
+				    current !=
+				        shape.refreshedBase.get())
+				{
+					std::size_t matches = 0;
+					for (const auto& entry :
+					     active)
+					{
+						const bool matchesActiveFit =
+							shape.phase ==
+								DeferredStockingMeshBasePhase::
+									activated &&
+							entry.geometry ==
+								shape.geometry &&
+							entry.original ==
+								shape.refreshedBase &&
+							entry.ours.get() == current;
+						const bool matchesStagedBase =
+							shape.phase ==
+								DeferredStockingMeshBasePhase::
+									staged &&
+							entry.geometry ==
+								shape.geometry &&
+							entry.original ==
+								shape.rollbackOriginal &&
+							entry.ours ==
+								shape.staged;
+						if (!matchesActiveFit &&
+						    !matchesStagedBase)
+						{
+							continue;
+						}
+						++matches;
+						activeOurs =
+							entry.ours.get();
+						normalizedCurrent =
+							PartitionIdentity(
+								entry.original
+									.get());
+					}
+					if (matches != 1)
+					{
+						const bool layoutCompatible =
+							SamePartitionLayout(
+								current,
+								shape.refreshedBase.get()) &&
+							SamePartitionLayout(
+								current,
+								shape.rollbackOriginal.get());
+						if (matches == 0 &&
+						    CanAcceptKnownMorphRebuildForDeferredRollback(
+							    shape.phase,
+							    geometryIdentityMatches,
+							    true,
+							    layoutCompatible,
+							    shape
+								    .knownMorphRebuildPending))
+						{
+							std::size_t activeMatches = 0;
+							for (const auto& entry :
+							     active)
+							{
+								const bool matchesKnownMorphOwner =
+									(shape.phase ==
+											DeferredStockingMeshBasePhase::
+												staged &&
+									 entry.geometry ==
+											shape.geometry &&
+									 entry.original ==
+											shape.rollbackOriginal &&
+									 entry.ours ==
+											shape.staged) ||
+									(shape.phase ==
+											DeferredStockingMeshBasePhase::
+												activated &&
+									 entry.geometry ==
+											shape.geometry &&
+									 entry.original ==
+											shape.refreshedBase);
+								if (!matchesKnownMorphOwner)
+								{
+									continue;
+								}
+								++activeMatches;
+								activeOurs =
+									entry.ours.get();
+							}
+							const bool ownershipCountValid =
+								shape.phase ==
+										DeferredStockingMeshBasePhase::
+											staged ?
+									activeMatches == 1 :
+									activeMatches <= 1;
+							if (!ownershipCountValid)
+							{
+								logger::error(
+									"[UnknownShoeClipping] known Morph rebuild rollback found invalid active ownership shape='{}' reason={} transaction={} phase={} matches={}",
+									shape.shapeName,
+									a_reason,
+									a_transactionId,
+									shape.phase ==
+											DeferredStockingMeshBasePhase::
+												staged ?
+										"staged" :
+										"activated",
+									activeMatches);
+								return false;
+							}
+							normalizedCurrent =
+								PartitionIdentity(
+									shape
+										.rollbackOriginal
+										.get());
+							logger::info(
+								"[UnknownShoeClipping] deferred baseline rollback accepted known Morph rebuild shape='{}' reason={} transaction={} active_entries={}",
+								shape.shapeName,
+								a_reason,
+								a_transactionId,
+								activeMatches);
+						}
+						else
+						{
+							logger::error(
+								"[UnknownShoeClipping] deferred baseline rollback found an unexpected active state shape='{}' reason={} transaction={} matches={} known_morph={} layout_compatible={}",
+								shape.shapeName,
+								a_reason,
+								a_transactionId,
+								matches,
+								shape
+										.knownMorphRebuildPending ?
+									"yes" :
+									"no",
+								layoutCompatible ?
+									"yes" :
+									"no");
+							return false;
+						}
+					}
+				}
+
+				const auto decision =
+					ResolveDeferredStockingMeshBaseDecision(
+						DeferredStockingMeshBaseRequest::
+							rollback,
+						shape.phase,
+						normalizedCurrent,
+						PartitionIdentity(
+							shape.staged.get()),
+						PartitionIdentity(
+							shape.refreshedBase.get()),
+						PartitionIdentity(
+							shape.rollbackOriginal.get()));
+				if (decision !=
+				    DeferredStockingMeshBaseDecision::
+					    rollbackOriginal)
+				{
+					logger::error(
+						"[UnknownShoeClipping] deferred baseline rollback identity mismatch shape='{}' reason={} transaction={}",
+						shape.shapeName,
+						a_reason,
+						a_transactionId);
+					return false;
+				}
+				plans.push_back(
+					RollbackPlan{
+						shapeIndex,
+						activeOurs
+					});
+			}
+
+			for (const auto& plan : plans)
+			{
+				auto& shape =
+					transaction.shapes[
+						plan.shapeIndex];
+				if (plan.activeOurs != nullptr)
+				{
+					const auto iter =
+						std::ranges::find_if(
+							active,
+							[&](const auto& a_entry) {
+								return a_entry.geometry ==
+										   shape.geometry &&
+								       a_entry.ours.get() ==
+										   plan.activeOurs;
+							});
+					if (iter == active.end())
+					{
+						logger::error(
+							"[UnknownShoeClipping] deferred baseline rollback lost its validated active entry shape='{}' reason={} transaction={}",
+							shape.shapeName,
+							a_reason,
+							a_transactionId);
+						return false;
+					}
+					shape.skin->skinPartition =
+						iter->original;
+					auto entry = std::move(*iter);
+					active.erase(iter);
+					Retire(entry.ours);
+				}
+				if (shape.skin->skinPartition.get() !=
+				    shape.rollbackOriginal.get())
+				{
+					shape.skin->skinPartition =
+						shape.rollbackOriginal;
+					if (shape.phase ==
+					    DeferredStockingMeshBasePhase::
+						    activated)
+					{
+						Retire(shape.refreshedBase);
+					}
+				}
+			}
+			const auto shapes =
+				transaction.shapes.size();
+			deferredStockingMeshBases.reset();
+			geometryCacheRefresh.store(true);
+			logger::info(
+				"[UnknownShoeClipping] deferred stocking baseline rolled back reason={} transaction={} shapes={}",
+				a_reason,
+				a_transactionId,
+				shapes);
+			return true;
 		}
 	};
 
@@ -9870,6 +11371,17 @@ namespace CosAdaptive::Clipping
 		}
 		m_impl->shapeFitResultCache = std::move(next);
 		m_impl->pendingShapeFitResult.reset();
+		m_impl->savedShapeFitMorphReapply.emplace();
+		auto& reapply =
+			*m_impl->savedShapeFitMorphReapply;
+		reapply.profileId = record.profileId;
+		reapply.stockingKey = record.stockingKey;
+		reapply.shoeKey = record.shoeKey;
+		for (const auto& part : record.parts)
+		{
+			reapply.shapeNames.push_back(
+				part.shapeName);
+		}
 		m_impl->CancelPostLoadRecovery();
 		{
 			std::scoped_lock lock{
@@ -9882,7 +11394,8 @@ namespace CosAdaptive::Clipping
 		}
 		Manager::GetSingleton().RequestApply(
 			"reason.shape_fit_result_saved",
-			false);
+			true,
+			true);
 		return true;
 	}
 
@@ -10435,7 +11948,10 @@ namespace CosAdaptive::Clipping
 	}
 
 	auto Runtime::RefreshCurrentStockingMesh(
-		const std::string_view a_reason)
+		const std::string_view a_reason,
+		const StockingMeshBaseCommitMode a_commitMode,
+		const std::uint64_t a_transactionId,
+		const bool a_allowUnverifiedPristineRestore)
 		-> StockingMeshRefreshResult
 	{
 		if (!m_impl->ready.load())
@@ -10443,7 +11959,109 @@ namespace CosAdaptive::Clipping
 			return {};
 		}
 		m_impl->CancelPostLoadRecovery();
-		return m_impl->RefreshCurrentStockingMesh(a_reason);
+		return m_impl->RefreshCurrentStockingMesh(
+			a_reason,
+			a_commitMode,
+			a_transactionId,
+			a_allowUnverifiedPristineRestore);
+	}
+
+	bool Runtime::ActivateDeferredStockingMeshBase(
+		const std::uint64_t a_transactionId,
+		const std::string_view a_reason)
+	{
+		if (!m_impl->ready.load())
+		{
+			return false;
+		}
+		m_impl->CancelPostLoadRecovery();
+		return m_impl->ActivateDeferredStockingMeshBase(
+			a_transactionId,
+			a_reason);
+	}
+
+	bool Runtime::CommitDeferredStockingMeshBase(
+		const std::uint64_t a_transactionId,
+		const std::string_view a_reason)
+	{
+		if (!m_impl->ready.load())
+		{
+			return false;
+		}
+		return m_impl->CommitDeferredStockingMeshBase(
+			a_transactionId,
+			a_reason);
+	}
+
+	bool Runtime::RollbackDeferredStockingMeshBase(
+		const std::uint64_t a_transactionId,
+		const std::string_view a_reason)
+	{
+		if (!m_impl->ready.load())
+		{
+			return true;
+		}
+		return m_impl->RollbackDeferredStockingMeshBase(
+			a_transactionId,
+			a_reason);
+	}
+
+	auto Runtime::PendingDeferredStockingMeshBaseTransaction() const
+		-> std::uint64_t
+	{
+		if (!m_impl->deferredStockingMeshBases.has_value())
+		{
+			return 0;
+		}
+		return m_impl->deferredStockingMeshBases
+			->transactionId;
+	}
+
+	void Runtime::
+		ContinueDeferredStockingMeshBaseForAutoCalibration(
+			const std::uint64_t a_transactionId)
+	{
+		if (a_transactionId == 0)
+		{
+			return;
+		}
+		if (!m_impl->ready.load())
+		{
+			Manager::GetSingleton()
+				.OnAutoCalibrationResolved(
+					a_transactionId,
+					false,
+					"runtime_unavailable");
+			return;
+		}
+		m_impl->CancelPostLoadRecovery();
+		m_impl->autoCalibrationTransaction.store(
+			a_transactionId);
+		if (!m_impl->ActivateDeferredStockingMeshBase(
+				a_transactionId,
+				"auto_calibrate_activate"))
+		{
+			m_impl->ResolveAutoCalibration(
+				a_transactionId,
+				false,
+				ShapeFitState::calibrationRequired,
+				"deferred_baseline_activation_failed");
+			return;
+		}
+		RequestShapeFitCalibration(
+			"auto_calibrate_requested",
+			a_transactionId);
+	}
+
+	void Runtime::NotifyKnownMorphModelUpdateCompleted(
+		const bool a_reapplySavedShapeFit)
+	{
+		if (!m_impl->ready.load())
+		{
+			return;
+		}
+		m_impl->NotifyKnownMorphModelUpdateCompleted(
+			a_reapplySavedShapeFit);
 	}
 
 	auto Runtime::ValidateShapeFitBaseline(
@@ -10504,6 +12122,11 @@ namespace CosAdaptive::Clipping
 		const std::string_view a_reason,
 		const std::uint64_t a_autoCalibrationTransaction)
 	{
+		if (a_autoCalibrationTransaction != 0)
+		{
+			m_impl->autoCalibrationTransaction.store(
+				a_autoCalibrationTransaction);
+		}
 		const auto settings =
 			Manager::GetSingleton().GetSettings();
 		const auto snapshot =

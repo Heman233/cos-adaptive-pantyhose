@@ -11,6 +11,7 @@
 
 namespace CosAdaptive::ShapeFit
 {
+	inline constexpr std::uint32_t kShapeFitResultAbiVersion = 2;
 	using Clipping::MeshView;
 	using Clipping::Vec3;
 
@@ -77,11 +78,14 @@ namespace CosAdaptive::ShapeFit
 	struct ShapeFitResult
 	{
 		ShapeFitStatus status{ ShapeFitStatus::invalidInput };
-		std::string_view reason;
+		std::string reason;
 		ShapeFitStats stats;
 		std::vector<Vec3> vertices;
 		std::vector<Vec3> normals;
 	};
+
+	[[nodiscard]] std::uint64_t
+	ProductionShapeFitResultAbiIdentity() noexcept;
 
 	[[nodiscard]] const char* StatusName(ShapeFitStatus a_status) noexcept;
 	struct ShapeFitConstraintResult

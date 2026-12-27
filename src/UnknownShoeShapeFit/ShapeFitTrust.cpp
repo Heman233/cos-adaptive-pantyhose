@@ -347,10 +347,10 @@ namespace CosAdaptive::ShapeFit
 			return Reject("shape_fit_output_config_invalid");
 		}
 
-		const auto outputFingerprint =
+		const auto recordedOutputFingerprint =
 			FingerprintVertices(a_result.vertices);
 		if (a_recordedOutputFingerprint == 0 ||
-		    outputFingerprint !=
+		    recordedOutputFingerprint !=
 			    a_recordedOutputFingerprint)
 		{
 			return Reject("shape_fit_output_fingerprint_mismatch");
@@ -361,9 +361,6 @@ namespace CosAdaptive::ShapeFit
 			a_inputTriangles);
 		const auto maximumAllowed =
 			std::max(a_config.maxPush, a_config.maxPull);
-		ShapeFitStats recomputed;
-		recomputed.inputVertices = a_inputVertices.size();
-		recomputed.inputTriangles = a_inputTriangles.size();
 		for (std::size_t index = 0;
 		     index < a_result.vertices.size();
 		     ++index)
@@ -381,27 +378,6 @@ namespace CosAdaptive::ShapeFit
 			{
 				return Reject(
 					"shape_fit_output_displacement_exceeds_limit");
-			}
-			if (magnitude <= 1.0e-5F)
-			{
-				continue;
-			}
-			++recomputed.movedVertices;
-			const auto& normal = originalNormals[index];
-			if (delta.x * normal.x +
-				    delta.y * normal.y +
-				    delta.z * normal.z >=
-			    0.0F)
-			{
-				recomputed.maxPushObserved = std::max(
-					recomputed.maxPushObserved,
-					magnitude);
-			}
-			else
-			{
-				recomputed.maxPullObserved = std::max(
-					recomputed.maxPullObserved,
-					magnitude);
 			}
 		}
 
@@ -422,11 +398,63 @@ namespace CosAdaptive::ShapeFit
 		    constraints.minimumEdgeRatio <
 			    1.0F / a_config.maximumEdgeStretch ||
 		    constraints.maximumEdgeRatio >
-			    a_config.maximumEdgeStretch ||
-		    !SameVertices(constrained, a_result.vertices))
+			    a_config.maximumEdgeStretch)
 		{
 			return Reject(
 				"shape_fit_output_geometry_constraints_rejected");
+		}
+
+		ShapeFitStats recomputed = a_result.stats;
+		recomputed.inputVertices = a_inputVertices.size();
+		recomputed.inputTriangles = a_inputTriangles.size();
+		recomputed.movedVertices = 0;
+		recomputed.pushedVertices = 0;
+		recomputed.pulledVertices = 0;
+		recomputed.maxPushObserved = 0.0F;
+		recomputed.maxPullObserved = 0.0F;
+		recomputed.localFallbackVertices +=
+			constraints.localFallbackVertices;
+		for (std::size_t index = 0;
+		     index < constrained.size();
+		     ++index)
+		{
+			if (!Finite(constrained[index]))
+			{
+				return Reject("shape_fit_output_non_finite");
+			}
+			const Vec3 delta = Subtract(
+				constrained[index],
+				a_inputVertices[index]);
+			const float magnitude = Length(delta);
+			if (!std::isfinite(magnitude) ||
+			    magnitude > maximumAllowed + 1.0e-4F)
+			{
+				return Reject(
+					"shape_fit_output_displacement_exceeds_limit");
+			}
+			if (magnitude <= 1.0e-5F)
+			{
+				continue;
+			}
+			++recomputed.movedVertices;
+			const auto& normal = originalNormals[index];
+			if (delta.x * normal.x +
+				    delta.y * normal.y +
+				    delta.z * normal.z >=
+			    0.0F)
+			{
+				++recomputed.pushedVertices;
+				recomputed.maxPushObserved = std::max(
+					recomputed.maxPushObserved,
+					magnitude);
+			}
+			else
+			{
+				++recomputed.pulledVertices;
+				recomputed.maxPullObserved = std::max(
+					recomputed.maxPullObserved,
+					magnitude);
+			}
 		}
 		recomputed.flippedTriangles =
 			constraints.flippedTriangles;
@@ -434,7 +462,21 @@ namespace CosAdaptive::ShapeFit
 			constraints.minimumEdgeRatio;
 		recomputed.maximumEdgeRatio =
 			constraints.maximumEdgeRatio;
+		const auto repairedGeometry =
+			!SameVertices(constrained, a_result.vertices);
+		if (recomputed.movedVertices == 0)
+		{
+			return Reject(
+				"shape_fit_output_geometry_constraints_rejected");
+		}
+		const auto fittedNormals = BuildSmoothNormals(
+			constrained,
+			a_inputTriangles);
+		const auto outputFingerprint =
+			FingerprintVertices(constrained);
 
+		std::size_t residualShoePenetrationVertices = 0;
+		std::size_t residualShoePenetrationTriangles = 0;
 		if (a_shoeSurface != nullptr &&
 		    (!a_shoeSurface->vertices.empty() ||
 		     !a_shoeSurface->triangles.empty()))
@@ -446,9 +488,6 @@ namespace CosAdaptive::ShapeFit
 				return Reject(
 					"shape_fit_output_shoe_context_invalid");
 			}
-			const auto fittedNormals = BuildSmoothNormals(
-				a_result.vertices,
-				a_inputTriangles);
 			const MeshView originalView{
 				.vertices = a_inputVertices,
 				.normals = originalNormals,
@@ -456,7 +495,7 @@ namespace CosAdaptive::ShapeFit
 				.eligibleVertices = {}
 			};
 			const MeshView fittedView{
-				.vertices = a_result.vertices,
+				.vertices = constrained,
 				.normals = fittedNormals,
 				.triangles = a_inputTriangles,
 				.eligibleVertices = {}
@@ -467,35 +506,35 @@ namespace CosAdaptive::ShapeFit
 					fittedView,
 					*a_shoeSurface,
 					*a_shoeConfig);
-			if (!penetrations.vertices.empty() ||
-			    !penetrations.triangles.empty())
-			{
-				return Reject(
-					"shape_fit_output_shoe_clearance_rejected");
-			}
+			residualShoePenetrationVertices =
+				penetrations.vertices.size();
+			residualShoePenetrationTriangles =
+				penetrations.triangles.size();
 		}
 
 		OutputValidation validation;
 		validation.valid = true;
+		if (residualShoePenetrationVertices != 0 ||
+		    residualShoePenetrationTriangles != 0)
+		{
+			validation.reason =
+				"shape_fit_applied_with_residual_shoe_clearance";
+		}
+		else if (repairedGeometry)
+		{
+			validation.reason =
+				"shape_fit_applied_with_constraint_repair";
+		}
 		validation.outputVertexFingerprint =
 			outputFingerprint;
-		validation.stats = a_result.stats;
-		validation.stats.inputVertices =
-			recomputed.inputVertices;
-		validation.stats.inputTriangles =
-			recomputed.inputTriangles;
-		validation.stats.movedVertices =
-			recomputed.movedVertices;
-		validation.stats.maxPushObserved =
-			recomputed.maxPushObserved;
-		validation.stats.maxPullObserved =
-			recomputed.maxPullObserved;
-		validation.stats.flippedTriangles =
-			recomputed.flippedTriangles;
-		validation.stats.minimumEdgeRatio =
-			recomputed.minimumEdgeRatio;
-		validation.stats.maximumEdgeRatio =
-			recomputed.maximumEdgeRatio;
+		validation.stats = recomputed;
+		validation.finalVertices = std::move(constrained);
+		validation.finalNormals = fittedNormals;
+		validation.repairedGeometry = repairedGeometry;
+		validation.residualShoePenetrationVertices =
+			residualShoePenetrationVertices;
+		validation.residualShoePenetrationTriangles =
+			residualShoePenetrationTriangles;
 		return validation;
 	}
 }

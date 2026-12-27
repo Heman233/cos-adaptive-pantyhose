@@ -217,7 +217,7 @@ namespace CosAdaptive::ShapeFit
 		bool ValidateMesh(
 			const MeshView& a_mesh,
 			const std::string_view a_name,
-			std::string_view& a_reason)
+			std::string& a_reason)
 		{
 			if (a_mesh.vertices.empty() || a_mesh.triangles.empty())
 			{
@@ -255,7 +255,7 @@ namespace CosAdaptive::ShapeFit
 
 		bool ValidateConfig(
 			const ShapeFitConfig& a_config,
-			std::string_view& a_reason)
+			std::string& a_reason)
 		{
 			const auto finite = [](const float a_value) {
 				return std::isfinite(a_value);
@@ -293,7 +293,7 @@ namespace CosAdaptive::ShapeFit
 			const MeshView& a_target,
 			const ShapeFitConfig& a_config,
 			std::array<SurfaceGrid, 2>& a_surfaces,
-			std::string_view& a_reason)
+			std::string& a_reason)
 		{
 			std::array<Vec3, 2> centers{};
 			std::array<std::size_t, 2> centerCounts{};
@@ -865,6 +865,15 @@ namespace CosAdaptive::ShapeFit
 			return "rejected_stretch";
 		}
 		return "invalid_input";
+	}
+
+	std::uint64_t ProductionShapeFitResultAbiIdentity() noexcept
+	{
+		return
+			(static_cast<std::uint64_t>(
+				 kShapeFitResultAbiVersion) <<
+			 32U) |
+			sizeof(ShapeFitResult);
 	}
 
 	ShapeFitConstraintResult ApplyLocalShapeFitConstraints(

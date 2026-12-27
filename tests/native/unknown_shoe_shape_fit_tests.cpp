@@ -1,6 +1,8 @@
 #include "UnknownShoeShapeFit/ShapeFitPlanner.h"
 #include "UnknownShoeShapeFit/ShapeFitTrust.h"
+#include "SKEEModelUpdateBatch.h"
 #include "UnknownShoeClipping/ClippingRuntime.h"
+#include "UnknownShoeClipping/StockingMeshRefreshTransaction.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +15,14 @@
 using CosAdaptive::Clipping::MeshView;
 using CosAdaptive::Clipping::PlannerConfig;
 using CosAdaptive::Clipping::ShouldCaptureFlatFootReference;
+using CosAdaptive::Clipping::DeferredStockingMeshBaseDecision;
+using CosAdaptive::Clipping::DeferredStockingMeshBasePhase;
+using CosAdaptive::Clipping::DeferredStockingMeshBaseRequest;
+using CosAdaptive::Clipping::CanAcceptKnownMorphRebuildForDeferredActivation;
+using CosAdaptive::Clipping::CanAcceptKnownMorphRebuildForDeferredRollback;
+using CosAdaptive::Clipping::ManualPristineRecoveryDecision;
+using CosAdaptive::Clipping::ResolveManualPristineRecovery;
+using CosAdaptive::Clipping::ResolveDeferredStockingMeshBaseDecision;
 using CosAdaptive::Clipping::StockingMeshRefreshShape;
 using CosAdaptive::Clipping::StockingMeshRefreshShapeStatus;
 using CosAdaptive::Clipping::TopologySignature;
@@ -22,11 +32,13 @@ using CosAdaptive::ShapeFit::ApplyLocalShapeFitConstraints;
 using CosAdaptive::ShapeFit::PlanBoundShapeFit;
 using CosAdaptive::ShapeFit::PlanReferenceShapeTransfer;
 using CosAdaptive::ShapeFit::PlanShapeFit;
+using CosAdaptive::ShapeFit::ProductionShapeFitResultAbiIdentity;
 using CosAdaptive::ShapeFit::ShapeFitConfig;
 using CosAdaptive::ShapeFit::ShapeFitResult;
 using CosAdaptive::ShapeFit::ShapeFitStatus;
 using CosAdaptive::ShapeFit::StabilizeReferenceShapeFitDisplacement;
 using CosAdaptive::ShapeFit::WeightedFootView;
+using CosAdaptive::SKEEPendingModelUpdate;
 
 namespace ShapeFit = CosAdaptive::ShapeFit;
 
@@ -854,6 +866,19 @@ namespace
 			"repeated calculation must have a stable output fingerprint");
 	}
 
+	void TestShapeFitResultAbiIdentityMatchesHeader()
+	{
+		const auto expected =
+			(static_cast<std::uint64_t>(
+				 ShapeFit::kShapeFitResultAbiVersion) <<
+			 32U) |
+			sizeof(ShapeFitResult);
+		Require(
+			ProductionShapeFitResultAbiIdentity() ==
+				expected,
+			"planner and runtime must agree on ShapeFitResult ABI");
+	}
+
 	void TestRestoreTrustIsPerShape()
 	{
 		Require(
@@ -1087,6 +1112,14 @@ namespace
 			ShapeFit::FingerprintVertices(
 				oversized.vertices));
 
+		auto noMovement = valid;
+		noMovement.vertices = input.vertices;
+		rejected(
+			noMovement,
+			proof,
+			ShapeFit::FingerprintVertices(
+				noMovement.vertices));
+
 		auto wrongCount = valid;
 		wrongCount.vertices.pop_back();
 		rejected(
@@ -1105,6 +1138,61 @@ namespace
 			valid,
 			proof,
 			validFingerprint ^ 1U);
+	}
+
+	void TestOutputValidationRepairsRecoverableConstraints()
+	{
+		const auto input = Triangle();
+		const auto flat = input;
+		const auto proof = MakeInputProof(
+			input,
+			flat,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"context");
+		ShapeFitResult result;
+		result.status = ShapeFitStatus::planned;
+		result.vertices = input.vertices;
+		result.vertices[0].x -= 0.9F;
+
+		auto validation = ShapeFit::ValidateOutput(
+			proof,
+			proof,
+			ShapeFit::FingerprintVertices(
+				result.vertices),
+			result,
+			input.vertices,
+			input.triangles,
+			flat.vertices,
+			BasicConfig());
+		Require(
+			validation.valid &&
+				validation.repairedGeometry,
+			"bounded local edge stretch should be repaired instead of rejecting the whole shape");
+		Require(
+			validation.finalVertices.size() ==
+				result.vertices.size(),
+			"constraint repair must keep the vertex count");
+		Require(
+			validation.finalVertices[0].x >
+				result.vertices[0].x,
+			"constraint repair must reduce the violating displacement");
+		Require(
+			validation.stats.localFallbackVertices != 0,
+			"constraint repair must remain visible in the reduced-fit statistics");
+		Require(
+			validation.outputVertexFingerprint ==
+				ShapeFit::FingerprintVertices(
+					validation.finalVertices),
+			"validated repair must return the fingerprint of the final vertices");
+		Require(
+			validation.stats.flippedTriangles == 0 &&
+				validation.stats.minimumEdgeRatio >=
+					1.0F /
+						BasicConfig().maximumEdgeStretch &&
+				validation.stats.maximumEdgeRatio <=
+					BasicConfig().maximumEdgeStretch,
+			"repaired output must still satisfy the hard geometry constraints");
 	}
 
 	void TestOneUntrustedShapeDoesNotRejectTrustedShape()
@@ -1266,7 +1354,249 @@ namespace
 			"real Planner output must pass the production gate when the shoe shell adds no new coverage");
 	}
 
-	void TestOutputValidationRejectsNewShoeCoverage()
+	void TestDeferredStockingRefreshKeepsPerShapeRollbackIdentity()
+	{
+		struct FakeShape
+		{
+			std::uintptr_t current{};
+			std::uintptr_t staged{};
+			std::uintptr_t refreshedBase{};
+			std::uintptr_t rollbackOriginal{};
+			DeferredStockingMeshBasePhase phase{
+				DeferredStockingMeshBasePhase::staged
+			};
+		};
+
+		FakeShape shapeA{
+			0x2001,
+			0x2001,
+			0x2002,
+			0x2000,
+			DeferredStockingMeshBasePhase::staged
+		};
+		FakeShape shapeB{
+			0x3000,
+			0x0,
+			0x3002,
+			0x3000,
+			DeferredStockingMeshBasePhase::staged
+		};
+		Require(
+			ResolveDeferredStockingMeshBaseDecision(
+				DeferredStockingMeshBaseRequest::rollback,
+				shapeA.phase,
+				shapeA.current,
+				shapeA.staged,
+				shapeA.refreshedBase,
+				shapeA.rollbackOriginal) ==
+				DeferredStockingMeshBaseDecision::rollbackOriginal,
+			"a partially refreshed Shape must roll back to its pre-refresh partition");
+		shapeA.current = shapeA.rollbackOriginal;
+		Require(
+			ResolveDeferredStockingMeshBaseDecision(
+				DeferredStockingMeshBaseRequest::rollback,
+				shapeB.phase,
+				shapeB.current,
+				shapeB.staged,
+				shapeB.refreshedBase,
+				shapeB.rollbackOriginal) ==
+				DeferredStockingMeshBaseDecision::rollbackOriginal,
+			"a Shape that failed before staging must remain at its original partition");
+		Require(
+			shapeA.current == 0x2000 &&
+				shapeB.current == 0x3000,
+			"partial refresh rollback must restore every Shape independently");
+
+		shapeA = FakeShape{
+			0x2002,
+			0x2001,
+			0x2002,
+			0x2000,
+			DeferredStockingMeshBasePhase::activated
+		};
+		shapeB = FakeShape{
+			0x3002,
+			0x3001,
+			0x3002,
+			0x3000,
+			DeferredStockingMeshBasePhase::activated
+		};
+		for (auto* shape : { &shapeA, &shapeB })
+		{
+			Require(
+				ResolveDeferredStockingMeshBaseDecision(
+					DeferredStockingMeshBaseRequest::rollback,
+					shape->phase,
+					shape->current,
+					shape->staged,
+					shape->refreshedBase,
+					shape->rollbackOriginal) ==
+					DeferredStockingMeshBaseDecision::
+						rollbackOriginal,
+				"an activated Shape must still roll back after Morph cleanup fails");
+			shape->current = shape->rollbackOriginal;
+		}
+		Require(
+			shapeA.current == shapeA.rollbackOriginal &&
+				shapeB.current == shapeB.rollbackOriginal,
+			"all activated Shapes must restore the pre-refresh geometry");
+
+		shapeA = FakeShape{
+			0x2001,
+			0x2001,
+			0x2002,
+			0x2000,
+			DeferredStockingMeshBasePhase::staged
+		};
+		Require(
+			ResolveDeferredStockingMeshBaseDecision(
+				DeferredStockingMeshBaseRequest::activate,
+				shapeA.phase,
+				shapeA.current,
+				shapeA.staged,
+				shapeA.refreshedBase,
+				shapeA.rollbackOriginal) ==
+				DeferredStockingMeshBaseDecision::activateRefreshed,
+			"a staged base may activate only from the exact staged partition");
+		shapeA.phase =
+			DeferredStockingMeshBasePhase::activated;
+		shapeA.current = shapeA.refreshedBase;
+		Require(
+			ResolveDeferredStockingMeshBaseDecision(
+				DeferredStockingMeshBaseRequest::commit,
+				shapeA.phase,
+				shapeA.current,
+				shapeA.staged,
+				shapeA.refreshedBase,
+				shapeA.rollbackOriginal) ==
+				DeferredStockingMeshBaseDecision::commitRefreshed,
+			"the refreshed baseline must remain rollback-capable until commit");
+
+		shapeA.current = 0x2FFF;
+		Require(
+			ResolveDeferredStockingMeshBaseDecision(
+				DeferredStockingMeshBaseRequest::rollback,
+				shapeA.phase,
+				shapeA.current,
+				shapeA.staged,
+				shapeA.refreshedBase,
+				shapeA.rollbackOriginal) ==
+				DeferredStockingMeshBaseDecision::invalid,
+			"an unknown replacement partition must fail rollback explicitly");
+		Require(
+			CanAcceptKnownMorphRebuildForDeferredRollback(
+				DeferredStockingMeshBasePhase::activated,
+				true,
+				true,
+				true,
+				true),
+			"a known Morph rebuild may roll back only after activation with matching identity and layout");
+		Require(
+			CanAcceptKnownMorphRebuildForDeferredRollback(
+				DeferredStockingMeshBasePhase::staged,
+				true,
+				true,
+				true,
+				true),
+			"a staged transaction may roll back a known Morph rebuild with matching identity and layout");
+		Require(
+			CanAcceptKnownMorphRebuildForDeferredActivation(
+				DeferredStockingMeshBasePhase::staged,
+				true,
+				true,
+				true,
+				true),
+			"a staged transaction may activate after a known Morph rebuild");
+		Require(
+			!CanAcceptKnownMorphRebuildForDeferredActivation(
+				DeferredStockingMeshBasePhase::activated,
+				true,
+				true,
+				true,
+				true),
+			"activation must not reuse the already activated state");
+		Require(
+			!CanAcceptKnownMorphRebuildForDeferredActivation(
+				DeferredStockingMeshBasePhase::staged,
+				true,
+				true,
+				false,
+				true),
+			"activation must reject a topology-changing Morph replacement");
+		Require(
+			!CanAcceptKnownMorphRebuildForDeferredRollback(
+				DeferredStockingMeshBasePhase::activated,
+				true,
+				true,
+				false,
+				true),
+			"a topology-changing replacement must still fail rollback");
+		Require(
+			!CanAcceptKnownMorphRebuildForDeferredRollback(
+				DeferredStockingMeshBasePhase::activated,
+				true,
+				true,
+				true,
+				false),
+			"an unknown replacement must not be accepted without a known Morph update");
+
+		Require(
+			ResolveManualPristineRecovery(
+				true,
+				true,
+				false,
+				true) ==
+				ManualPristineRecoveryDecision::restore,
+			"manual refresh may restore a verified same-layout replaced Shape");
+		Require(
+			ResolveManualPristineRecovery(
+				true,
+				false,
+				false,
+				true) ==
+				ManualPristineRecoveryDecision::
+					skinIdentityMismatch,
+			"manual pristine recovery must reject a replacement NiSkinInstance");
+		Require(
+			ResolveManualPristineRecovery(
+				true,
+				true,
+				false,
+				false) ==
+				ManualPristineRecoveryDecision::layoutMismatch,
+			"manual pristine recovery must reject an incompatible topology");
+		Require(
+			ResolveManualPristineRecovery(
+				false,
+				true,
+				true,
+				true) ==
+				ManualPristineRecoveryDecision::
+					ownershipIncomplete,
+			"manual pristine recovery must require complete original ownership");
+	}
+
+	void TestPendingModelUpdateActionsMerge()
+	{
+		SKEEPendingModelUpdate pending;
+		pending.Merge(true, false, 5);
+		pending.Merge(false, true, 0, true);
+		Require(
+			pending.refreshCanvasAfterMorph &&
+				pending.requestRuntimeAfterMorph &&
+				pending.reapplySavedShapeFitAfterMorph &&
+				pending.autoCalibrationTransaction == 5,
+			"coalesced model updates must preserve every pending action");
+		pending.Merge(false, false, 7);
+		Require(
+			pending.refreshCanvasAfterMorph &&
+				pending.requestRuntimeAfterMorph &&
+				pending.reapplySavedShapeFitAfterMorph &&
+				pending.autoCalibrationTransaction == 7,
+			"a later coalesced calibration must carry the latest transaction without losing other actions");
+	}
+
+	void TestOutputValidationWarnsResidualShoeCoverage()
 	{
 		const auto input = Triangle(0.0F);
 		const auto flat = input;
@@ -1308,10 +1638,12 @@ namespace
 				&shoeView,
 				&shoeConfig);
 		Require(
-			!validation.valid &&
+			validation.valid &&
 				validation.reason ==
-					"shape_fit_output_shoe_clearance_rejected",
-			"new shoe coverage must be rejected by the shared output gate");
+					"shape_fit_applied_with_residual_shoe_clearance" &&
+				validation.residualShoePenetrationVertices != 0 &&
+				validation.residualShoePenetrationTriangles != 0,
+			"residual visual shoe coverage must be retained as an explicit warning while geometry constraints remain valid");
 	}
 }
 
@@ -1340,14 +1672,18 @@ int main()
 	TestLegacyReferenceCacheUsesTheSameBoundaryStabilizer();
 	TestReferenceTransferRejectsNonIdenticalTargetTopology();
 	TestRepeatedShapeFitHasStableFingerprints();
+	TestShapeFitResultAbiIdentityMatchesHeader();
 	TestRestoreTrustIsPerShape();
 	TestSameTopologyDifferentVerticesMissesCache();
 	TestLegacyCacheParsesButCannotHit();
 	TestOutputValidationRejectsUnsafeResults();
+	TestOutputValidationRepairsRecoverableConstraints();
 	TestOneUntrustedShapeDoesNotRejectTrustedShape();
 	TestTrustedBaselineShapesRemainIndependent();
 	TestPlannerOutputPassesProductionValidationWithShoeContext();
-	TestOutputValidationRejectsNewShoeCoverage();
+	TestDeferredStockingRefreshKeepsPerShapeRollbackIdentity();
+	TestPendingModelUpdateActionsMerge();
+	TestOutputValidationWarnsResidualShoeCoverage();
 	std::cout << "All unknown-shoe shape-fit planner tests passed\n";
 	return 0;
 }

@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace CosAdaptive::ShapeFit
 {
@@ -76,6 +77,11 @@ namespace CosAdaptive::ShapeFit
 		std::string reason;
 		std::uint64_t outputVertexFingerprint{};
 		ShapeFitStats stats;
+		std::vector<Vec3> finalVertices;
+		std::vector<Vec3> finalNormals;
+		bool repairedGeometry{};
+		std::size_t residualShoePenetrationVertices{};
+		std::size_t residualShoePenetrationTriangles{};
 	};
 
 	[[nodiscard]] OutputValidation ValidateOutput(

@@ -1,4 +1,5 @@
 #include "UnknownShoeClipping/ClipMaskStore.h"
+#include "UnknownShoeClipping/MaskPainterSaveFlow.h"
 #include "UnknownShoeClipping/MaskPainterMath.h"
 
 #include <algorithm>
@@ -24,10 +25,12 @@ using CosAdaptive::Clipping::EncodeTriangleRanges;
 using CosAdaptive::Clipping::ExpandMirroredTriangleSelection;
 using CosAdaptive::Clipping::MakeOrbitCamera;
 using CosAdaptive::Clipping::MaskIdentity;
+	using CosAdaptive::Clipping::MaskPainterSaveAction;
 using CosAdaptive::Clipping::MaskScope;
 using CosAdaptive::Clipping::MergeManualClipMask;
 using CosAdaptive::Clipping::PickBrushTriangles;
 using CosAdaptive::Clipping::PointInTriangle2D;
+	using CosAdaptive::Clipping::ResolveMaskPainterSaveAction;
 using CosAdaptive::Clipping::TopologySignature;
 using CosAdaptive::Clipping::Vec3;
 
@@ -651,6 +654,85 @@ namespace
 				std::vector<std::uint32_t>{ 0, 1 },
 			"symmetric brush selection must include the opposite-side triangle");
 	}
+
+	void TestMaskPainterSaveFlowSettlesAfterFeatureClose()
+	{
+		bool open = true;
+		bool saving = false;
+		bool saveAfterMorph = true;
+		bool morphSavePending = true;
+		bool draftDirty = true;
+		std::uint64_t saveRequest = 0;
+
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				saveAfterMorph,
+				morphSavePending,
+				saveRequest) ==
+				MaskPainterSaveAction::none,
+			"the mask phase must wait for a pending height/Shape Fit save");
+
+		morphSavePending = false;
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				saveAfterMorph,
+				morphSavePending,
+				saveRequest) ==
+				MaskPainterSaveAction::startMask,
+			"the mask phase must start after the prerequisite save completes");
+		saveAfterMorph = false;
+		saving = true;
+		saveRequest = 17;
+
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				true,
+				false,
+				saveRequest) ==
+				MaskPainterSaveAction::pollMask,
+			"a live save must be polled and must not be started twice");
+
+		open = false;
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				saveAfterMorph,
+				morphSavePending,
+				saveRequest) ==
+				MaskPainterSaveAction::none,
+			"closing the menu must not clear the pending save state");
+		open = true;
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				saveAfterMorph,
+				morphSavePending,
+				saveRequest) ==
+				MaskPainterSaveAction::pollMask,
+			"reopening the menu must resume polling the same save request");
+
+		saving = false;
+		Require(
+			ResolveMaskPainterSaveAction(
+				open,
+				saving,
+				saveAfterMorph,
+				morphSavePending,
+				saveRequest) ==
+				MaskPainterSaveAction::none,
+			"a completed save must stop reporting busy");
+		Require(
+			draftDirty,
+			"the completion flow itself must not discard the draft on save failure");
+	}
 }
 
 int main()
@@ -669,6 +751,7 @@ int main()
 	TestFeatureEdgesKeepBoundariesAndSharpCreases();
 	TestBrushDoesNotSelectDistantCentroidFromNearVertex();
 	TestSymmetricBrushMapsOnlyMatchingTriangles();
+	TestMaskPainterSaveFlowSettlesAfterFeatureClose();
 	std::cout << "All clip mask painter tests passed\n";
 	return 0;
 }

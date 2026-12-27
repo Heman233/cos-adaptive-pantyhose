@@ -19,15 +19,18 @@
 #include "pch.h"
 
 #include "MorphRead.h"
+#include "SKEEModelUpdateBatch.h"
 #include "SKEEIntegration.h"
 
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+#include "CosAdaptive.h"
 #include "UnknownShoeClipping/ClippingRuntime.h"
 #endif
 
 #include <IPluginInterface.h>
 
-#include <unordered_set>
+#include <mutex>
+#include <unordered_map>
 
 namespace {
 
@@ -40,7 +43,9 @@ constexpr const char* kLegacyNamespaceKeys[] = {
     "CH_AdeptivePantyhoseMorphKey",
 };
 
-std::unordered_set<RE::FormID> g_pendingModelUpdates;
+std::mutex g_pendingModelUpdatesMutex;
+std::unordered_map<RE::FormID, CosAdaptive::SKEEPendingModelUpdate>
+    g_pendingModelUpdates;
 
 void ClearKnownMorphKeys(IBodyMorphInterface* a_bodyMorph,
                          RE::Actor& a_actor,
@@ -139,35 +144,66 @@ auto SKEEIntegration::GetNamespacedMorphValue(RE::Actor& a_actor,
         m_bodyMorph, &a_actor, a_morphName, kNamespaceKey);
 }
 
-void SKEEIntegration::QueueModelUpdate(
+auto SKEEIntegration::QueueModelUpdate(
     RE::Actor& a_actor,
     const bool a_refreshCanvasAfterMorph,
-    const bool a_requestRuntimeAfterMorph)
+    const bool a_requestRuntimeAfterMorph,
+    const std::uint64_t a_autoCalibrationTransaction,
+    const bool a_reapplySavedShapeFitAfterMorph) -> bool
 {
     if (m_bodyMorph == nullptr) {
-        return;
+        return false;
     }
 
     const auto actorID = a_actor.GetFormID();
-    if (!g_pendingModelUpdates.emplace(actorID).second) {
-        return;
+    bool enqueue = false;
+    {
+        std::scoped_lock lock{g_pendingModelUpdatesMutex};
+        auto [iter, inserted] =
+            g_pendingModelUpdates.try_emplace(actorID);
+        enqueue = inserted;
+        iter->second.Merge(
+            a_refreshCanvasAfterMorph,
+            a_requestRuntimeAfterMorph,
+            a_autoCalibrationTransaction,
+            a_reapplySavedShapeFitAfterMorph);
+    }
+    if (!enqueue) {
+        return true;
     }
 
     auto* taskInterface = SKSE::GetTaskInterface();
     if (taskInterface == nullptr) {
-        g_pendingModelUpdates.erase(actorID);
+        {
+            std::scoped_lock lock{g_pendingModelUpdatesMutex};
+            g_pendingModelUpdates.erase(actorID);
+        }
         logger::warn("SKEE: TaskInterface unavailable for actor {:08X}", actorID);
-        return;
+        return false;
     }
 
-    taskInterface->AddTask([
-        actorID,
-        a_refreshCanvasAfterMorph,
-        a_requestRuntimeAfterMorph]() {
-        g_pendingModelUpdates.erase(actorID);
+    taskInterface->AddTask([actorID]() {
+        SKEEPendingModelUpdate pending;
+        {
+            std::scoped_lock lock{g_pendingModelUpdatesMutex};
+            const auto iter = g_pendingModelUpdates.find(actorID);
+            if (iter == g_pendingModelUpdates.end()) {
+                return;
+            }
+            pending = iter->second;
+            g_pendingModelUpdates.erase(iter);
+        }
 
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
         if (actor == nullptr || SKEEIntegration::GetSingleton().m_bodyMorph == nullptr) {
+            if (pending.autoCalibrationTransaction != 0) {
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+                Manager::GetSingleton().OnAutoCalibrationResolved(
+                    pending.autoCalibrationTransaction,
+                    false,
+                    "morph_update_actor_unavailable");
+#endif
+            }
             return;
         }
 
@@ -179,18 +215,29 @@ void SKEEIntegration::QueueModelUpdate(
             // original event/task has unwound.
             bodyMorph->ApplyBodyMorphs(actor, false);
             logger::debug("[SKEE] ApplyBodyMorphs actor={:08X}", actorID);
+#ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .NotifyKnownMorphModelUpdateCompleted(
+                    pending.reapplySavedShapeFitAfterMorph);
+#endif
         }
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-        if (a_refreshCanvasAfterMorph) {
+        if (pending.refreshCanvasAfterMorph) {
             CosAdaptive::Clipping::Runtime::GetSingleton()
                 .RefreshMaskPainterAfterMorphUpdate();
         }
-        if (a_requestRuntimeAfterMorph) {
+        if (pending.autoCalibrationTransaction != 0) {
+            CosAdaptive::Clipping::Runtime::GetSingleton()
+                .ContinueDeferredStockingMeshBaseForAutoCalibration(
+                    pending.autoCalibrationTransaction);
+        }
+        if (pending.requestRuntimeAfterMorph) {
             CosAdaptive::Clipping::Runtime::GetSingleton()
                 .RequestEvaluation("morph_update_complete");
         }
 #endif
     });
+    return true;
 }
 
 }  // namespace CosAdaptive

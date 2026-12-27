@@ -386,7 +386,7 @@ class UiRegressionTests(unittest.TestCase):
             menu.index("void DrawMorphSaveCloseAction")
         ]
         for required in (
-            "a_snapshot.defaultChannels",
+            "canAdjust && !editChannels.empty()",
             'L("shoes.restore_defaults")',
             "a_manager.PreviewDefaultChannels();",
         ):
@@ -397,7 +397,9 @@ class UiRegressionTests(unittest.TestCase):
             source.index("void Manager::CancelPreview()")
         ]
         for required in (
-            "m_snapshot.defaultChannels",
+            "std::vector<MorphValue> restoreChannels;",
+            "restoreChannels.push_back(MorphValue{",
+            'defaultSource = "zero"',
             "currentPreview->channels",
             "m_snapshot.previewActive = true",
             'RequestApply("reason.restore_default_preview", false)',
@@ -781,7 +783,7 @@ class UiRegressionTests(unittest.TestCase):
 
         stale = menu[
             menu.index("bool geometryChanged =") : menu.index(
-                "if (g_painter.saving)"
+                "const auto pageAvailable ="
             )
         ]
         self.assertIn("HintState::stale", stale)
@@ -815,7 +817,7 @@ class UiRegressionTests(unittest.TestCase):
         self.assertNotIn(">= 820.0F", page)
         self.assertNotIn("std::max(320.0F, available.x)", page)
         self.assertNotIn("std::max(360.0F", page)
-        self.assertIn("PollPendingMorphSave(a_manager);", page)
+        self.assertIn("PollPendingUiSaves(a_manager);", page)
 
     def test_clip_painter_footer_preserves_existing_actions(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
@@ -934,10 +936,10 @@ class UiRegressionTests(unittest.TestCase):
         ]
         self.assertIn("DrawMorphAdjustmentSection(", page)
         self.assertNotIn("DrawCurrentShoeClippingControls", page)
-        self.assertIn('"mask_painter.saved_stays_open"', page)
+        self.assertIn('"mask_painter.saved_stays_open"', menu)
         self.assertIn(
             '"mask_painter.saved_original_owner_only"',
-            page,
+            menu,
         )
         self.assertNotIn(
             "if (result.succeeded) {\n                ResetClipPainter(true);",
@@ -1022,6 +1024,39 @@ class UiRegressionTests(unittest.TestCase):
             menu.index("void DrawCurrentShoeClippingControls", menu.index("auto DrawClipMaskPainterFooter"))
         ]
         self.assertIn("g_painter.distance =\n            g_painter.defaultDistance;", footer)
+
+    def test_restore_height_zero_is_always_available_for_current_channels(
+        self,
+    ) -> None:
+        menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
+        chinese = json.loads(
+            (WORKSPACE / "data" / "localization" / "zh-CN.json").read_text(
+                encoding="utf-8"
+            )
+        )["strings"]
+        english = json.loads(
+            (WORKSPACE / "data" / "localization" / "en.json").read_text(
+                encoding="utf-8"
+            )
+        )["strings"]
+        self.assertNotIn("shoes.restore_defaults_unavailable", menu)
+        self.assertIn("canAdjust && !editChannels.empty()", menu)
+        self.assertEqual(
+            chinese["shoes.restore_defaults"],
+            "恢复高度为 0",
+        )
+        self.assertEqual(
+            english["shoes.restore_defaults"],
+            "Reset height to 0",
+        )
+        self.assertIn(
+            "预览为 0",
+            chinese["shoes.restore_defaults_help"],
+        )
+        self.assertIn(
+            "0 height preview",
+            english["shoes.restore_defaults_help"],
+        )
 
 
 if __name__ == "__main__":

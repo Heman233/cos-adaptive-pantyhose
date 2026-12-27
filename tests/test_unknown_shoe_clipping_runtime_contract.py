@@ -372,11 +372,24 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("RequestEvaluation(", channels)
         self.assertIn("morph_update", channels)
         self.assertIn(
-            "skee.QueueModelUpdate(\n"
-            "                    a_player,\n"
-            "                    true,\n"
-            "                    a_requestRuntimeEvaluation);",
+            "const bool requestRuntimeAfterMorph =\n"
+            "                    a_requestRuntimeEvaluation ||\n"
+            "                    a_reapplySavedShapeFitAfterMorph;",
             channels,
+        )
+        self.assertIn(
+            "if (!skee.QueueModelUpdate(\n"
+            "                        a_player,\n"
+            "                        true,\n"
+            "                        requestRuntimeAfterMorph,\n"
+            "                        0,\n"
+            "                        a_reapplySavedShapeFitAfterMorph))",
+            channels,
+        )
+        self.assertIn(
+            "} else if (!a_reapplySavedShapeFitAfterMorph) {",
+            channels,
+            "ordinary height-only previews must keep suppressing Runtime evaluation",
         )
         skee = (
             WORKSPACE / "src" / "SKEEIntegration.cpp"
@@ -438,13 +451,16 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "ApplyChannels(",
             "SetFootReferenceState(",
             'RefreshCurrentStockingMesh(\n'
-            '                "auto_calibrate_clean_base")',
+            '                "auto_calibrate_clean_base",\n'
+            '                Clipping::StockingMeshBaseCommitMode::deferred,\n'
+            '                autoCalibrationTransaction)',
+            "skee.QueueModelUpdate(",
             "autoCalibrationTransaction",
         ):
             self.assertIn(required, calibrate)
         self.assertLess(
             calibrate.index("SetFootReferenceState("),
-            calibrate.index("RequestShapeFitCalibration("),
+            calibrate.index("skee.QueueModelUpdate("),
         )
         self.assertNotIn("ClearPreviewLocked();", calibrate)
         for removed in (
@@ -456,7 +472,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
                 calibrate,
                 "auto calibration must clean runtime geometry without deleting saved height on disk",
             )
-        self.assertIn(
+        self.assertNotIn(
             'runtime.RequestShapeFitCalibration(\n'
             '            "auto_calibrate_requested",\n'
             '            autoCalibrationTransaction);',
@@ -552,7 +568,9 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "inputVertexFingerprint",
             "flatReferenceFingerprint",
             "outputVertexFingerprint",
-            "MatchesProductionIdentity(",
+            "HasCurrentProductionIdentity(",
+            "matchedStableIdentity",
+            "part.inputProof;",
             "shapeFitStrength,\n"
             "\t\t\t\t\t\t\tfalse,\n"
             "\t\t\t\t\t\t\tfalse);",
@@ -591,9 +609,9 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertNotIn("moved.delta", persisted)
         self.assertNotIn("cached.algorithmVersion <", persisted)
         self.assertIn(
-            "ShapeFit::MatchesProductionIdentity(",
+            "ShapeFit::HasCurrentProductionIdentity(",
             persisted,
-            "cache hit must bind the complete production context",
+            "cache hit must prove the production algorithm while revalidating saved vertices against the current baseline",
         )
         self.assertIn('"saved"', runtime)
         saved = runtime[
@@ -671,12 +689,25 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             runtime.index("void PersistShapeFitResult(")
         ]
         for required in (
-            "ShapeFit::MatchesProductionIdentity(",
+            "ShapeFit::HasCurrentProductionIdentity(",
+            "matchedStableIdentity",
+            "persisted result matched by stable equipment identity",
+            "auto recordedProof =",
+            "part.inputProof;",
             "part.outputVertexFingerprint",
             "ShapeFit::ValidateOutput(",
             "persisted result rejected shape=",
         ):
             self.assertIn(required, persisted)
+        context_key = runtime[
+            runtime.index("BuildShapeFitContextKey("):
+            runtime.index("BuildShapeFitInputProof(", runtime.index("BuildShapeFitContextKey("))
+        ]
+        self.assertGreaterEqual(
+            context_key.count("if (a_includeCurrentStockingVertices)"),
+            3,
+            "live geometry vertices belong only to the realtime context key",
+        )
 
         for required in (
             "shape_fit_input_source_untrusted",
@@ -689,7 +720,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "shape_fit_output_non_finite",
             "shape_fit_output_displacement_exceeds_limit",
             "shape_fit_output_geometry_constraints_rejected",
-            "shape_fit_output_shoe_clearance_rejected",
+            "shape_fit_applied_with_residual_shoe_clearance",
+            "residualShoePenetrationVertices",
         ):
             self.assertIn(required, trust)
         for behavior in (
@@ -699,6 +731,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "TestLegacyCacheParsesButCannotHit",
             "TestOutputValidationRejectsUnsafeResults",
             "TestOneUntrustedShapeDoesNotRejectTrustedShape",
+            "TestOutputValidationWarnsResidualShoeCoverage",
         ):
             self.assertIn(behavior, native)
 
@@ -773,6 +806,14 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             source,
         )
         self.assertIn(
+            "CancelDeferredCalibrationGeometry(",
+            source,
+        )
+        self.assertIn(
+            "RollbackDeferredStockingMeshBase(",
+            source,
+        )
+        self.assertIn(
             "m_pendingCalibrationHeight->heelElevation;",
             source,
         )
@@ -797,9 +838,25 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn(
             'RequestApply(\n'
             '\t\t\t"reason.shape_fit_result_saved",\n'
-            '\t\t\tfalse);',
+            '\t\t\ttrue,\n'
+            '\t\t\ttrue);',
             commit,
-            "height restoration must complete before the saved fit is reapplied",
+            "saving an already applied fit must defer Runtime reapplication until the saved height Morph completes",
+        )
+        evaluate = source[
+            source.index("void Manager::EvaluatePlayer("):
+            source.index("snapshot.rows = BuildRows", source.index("void Manager::EvaluatePlayer("))
+        ]
+        self.assertIn(
+            "ApplyChannels(\n"
+            "                a_player,\n"
+            "                snapshot.channels,\n"
+            "                false,",
+            evaluate,
+        )
+        self.assertIn(
+            "if (!a_mustUpdate && !changed)",
+            source,
         )
 
     def test_runtime_evaluations_are_debounced_and_never_self_requeued(self) -> None:
@@ -1032,6 +1089,12 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         source = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
             encoding="utf-8"
         )
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        skee = (WORKSPACE / "src" / "SKEEIntegration.cpp").read_text(
+            encoding="utf-8"
+        )
         for required in (
             "shapeFitOnlyDraft",
             "a_manager.SaveCurrent(",
@@ -1064,10 +1127,12 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "m_snapshot.previewStateStale = false;",
             "SetFootReferenceState(",
             'RefreshCurrentStockingMesh(\n'
-            '                "auto_calibrate_clean_base")',
-            'runtime.RequestShapeFitCalibration(\n'
-            '            "auto_calibrate_requested",\n'
-            '            autoCalibrationTransaction)',
+            '                "auto_calibrate_clean_base",\n'
+            '                Clipping::StockingMeshBaseCommitMode::deferred,\n'
+            '                autoCalibrationTransaction)',
+            "skee.QueueModelUpdate(",
+            "autoCalibrationTransaction",
+            "runtime.PendingDeferredStockingMeshBaseTransaction();",
         ):
             self.assertIn(required, source)
         auto_calibrate = source[
@@ -1082,6 +1147,35 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             'RequestApply("reason.auto_calibrate_requested", true);',
         ):
             self.assertNotIn(removed, auto_calibrate)
+        self.assertLess(
+            auto_calibrate.index("ApplyChannels("),
+            auto_calibrate.index(
+                "skee.QueueModelUpdate("
+            ),
+        )
+        self.assertIn(
+            "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+            runtime,
+        )
+        continue_block = runtime[
+            runtime.index(
+                "ContinueDeferredStockingMeshBaseForAutoCalibration("
+            ):
+            runtime.index(
+                "void Runtime::NotifyKnownMorphModelUpdateCompleted(",
+                runtime.index(
+                    "ContinueDeferredStockingMeshBaseForAutoCalibration("
+                ),
+            )
+        ]
+        self.assertLess(
+            continue_block.index("ActivateDeferredStockingMeshBase("),
+            continue_block.index("RequestShapeFitCalibration("),
+        )
+        self.assertIn(
+            "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+            skee,
+        )
         auto_fit = source[
             source.index("void Manager::AutoFitCurrent(const int a_strength)"):
             source.index(
@@ -1929,6 +2023,217 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             menu,
         )
 
+    def test_v24_regressions_use_deferred_calibration_and_final_clearance_gate(
+        self,
+    ) -> None:
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        skee = (WORKSPACE / "src" / "SKEEIntegration.cpp").read_text(
+            encoding="utf-8"
+        )
+        trust = (
+            WORKSPACE / "src" / "UnknownShoeShapeFit" / "ShapeFitTrust.cpp"
+        ).read_text(encoding="utf-8")
+
+        auto_calibrate = manager[
+            manager.index("void Manager::AutoCalibrateCurrent()"):
+            manager.index("void Manager::OnAutoCalibrationResolved(")
+        ]
+        self.assertIn(
+            "runtime.PendingDeferredStockingMeshBaseTransaction();",
+            auto_calibrate,
+        )
+        self.assertNotIn(
+            "runtime.ActivateDeferredStockingMeshBase(",
+            auto_calibrate,
+        )
+        self.assertLess(
+            auto_calibrate.index("ApplyChannels("),
+            auto_calibrate.index("skee.QueueModelUpdate("),
+        )
+        self.assertIn(
+            "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+            skee,
+        )
+        self.assertLess(
+            skee.index("bodyMorph->ApplyBodyMorphs("),
+            skee.index("NotifyKnownMorphModelUpdateCompleted("),
+        )
+        self.assertLess(
+            skee.index("NotifyKnownMorphModelUpdateCompleted("),
+            skee.index(
+                "ContinueDeferredStockingMeshBaseForAutoCalibration("
+            ),
+        )
+        self.assertIn(
+            "CanAcceptKnownMorphRebuildForDeferredActivation(",
+            runtime,
+        )
+        self.assertLess(
+            runtime.index("allStaged"),
+            runtime.index("CanAcceptKnownMorphRebuildForDeferredActivation("),
+        )
+
+        worker = runtime[
+            runtime.index("RunShapeFitJob("):
+            runtime.index(
+                "ValidateShapeFitWorkerResult(",
+                runtime.index("RunShapeFitJob("),
+            )
+        ]
+        self.assertLess(
+            worker.index("ApplyLocalShapeFitClearance("),
+            worker.index("FingerprintVertices("),
+        )
+        clearance = runtime[
+            runtime.index("static void ApplyLocalShapeFitClearance("):
+            runtime.index("bool UploadBufferLocked(", runtime.index("static void ApplyLocalShapeFitClearance("))
+        ]
+        self.assertIn("const auto plannedFit = a_fit;", clearance)
+        self.assertIn("a_fit = plannedFit;", clearance)
+        self.assertIn("local_clearance_skipped_constraints", clearance)
+        self.assertNotIn("local_shape_constraints_unresolved", clearance)
+        self.assertIn(
+            "shape_fit_applied_with_residual_shoe_clearance",
+            trust,
+        )
+        self.assertIn(
+            "residualShoePenetrationVertices",
+            trust,
+        )
+        self.assertIn(
+            "shape_fit_output_geometry_constraints_rejected",
+            trust,
+        )
+        self.assertGreaterEqual(runtime.count(".finalVertices"), 2)
+        self.assertGreaterEqual(runtime.count(".finalNormals"), 2)
+        self.assertGreaterEqual(
+            runtime.count("validation.repairedGeometry"),
+            2,
+        )
+
+        refresh = manager[
+            manager.index("void Manager::RefreshStockingMesh()"):
+            manager.index("void Manager::SetSetting(")
+        ]
+        self.assertIn(
+            "Clipping::StockingMeshBaseCommitMode::immediate,\n"
+            "                    0,\n"
+            "                    true);",
+            refresh,
+        )
+        runtime_refresh = runtime[
+            runtime.index(
+                "StockingMeshRefreshResult RefreshCurrentStockingMesh("
+            ):
+            runtime.index(
+                "bool ActivateDeferredStockingMeshBase(",
+                runtime.index(
+                    "StockingMeshRefreshResult RefreshCurrentStockingMesh("
+                ),
+            )
+        ]
+        for required in (
+            "replacedUnverified",
+            "ResolveManualPristineRecovery(",
+            "restoredPristineShapes",
+        ):
+            self.assertIn(required, runtime_refresh)
+        self.assertIn("pristinePartitions", runtime_refresh)
+        self.assertIn(".erase(iter);", runtime_refresh)
+        self.assertNotIn(
+            "ClearPersistedExperimentData(",
+            runtime_refresh,
+        )
+
+    def test_reason_lifetime_and_incremental_evaluation_optimizations(self) -> None:
+        planner = (
+            WORKSPACE / "src" / "UnknownShoeShapeFit" / "ShapeFitPlanner.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        package_script = (
+            WORKSPACE / "tools" / "package_experimental.ps1"
+        ).read_text(encoding="utf-8")
+        self.assertIn("std::string reason;", planner)
+        self.assertNotIn("std::string_view reason;", planner)
+
+        validation = runtime[
+            runtime.index("ValidateShapeFitWorkerResult("):
+            runtime.index("void InvalidateShapeFit()")
+        ]
+        for required in (
+            "auto resultProof =",
+            "accepted trusted source transition",
+            "resultProof.source =",
+            "ShapeFit::ValidateOutput(",
+        ):
+            self.assertIn(required, validation)
+
+        self.assertIn(
+            "persisted result cache miss reason=constraints_rejected "
+            "detail='{}' shape='{}'",
+            runtime,
+        )
+        for diagnostic in (
+            "persisted result kept with residual shoe clearance",
+            "planned result kept with residual shoe clearance",
+        ):
+            message_index = runtime.index(diagnostic)
+            self.assertIn(
+                "logger::debug(",
+                runtime[max(0, message_index - 120):message_index],
+            )
+        for required in (
+            "skipShapeFitRevalidation",
+            'a_reason == "manual_mask_saved"',
+            "!fitFromPersistedCache",
+            "retained already validated in-memory result after manual mask save",
+        ):
+            self.assertIn(required, runtime)
+        self.assertIn(
+            "runtime.GetStatus().shapeFitState ==\n"
+            "            Clipping::ShapeFitState::pending",
+            manager,
+        )
+        self.assertIn(
+            "activity.auto_calibrate_in_progress",
+            manager,
+        )
+        for required in (
+            "ProductionShapeFitResultAbiIdentity()",
+            "shape_fit_result_abi_mismatch",
+        ):
+            self.assertIn(required, runtime)
+        for required in (
+            "savedShapeFitMorphReapply",
+            "ConsumeSavedShapeFitMorphReapply()",
+            "saved Shape Fit Morph reapply accepted known Morph rebuild",
+            '"reason.shape_fit_result_saved",\n\t\t\ttrue,\n\t\t\ttrue',
+        ):
+            self.assertIn(required, runtime)
+        self.assertIn(
+            "a_reapplySavedShapeFitAfterMorph",
+            manager,
+        )
+        for required in (
+            "Refusing to package a potentially mixed-ABI build",
+            "Stale object count:",
+            "cmake --build --preset msvc-flatrim-release --clean-first",
+            "(Join-Path $buildFull 'CMakeFiles\\CosAdaptivePantyhose.dir'),",
+            "(Join-Path $buildFull "
+            "'CMakeFiles\\cos_unknown_shoe_clipping_core.dir')",
+        ):
+            self.assertIn(required, package_script)
+
     def test_force_refresh_rebuilds_clean_stocking_base(self) -> None:
         header = (
             WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
@@ -1949,6 +2254,18 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             )
         )["strings"]
         self.assertIn("RefreshCurrentStockingMesh(", header)
+        self.assertIn("StockingMeshBaseCommitMode", header)
+        self.assertIn("ActivateDeferredStockingMeshBase(", header)
+        self.assertIn("CommitDeferredStockingMeshBase(", header)
+        self.assertIn("RollbackDeferredStockingMeshBase(", header)
+        self.assertIn(
+            "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+            header,
+        )
+        self.assertIn(
+            "PendingDeferredStockingMeshBaseTransaction(",
+            header,
+        )
         self.assertIn("ValidateShapeFitBaseline(", header)
         self.assertIn("StockingMeshRefreshResult", header)
         self.assertIn("HasTrustedStockingMeshBaseline(", header)
@@ -2024,6 +2341,9 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "geometryCacheRefresh.store(true);",
             "result.hasUsableShapes",
             "result.complete",
+            "restoredPristineShapes",
+            "replacedUnverified",
+            "ResolveManualPristineRecovery(",
         ):
             self.assertIn(required, refresh_block)
         self.assertIn("active.pop_back();", refresh_block)
@@ -2047,17 +2367,42 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             manager.index("void Manager::OnAutoCalibrationResolved(", manager.index("void Manager::AutoCalibrateCurrent()"))
         ]
         self.assertIn(
-            'RefreshCurrentStockingMesh(\n                "auto_calibrate_clean_base")',
+            'RefreshCurrentStockingMesh(\n'
+            '                "auto_calibrate_clean_base",\n'
+            '                Clipping::StockingMeshBaseCommitMode::deferred,\n'
+            '                autoCalibrationTransaction)',
             auto_calibrate,
         )
         self.assertIn(
             'ValidateShapeFitBaseline(\n                "auto_calibrate_preflight")',
             auto_calibrate,
         )
+        self.assertIn(
+            '"auto_calibrate_pristine_recovery"',
+            auto_calibrate,
+        )
+        self.assertIn(
+            '"auto_calibrate_preflight_after_pristine"',
+            auto_calibrate,
+        )
         self.assertLess(
-            auto_calibrate.index("ValidateShapeFitBaseline("),
+            auto_calibrate.index(
+                '"auto_calibrate_pristine_recovery"'
+            ),
+            auto_calibrate.index(
+                '"auto_calibrate_preflight_after_pristine"'
+            ),
+        )
+        self.assertLess(
+            auto_calibrate.rindex(
+                "ValidateShapeFitBaseline(",
+                0,
+                auto_calibrate.index(
+                    "SaveShapeFitTuningLocked()"
+                ),
+            ),
             auto_calibrate.index("SaveShapeFitTuningLocked()"),
-            "all Shape baselines must be validated before persistent or Morph state changes",
+            "the post-recovery Shape baseline must be validated before persistent or Morph state changes",
         )
         self.assertIn(
             "if (!baselineValidation.hasUsableShapes)",
@@ -2071,6 +2416,53 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         )
         self.assertIn("runtime.RestoreActiveNow(", auto_calibrate)
         self.assertNotIn("runtime.RestoreNow(", auto_calibrate)
+        self.assertNotIn(
+            "runtime.ActivateDeferredStockingMeshBase(",
+            auto_calibrate,
+            "Automatic calibration must activate only after SKEE completes the queued Morph update",
+        )
+        self.assertIn("skee.QueueModelUpdate(", auto_calibrate)
+        self.assertLess(
+            auto_calibrate.index("ApplyChannels("),
+            auto_calibrate.index("skee.QueueModelUpdate("),
+        )
+        self.assertIn(
+            "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+            runtime,
+        )
+        continue_block = runtime[
+            runtime.index(
+                "ContinueDeferredStockingMeshBaseForAutoCalibration("
+            ):
+            runtime.index(
+                "void Runtime::NotifyKnownMorphModelUpdateCompleted(",
+                runtime.index(
+                    "ContinueDeferredStockingMeshBaseForAutoCalibration("
+                ),
+            )
+        ]
+        self.assertLess(
+            continue_block.index("ActivateDeferredStockingMeshBase("),
+            continue_block.index("RequestShapeFitCalibration("),
+        )
+        self.assertLess(
+            auto_calibrate.index(
+                "StockingMeshBaseCommitMode::deferred"
+            ),
+            auto_calibrate.index("ApplyChannels("),
+        )
+        manual_refresh = manager[
+            manager.index("void Manager::RefreshStockingMesh()"):
+            manager.index("void Manager::SetSetting(")
+        ]
+        self.assertIn(
+            'RefreshCurrentStockingMesh(\n'
+            '                    "manual_refresh",\n'
+            '                    Clipping::StockingMeshBaseCommitMode::immediate,\n'
+            '                    0,\n'
+            '                    true);',
+            manual_refresh,
+        )
         safe_uninstall = manager[
             manager.index("void Manager::SafeUninstall()"):
             manager.index(
@@ -2109,8 +2501,15 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "SetFootReferenceState(",
             "SaveSettingsLocked()",
             "SaveShapeFitTuningLocked()",
+            "RollbackDeferredStockingMeshBase(",
         ):
             self.assertIn(required, rollback)
+        self.assertLess(
+            rollback.index(
+                "RollbackDeferredStockingMeshBase("
+            ),
+            rollback.index("ApplyChannels("),
+        )
         resolved = manager[
             manager.index("void Manager::OnAutoCalibrationResolved("):
             manager.index(
@@ -2123,8 +2522,21 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "pending.previousShapeFitTuning",
             "SaveSettingsLocked()",
             "SaveShapeFitTuningLocked()",
+            "CommitDeferredStockingMeshBase(",
+            "RollbackDeferredStockingMeshBase(",
         ):
             self.assertIn(required, resolved)
+        self.assertLess(
+            resolved.index("CommitDeferredStockingMeshBase("),
+            resolved.index(
+                "m_pendingCalibrationHeight->transactionId = 0"
+            ),
+        )
+        for failure_marker in (
+            "auto_calibrate_commit_failed",
+            "auto_calibrate_failed",
+        ):
+            self.assertIn(failure_marker, resolved)
         manual_refresh = manager[
             manager.index("void Manager::RefreshStockingMesh()"):
             manager.index(
@@ -2133,8 +2545,13 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             )
         ]
         self.assertIn(
-            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            "!RollbackPendingCalibrationBeforeMeshRefresh()",
             manual_refresh,
+        )
+        self.assertNotIn(
+            "StockingMeshBaseCommitMode::deferred",
+            manual_refresh,
+            "manual refresh must keep immediate baseline commit semantics",
         )
         self.assertIn(
             "RollbackPendingCalibrationBeforeMeshRefresh();",

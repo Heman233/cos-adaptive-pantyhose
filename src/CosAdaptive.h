@@ -331,7 +331,8 @@ public:
     void Load();
     void RequestApply(
         std::string_view a_reason,
-        bool a_suppressRuntimeEvaluation = false);
+        bool a_suppressRuntimeEvaluation = false,
+        bool a_reapplySavedShapeFitAfterMorph = false);
     void OnPostLoadGame(bool a_success);
     void OnNewGame();
     void OnEquip(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, bool a_equipped);
@@ -404,7 +405,8 @@ private:
     void EvaluatePlayer(
         RE::Actor& a_player,
         std::string_view a_reason,
-        bool a_suppressRuntimeEvaluation = false);
+        bool a_suppressRuntimeEvaluation = false,
+        bool a_reapplySavedShapeFitAfterMorph = false);
     [[nodiscard]] auto BuildRows(const Snapshot& a_snapshot) const -> std::vector<ShoeRow>;
     [[nodiscard]] auto BuildProfileRows(std::string_view a_selected,
                                         std::string_view a_stockingKey,
@@ -440,7 +442,11 @@ private:
 
     void QueueTask(std::function<void()> a_task);
     void AppendActivity(std::string a_message);
-    void DiscardPendingCalibrationHeightLocked();
+    [[nodiscard]] std::uint64_t
+    DiscardPendingCalibrationHeightLocked();
+    void CancelDeferredCalibrationGeometry(
+        std::uint64_t a_transactionId,
+        std::string_view a_reason);
     [[nodiscard]] auto RollbackPendingCalibrationBeforeMeshRefresh()
         -> bool;
     [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
@@ -453,7 +459,8 @@ private:
         bool a_mustUpdate,
         MorphWritePolicy::Intent a_intent =
             MorphWritePolicy::Intent::kNormal,
-        bool a_requestRuntimeEvaluation = true);
+        bool a_requestRuntimeEvaluation = true,
+        bool a_reapplySavedShapeFitAfterMorph = false);
 
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;
