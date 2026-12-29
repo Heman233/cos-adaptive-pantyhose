@@ -113,6 +113,26 @@ namespace CosAdaptive::Clipping
 			});
 	}
 
+	[[nodiscard]] inline bool
+	NeedsFlatReferenceCaptureForAutoCalibration(
+		const std::span<const StockingMeshRefreshShape> a_shapes) noexcept
+	{
+		if (HasTrustedStockingMeshBaseline(a_shapes))
+		{
+			return false;
+		}
+		return std::ranges::any_of(
+			a_shapes,
+			[](const auto& a_shape) {
+				return a_shape.status ==
+					       StockingMeshRefreshShapeStatus::skipped &&
+				       (a_shape.reason ==
+							"flat_reference_missing" ||
+						a_shape.reason ==
+							"flat_reference_binding_mismatch");
+			});
+	}
+
 	[[nodiscard]] inline bool ShouldCaptureFlatFootReference(
 		const bool a_hasNoHeel,
 		const float a_noheel) noexcept

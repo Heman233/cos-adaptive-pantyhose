@@ -52,7 +52,8 @@ public:
         bool a_refreshCanvasAfterMorph = false,
         bool a_requestRuntimeAfterMorph = false,
         std::uint64_t a_autoCalibrationTransaction = 0,
-        bool a_reapplySavedShapeFitAfterMorph = false);
+        bool a_reapplySavedShapeFitAfterMorph = false,
+        std::uint64_t a_autoCalibrationFlatCaptureRequest = 0);
 
 private:
     IBodyMorphInterface* m_bodyMorph = nullptr;

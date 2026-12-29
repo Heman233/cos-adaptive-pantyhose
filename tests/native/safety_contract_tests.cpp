@@ -2,6 +2,7 @@
 #include "MorphRead.h"
 #include "MorphWritePolicy.h"
 #include "OverrideScope.h"
+#include "PendingCalibrationRestore.h"
 #include "PreviewScope.h"
 #include "ProfileSelection.h"
 #include "RuntimePolicy.h"
@@ -241,6 +242,42 @@ void TestMorphWritePolicy()
     Check(commitOrder.empty(),
           "candidate production channel commit must not call ledger or Morph writer");
 
+    const auto blockedPresentation =
+        WritePolicy::DescribeCommitFailure(
+            WritePolicy::CommitOutcome::kBlocked,
+            candidateDecision.tier);
+    CheckEqual(
+        blockedPresentation.statusKey,
+        std::string_view{
+            "status.apply.morph_write_blocked"},
+        "blocked Morph writes must report that no Morph value changed");
+    Check(
+        blockedPresentation.appendRuntimeSuffix,
+        "candidate-runtime blocked status must retain its runtime warning");
+
+    const auto ledgerPresentation =
+        WritePolicy::DescribeCommitFailure(
+            WritePolicy::CommitOutcome::kLedgerFailed,
+            Policy::Classify(Policy::kSE_1_5_97).tier);
+    CheckEqual(
+        ledgerPresentation.statusKey,
+        std::string_view{
+            "status.ledger_write_failed"},
+        "ledger failure must keep the ledger-specific status");
+    Check(
+        !ledgerPresentation.appendRuntimeSuffix,
+        "ledger failure must not be mislabeled as a model-update failure");
+
+    const auto modelUpdatePresentation =
+        WritePolicy::DescribeCommitFailure(
+            WritePolicy::CommitOutcome::kModelUpdateFailed,
+            Policy::Classify(Policy::kSE_1_5_97).tier);
+    CheckEqual(
+        modelUpdatePresentation.statusKey,
+        std::string_view{
+            "status.apply.morph_update_failed"},
+        "model-update enqueue failure must keep the changed-values status");
+
     const auto verifiedCommit = WritePolicy::ExecuteChannelCommit(
         Policy::Classify(Policy::kSE_1_5_97),
         WritePolicy::Intent::kNormal,
@@ -277,6 +314,67 @@ void TestMorphWritePolicy()
     Check(
         commitOrder == std::vector<std::string_view>{"ledger"},
         "ledger failure must occur before any Morph writer call");
+
+    commitOrder.clear();
+    const auto failedModelUpdate = WritePolicy::ExecuteChannelCommit(
+        Policy::Classify(Policy::kSE_1_5_97),
+        WritePolicy::Intent::kNormal,
+        [&]() {
+            commitOrder.push_back("ledger");
+            return true;
+        },
+        [&]() {
+            commitOrder.push_back("morph");
+            return false;
+        });
+    CheckEqual(
+        failedModelUpdate,
+        WritePolicy::CommitOutcome::kModelUpdateFailed,
+        "model-update enqueue failure must not be reported as a committed channel change");
+    Check(
+        commitOrder ==
+            std::vector<std::string_view>{"ledger", "morph"},
+        "model-update enqueue failure must occur after ledger and Morph writes");
+
+    std::unordered_map<std::string, float> lastApplied{
+        {"NoHeel", 1.0F}
+    };
+    std::vector<float> absoluteWrites;
+    const auto applyRecovery = [&](const bool a_queueSucceeds) {
+        const auto outcome = WritePolicy::ExecuteChannelCommit(
+            Policy::Classify(Policy::kSE_1_5_97),
+            WritePolicy::Intent::kNormal,
+            []() {
+                return true;
+            },
+            [&]() {
+                absoluteWrites.push_back(0.0F);
+                return a_queueSucceeds;
+            });
+        if (outcome == WritePolicy::CommitOutcome::kCommitted) {
+            lastApplied["NoHeel"] = 0.0F;
+        }
+        return outcome;
+    };
+    CheckEqual(
+        applyRecovery(false),
+        WritePolicy::CommitOutcome::kModelUpdateFailed,
+        "failed recovery queue must retain the pre-restore applied state");
+    CheckEqual(
+        lastApplied.at("NoHeel"),
+        1.0F,
+        "failed model-update enqueue must not commit the restored target state");
+    CheckEqual(
+        applyRecovery(true),
+        WritePolicy::CommitOutcome::kCommitted,
+        "the same restore retry must commit after the queue succeeds");
+    CheckEqual(
+        lastApplied.at("NoHeel"),
+        0.0F,
+        "successful restore retry must commit the absolute original value");
+    Check(
+        absoluteWrites == std::vector<float>{0.0F, 0.0F},
+        "restore retries must write the same absolute value instead of stacking deltas");
 
     commitOrder.clear();
     const auto candidateSafeCommit = WritePolicy::ExecuteChannelCommit(
@@ -349,6 +447,472 @@ void TestMorphWritePolicy()
         "a runtime rejected by policy must not execute SafeUninstall");
     Check(commitOrder.empty(),
           "blocked runtime cleanup must not persist Pending or call the cleanup writer");
+}
+
+void TestPendingCalibrationRestoreIdentityGuard()
+{
+    namespace Restore =
+        CosAdaptive::PendingCalibrationRestore;
+    struct Channel {
+        std::string name;
+        float value;
+    };
+    const std::vector<std::string> safeUninstallLedger{
+        "NoHeel",
+        "Heel"
+    };
+
+    const std::vector<Channel> pendingChannels{
+        {"NoHeel", 0.2F},
+        {"Heel", 0.1F}
+    };
+    std::vector<Channel> currentSnapshot{
+        {"NoHeel", 0.8F},
+        {"Heel", 0.4F}
+    };
+
+    const auto equipmentMismatch = Restore::BuildSnapshotPlan(
+        "profile-a",
+        "plugin.esp|000BBB",
+        "plugin.esp|000BBB",
+        "profile-a",
+        "plugin.esp|000AAA",
+        "plugin.esp|000AAA",
+        pendingChannels);
+    Check(
+        !equipmentMismatch.restoreSnapshot,
+        "a different shoe must not restore the old equipment snapshot");
+    CheckEqual(
+        safeUninstallLedger.size(),
+        static_cast<std::size_t>(2),
+        "equipment rollback must not erase SafeUninstall applied-channel records");
+    if (equipmentMismatch.restoreSnapshot) {
+        for (auto& channel : currentSnapshot) {
+            channel.value =
+                equipmentMismatch.channelValues.at(
+                    channel.name);
+        }
+    }
+    CheckEqual(
+        currentSnapshot[0].value,
+        0.8F,
+        "shoe mismatch must leave the current NoHeel snapshot unchanged");
+    CheckEqual(
+        currentSnapshot[1].value,
+        0.4F,
+        "shoe mismatch must leave the current Heel snapshot unchanged");
+
+    const auto stockingMismatch = Restore::BuildSnapshotPlan(
+        "profile-a",
+        "plugin.esp|000AAA",
+        "plugin.esp|000BBB",
+        "profile-a",
+        "plugin.esp|000AAA",
+        "plugin.esp|000AAA",
+        pendingChannels);
+    Check(
+        !stockingMismatch.restoreSnapshot,
+        "a different stocking must not restore the old equipment snapshot");
+
+    auto matchingPlan = Restore::BuildSnapshotPlan(
+        "profile-a",
+        "plugin.esp|000AAA",
+        "plugin.esp|000AAA",
+        "profile-a",
+        "plugin.esp|000AAA",
+        "plugin.esp|000AAA",
+        pendingChannels);
+    Check(
+        matchingPlan.restoreSnapshot,
+        "matching profile, shoe, and stocking must restore the snapshot");
+    CheckEqual(
+        matchingPlan.channelValues.at("NoHeel"),
+        0.2F,
+        "matching restore plan must carry the original NoHeel value");
+    Check(
+        matchingPlan.noheel.has_value() &&
+            *matchingPlan.noheel == 0.2F,
+        "matching restore plan must carry the original NoHeel state");
+
+    currentSnapshot = {
+        {"NoHeel", 1.0F},
+        {"Heel", 0.0F}
+    };
+    if (matchingPlan.restoreSnapshot) {
+        for (auto& channel : currentSnapshot) {
+            channel.value =
+                matchingPlan.channelValues.at(
+                    channel.name);
+        }
+    }
+    CheckEqual(
+        currentSnapshot[0].value,
+        0.2F,
+        "matching identity must restore the original NoHeel snapshot");
+    CheckEqual(
+        currentSnapshot[1].value,
+        0.1F,
+        "matching identity must restore the original Heel snapshot");
+
+    Check(
+        !Restore::CanCommitPendingRestore(
+            matchingPlan,
+            false,
+            true,
+            true),
+        "a matched restore must retain Pending when model update enqueue fails");
+    Check(
+        Restore::CanCommitPendingRestore(
+            matchingPlan,
+            true,
+            true,
+            true),
+        "a matched restore must commit after model update enqueue succeeds");
+    Check(
+        Restore::CanCommitPendingRestore(
+            equipmentMismatch,
+            false,
+            true,
+            true),
+        "a settled mismatched transaction may be cleared without touching current equipment");
+    Check(
+        !Restore::CanCommitPendingRestore(
+            equipmentMismatch,
+            true,
+            true,
+            false),
+        "a replaced transaction must never clear the newer Pending");
+
+    Check(
+        !Restore::ShouldRollbackPendingGeometry(0, false),
+        "a committed auto-calibration Pending must not roll geometry back again during a profile switch");
+    Check(
+        Restore::ShouldRollbackPendingGeometry(100, false),
+        "an active auto-calibration transaction must still roll deferred geometry back");
+
+    bool pendingPresent = true;
+    bool activeTransactionSettled = false;
+    std::string activeProfile = "profile-a";
+    if (Restore::CanApplyProfileTargetChange(
+            pendingPresent,
+            activeTransactionSettled)) {
+        pendingPresent = false;
+        activeProfile = "profile-b";
+    }
+    CheckEqual(
+        activeProfile,
+        std::string{"profile-a"},
+        "a failed Pending settlement must keep the current Profile");
+    Check(
+        pendingPresent,
+        "a failed Pending settlement must retain the Pending state");
+    activeTransactionSettled = true;
+    if (Restore::CanApplyProfileTargetChange(
+            pendingPresent,
+            activeTransactionSettled)) {
+        pendingPresent = false;
+        activeProfile = "profile-b";
+    }
+    CheckEqual(
+        activeProfile,
+        std::string{"profile-b"},
+        "a settled successful calibration must allow the Profile switch");
+    Check(
+        !pendingPresent,
+        "a settled Pending must not keep blocking manual_required Profiles");
+    Check(
+        Restore::CanApplyProfileTargetChange(false, false),
+        "Profile switching without Pending must keep its original direct path");
+
+    bool retainOverride = true;
+    bool retainChannels = true;
+    bool retainShapeFitTuning = true;
+    const bool filePersistenceSucceeded = false;
+    if (filePersistenceSucceeded) {
+        const auto retention =
+            Restore::RetainAfterExplicitPersistence(
+                true,
+                false);
+        retainOverride = retention.retainOverride;
+        retainChannels = retention.retainChannels;
+        retainShapeFitTuning =
+            retention.retainShapeFitTuning;
+    }
+    Check(
+        retainOverride &&
+            retainChannels &&
+            retainShapeFitTuning,
+        "a failed RestoreOverride file write must leave Pending ownership untouched");
+    const auto restoredOverrideRetention =
+        Restore::RetainAfterExplicitPersistence(
+            true,
+            false);
+    Check(
+        !restoredOverrideRetention.retainOverride &&
+            !restoredOverrideRetention.retainChannels &&
+            restoredOverrideRetention
+                .retainShapeFitTuning,
+        "a persisted RestoreOverride must detach only the deleted override data");
+    const auto deletedShoeDataRetention =
+        Restore::RetainAfterExplicitPersistence(
+            true,
+            true);
+    Check(
+        !deletedShoeDataRetention.retainOverride &&
+            !deletedShoeDataRetention.retainChannels &&
+            !deletedShoeDataRetention
+                 .retainShapeFitTuning,
+        "a persisted DeleteShoeData must detach override, channel, and Shape Fit restore data");
+    const std::optional<float> memoryOverride;
+    const std::optional<float> pendingOwnedOverride{0.75F};
+    const auto persistedRollbackOverride =
+        Restore::PersistedValueForRollback(
+            memoryOverride,
+            pendingOwnedOverride);
+    Check(
+        persistedRollbackOverride.has_value() &&
+            *persistedRollbackOverride == 0.75F,
+        "a failed data write must restore the Override still owned by Pending to disk");
+    Check(
+        !memoryOverride.has_value(),
+        "restoring the Pending-owned Override to disk must not silently change the pre-operation memory view");
+
+    const auto transactionOwner =
+        Restore::OwnerTokenForSession(41);
+    const std::optional<float> previous{0.2F};
+    auto observedValue = 0.0F;
+    const auto restoreOwned =
+        Restore::DecideChannelRestore(
+            transactionOwner,
+            transactionOwner,
+            0.0F,
+            previous,
+            observedValue);
+    Check(
+        restoreOwned.action ==
+            Restore::ChannelRestoreAction::kRestore &&
+            restoreOwned.target == 0.2F,
+        "an unchanged transaction-owned channel must restore its previous value");
+    observedValue = restoreOwned.target;
+    CheckEqual(
+        observedValue,
+        0.2F,
+        "the ownership-checked restore must change only the owned channel value");
+
+    const auto newerEquipmentOwner = transactionOwner + 1U;
+    observedValue = 0.0F;
+    const auto newerEquipment =
+        Restore::DecideChannelRestore(
+            newerEquipmentOwner,
+            transactionOwner,
+            0.0F,
+            previous,
+            observedValue);
+    Check(
+        newerEquipment.action ==
+            Restore::ChannelRestoreAction::kNotOwned,
+        "a newer equipment write with the same numeric value must block old rollback");
+    CheckEqual(
+        observedValue,
+        0.0F,
+        "old rollback must not overwrite a newer owner's equal-valued channel");
+
+    observedValue = 0.7F;
+    const auto playerChanged =
+        Restore::DecideChannelRestore(
+            transactionOwner,
+            transactionOwner,
+            0.0F,
+            previous,
+            observedValue);
+    Check(
+        playerChanged.action ==
+            Restore::ChannelRestoreAction::kNotOwned,
+        "a player-written channel value must not be overwritten by old rollback");
+    CheckEqual(
+        observedValue,
+        0.7F,
+        "player channel changes must survive a stale transaction rollback");
+
+    const auto retryAfterQueueFailure =
+        Restore::DecideChannelRestore(
+            transactionOwner,
+            transactionOwner,
+            0.0F,
+            previous,
+            previous);
+    Check(
+        retryAfterQueueFailure.action ==
+                Restore::ChannelRestoreAction::kRestore &&
+            retryAfterQueueFailure.target == 0.2F,
+        "an owned value already restored by a failed queue must be retried without reverting ownership");
+    Check(
+        Restore::DecideChannelRestore(
+            transactionOwner,
+            transactionOwner,
+            0.0F,
+            previous,
+            std::nullopt)
+                .action ==
+            Restore::ChannelRestoreAction::kUnreadable,
+        "unreadable SKEE values must retain Pending instead of guessing ownership");
+
+    const auto captureOwner =
+        Restore::OwnerTokenForSession(73);
+    Check(
+        Restore::DecideFlatReferenceCapture(
+            true,
+            captureOwner,
+            captureOwner,
+            1.0F,
+            1.0F) ==
+            Restore::FlatReferenceCaptureAction::
+                kCapture,
+        "the managed NoHeel target with matching owner must allow flat capture");
+    Check(
+        Restore::DecideFlatReferenceCapture(
+            true,
+            captureOwner,
+            captureOwner,
+            1.0F,
+            0.4F) ==
+            Restore::FlatReferenceCaptureAction::
+                kValueMismatch,
+        "a NoHeel value changed by normal application must reject flat capture");
+    Check(
+        Restore::DecideFlatReferenceCapture(
+            true,
+            captureOwner + 1U,
+            captureOwner,
+            1.0F,
+            1.0F) ==
+            Restore::FlatReferenceCaptureAction::
+                kOwnerMismatch,
+        "an equal NoHeel value owned by another writer must reject flat capture");
+    Check(
+        Restore::DecideFlatReferenceCapture(
+            false,
+            captureOwner,
+            captureOwner,
+            1.0F,
+            1.0F) ==
+            Restore::FlatReferenceCaptureAction::
+                kManagedChannelMissing,
+        "a missing managed NoHeel channel must reject flat capture");
+    Check(
+        Restore::DecideFlatReferenceCapture(
+            true,
+            captureOwner,
+            captureOwner,
+            1.0F,
+            std::nullopt) ==
+            Restore::FlatReferenceCaptureAction::
+                kValueUnreadable,
+        "an unreadable SKEE NoHeel value must reject flat capture");
+
+    bool flatReferenceCaptured = false;
+    const bool liveEquipmentMatches =
+        Restore::EquipmentIdentityMatches(
+            "profile-a",
+            "plugin.esp|000BBB",
+            "plugin.esp|000AAA",
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000AAA");
+    auto observedNoheel = 1.0F;
+    if (liveEquipmentMatches &&
+        Restore::DecideFlatReferenceCapture(
+            true,
+            captureOwner,
+            captureOwner,
+            1.0F,
+            observedNoheel) ==
+            Restore::FlatReferenceCaptureAction::
+                kCapture) {
+        flatReferenceCaptured = true;
+    }
+    observedNoheel = 0.25F;
+    Check(
+        !flatReferenceCaptured,
+        "equipment identity changes must prevent saving a flat reference");
+    CheckEqual(
+        observedNoheel,
+        0.25F,
+        "rejected flat capture must preserve the current observed channel state until rollback");
+
+    Check(
+        Restore::CanRestoreOwnedValue(
+            true,
+            true,
+            false),
+        "a setting still equal to the transaction value may restore its prior value");
+    Check(
+        !Restore::CanRestoreOwnedValue(
+            false,
+            true,
+            true),
+        "a player-modified setting must not be overwritten by an old transaction");
+
+    std::unordered_map<std::string, float> overrides;
+    Check(
+        Restore::CanRestoreMissingEntry(
+            overrides,
+            std::string{"profile-a|shoe"}),
+        "a removed Override may be restored only while its key is still absent");
+    overrides.emplace(
+        "profile-a|shoe",
+        0.8F);
+    Check(
+        !Restore::CanRestoreMissingEntry(
+            overrides,
+            std::string{"profile-a|shoe"}),
+        "a newly recreated Override must not be overwritten by an old copy");
+
+    Check(
+        Restore::TransactionIdentityMatches(
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000AAA",
+            42,
+            100,
+            0,
+            "profile-a",
+            "plugin.esp|000aaa",
+            "plugin.esp|000AAA",
+            42,
+            100,
+            0),
+        "the same session, transaction, and full equipment identity must match");
+    Check(
+        !Restore::TransactionIdentityMatches(
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000AAA",
+            42,
+            101,
+            0,
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000AAA",
+            42,
+            100,
+            0),
+        "a changed transaction ID must block an old final Pending clear");
+    Check(
+        !Restore::TransactionIdentityMatches(
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000BBB",
+            42,
+            100,
+            0,
+            "profile-a",
+            "plugin.esp|000AAA",
+            "plugin.esp|000AAA",
+            42,
+            100,
+            0),
+        "a changed stocking identity must block an old final Pending clear");
 }
 
 void TestOverrideScopes()
@@ -657,6 +1221,7 @@ int main()
     TestRuntimePolicy();
     TestNamespacedMorphRead();
     TestMorphWritePolicy();
+    TestPendingCalibrationRestoreIdentityGuard();
     TestOverrideScopes();
     TestProfileSelection();
     TestPreviewScopes();

@@ -93,6 +93,107 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         ):
             self.assertIn(required, delete)
 
+    def test_profile_target_changes_settle_pending_before_resolution(self) -> None:
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        for start, end, target_mutation in (
+            (
+                "void Manager::SetPreferredProfile(",
+                "void Manager::SetUnknownShoeStrategy(",
+                "m_settings.preferredProfile = preferred;",
+            ),
+            (
+                "void Manager::SetUnknownShoeStrategy(",
+                "void Manager::ReloadProfiles(",
+                "m_settings.unknownShoeStrategy = a_strategy;",
+            ),
+            (
+                "void Manager::ReloadProfiles(",
+                "void Manager::SafeUninstall(",
+                "LoadProfiles();",
+            ),
+        ):
+            section = block(manager, start, end)
+            settle_at = section.index(
+                "if (!SettlePendingCalibrationForTargetChange())"
+            )
+            self.assertLess(
+                settle_at,
+                section.index(target_mutation),
+                f"{start} must settle Pending before changing its resolution target",
+            )
+            settlement = section[
+                settle_at : section.index(target_mutation)
+            ]
+            self.assertIn("return;", settlement)
+
+    def test_override_restore_and_shoe_delete_persist_before_pending_settlement(
+        self,
+    ) -> None:
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        restore = block(
+            manager,
+            "void Manager::RestoreOverride(",
+            "void Manager::DeleteOverride(",
+        )
+        restore_save_at = restore.index("SaveOverridesLocked();")
+        restore_detach_at = restore.index(
+            "DetachExplicitlyPersistedPendingDataLocked("
+        )
+        restore_rollback_at = restore.index(
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            restore_detach_at,
+        )
+        self.assertLess(restore_save_at, restore_detach_at)
+        self.assertLess(restore_detach_at, restore_rollback_at)
+        restore_failed = restore[
+            restore.index("if (!saved)") : restore_detach_at
+        ]
+        self.assertIn("return;", restore_failed)
+        self.assertNotIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh",
+            restore_failed,
+        )
+
+        delete = block(
+            manager,
+            "void Manager::DeleteShoeData(",
+            "void Manager::ForceApply()",
+        )
+        delete_save_at = delete.index(
+            "SaveOverridesLocked();"
+        )
+        delete_runtime_at = delete.index(
+            "DeletePersistedShoeData("
+        )
+        delete_detach_at = delete.index(
+            "DetachExplicitlyPersistedPendingDataLocked("
+        )
+        delete_rollback_at = delete.index(
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            delete_detach_at,
+        )
+        self.assertLess(delete_save_at, delete_runtime_at)
+        self.assertLess(delete_runtime_at, delete_detach_at)
+        self.assertLess(delete_detach_at, delete_rollback_at)
+        before_detach = delete[:delete_detach_at]
+        self.assertGreaterEqual(before_detach.count("if (!saved)"), 2)
+        self.assertNotIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh",
+            before_detach,
+        )
+        persisted_rollback_at = delete.index(
+            "PersistedValueForRollback("
+        )
+        self.assertLess(
+            persisted_rollback_at,
+            delete.index("auto restoreManagerState ="),
+            "failed delete must capture a Pending-owned Override before building the disk rollback",
+        )
+
     def test_mask_draft_is_unsaved_without_blocking_profile_changes(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")
         self.assertIn("HasNonPainterUnsavedDraft()", menu)
@@ -212,7 +313,7 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         auto = block(
             manager,
             "void Manager::AutoCalibrateCurrent()",
-            "void Manager::OnAutoCalibrationResolved(",
+            "void Manager::OnAutoCalibrationFlatReferenceCaptured(",
         )
         self.assertIn("normalMorphWritesAllowed &&", auto)
         self.assertIn("skeeAvailable;", auto)
@@ -256,6 +357,11 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
             "runtime.PendingDeferredStockingMeshBaseTransaction();",
             auto,
         )
+        self.assertIn(
+            "managerPendingTransaction != 0 &&\n"
+            "                       runtimePendingTransaction == 0",
+            auto,
+        )
         self.assertIn("skee.QueueModelUpdate(", auto)
         self.assertIn("autoCalibrationTransaction", auto)
 
@@ -267,6 +373,173 @@ class MenuDataLifecycleContractTests(unittest.TestCase):
         self.assertIn("m_settings = previousSettings;", setter)
         self.assertIn("if (!saved) {\n            return;\n        }", setter)
         self.assertIn("runtime.ResetShapeFitSession();", setter)
+
+    def test_auto_calibration_flat_capture_runs_before_clear_and_waits_for_skee(self) -> None:
+        manager = (WORKSPACE / "src" / "CosAdaptive.cpp").read_text(
+            encoding="utf-8"
+        )
+        skee = (WORKSPACE / "src" / "SKEEIntegration.cpp").read_text(
+            encoding="utf-8"
+        )
+        auto = block(
+            manager,
+            "void Manager::AutoCalibrateCurrent()",
+            "void Manager::OnAutoCalibrationFlatReferenceCaptured(",
+        )
+        capture = block(
+            manager,
+            "void Manager::OnAutoCalibrationFlatReferenceCaptured(",
+            "void Manager::OnAutoCalibrationResolved(",
+        )
+
+        self.assertIn(
+            "NeedsFlatReferenceCaptureForAutoCalibration(",
+            auto,
+        )
+        capture_pending = auto[
+            auto.index("hadPendingFlatCapture"):
+            auto.index("bool hadPendingCalibration = false;")
+        ]
+        active_capture = capture_pending[
+            :capture_pending.index("if (hadUnqueuedFlatCapture)")
+        ]
+        self.assertIn(
+            "activity.auto_calibrate_in_progress",
+            active_capture,
+        )
+        self.assertNotIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            active_capture,
+            "a repeated click must let a queued capture finish",
+        )
+        self.assertIn(
+            "hadUnqueuedFlatCapture",
+            capture_pending,
+        )
+        self.assertIn(
+            "flatReferenceCaptureQueued",
+            capture_pending,
+        )
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            capture_pending[
+                capture_pending.index("if (hadUnqueuedFlatCapture)"):
+            ],
+            "an unqueued capture request must be recoverable on retry",
+        )
+        self.assertIn("captureRequest", auto)
+        self.assertLess(
+            auto.index("ApplyChannels("),
+            auto.index("skee.QueueModelUpdate("),
+        )
+        self.assertLess(
+            auto.index("skee.QueueModelUpdate("),
+            auto.index("m_overrides.erase(*scopedKey);"),
+            "flat-reference preparation must not clear saved Overrides before capture succeeds",
+        )
+        capture_queue_at = auto.index("skee.QueueModelUpdate(")
+        self.assertLess(
+            capture_queue_at,
+            auto.index(
+                "flatReferenceCaptureQueued =",
+                capture_queue_at,
+            ),
+            "capture must be marked in-flight only after its model update is queued",
+        )
+
+        validate_at = capture.index(
+            'runtime.ValidateShapeFitBaseline(\n'
+            '            "auto_calibrate_flat_reference_capture")'
+        )
+        restore_at = capture.index(
+            'restorePendingCapture("reference_capture_complete")',
+            validate_at,
+        )
+        resume_at = capture.index("AutoCalibrateCurrent();", restore_at)
+        self.assertLess(
+            validate_at,
+            restore_at,
+        )
+        self.assertLess(
+            restore_at,
+            resume_at,
+            "the restored Morph update must be queued before auto calibration resumes",
+        )
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh();",
+            capture,
+        )
+
+        model_update_at = skee.index(
+            "ApplyBodyMorphs(actor, false)"
+        )
+        capture_callback_at = skee.index(
+            "OnAutoCalibrationFlatReferenceCaptured(",
+            model_update_at,
+        )
+        self.assertLess(model_update_at, capture_callback_at)
+        self.assertIn(
+            "morph_update_actor_unavailable",
+            skee,
+        )
+        self.assertIn(
+            "morph_update_not_3d_loaded",
+            skee,
+        )
+        self.assertIn(
+            "VisitPendingModelUpdateActions(",
+            skee,
+        )
+        self.assertNotIn(
+            "autoCalibrationFlatCaptureRequest == 0 &&",
+            skee,
+            "capture completion must not suppress coalesced transaction or runtime continuations",
+        )
+        self.assertLess(
+            capture_callback_at,
+            skee.index(
+                "ContinueDeferredStockingMeshBaseForAutoCalibration(",
+                capture_callback_at,
+            ),
+            "flat capture must complete before the normal deferred calibration path",
+        )
+        self.assertLess(
+            capture.index("if (!a_modelUpdateSucceeded)"),
+            capture.index(
+                'runtime.ValidateShapeFitBaseline(\n'
+                '            "auto_calibrate_flat_reference_capture")'
+            ),
+            "a failed or incomplete SKEE update must restore before geometry capture",
+        )
+        capture_decision_at = capture.index(
+            "DecideFlatReferenceCapture("
+        )
+        self.assertLess(
+            capture.index("MakeArmorIdentity("),
+            capture_decision_at,
+            "capture must re-read the live worn equipment before accepting the reference",
+        )
+        self.assertIn(
+            "m_appliedChannelOwner.find(",
+            capture,
+        )
+        self.assertIn(
+            "skee.GetNamespacedMorphValue(",
+            capture,
+        )
+        self.assertLess(
+            capture_decision_at,
+            validate_at,
+            "the current NoHeel value and owner must be checked before saving geometry",
+        )
+        rejected_capture = capture[
+            capture_decision_at : capture.index(
+                "runtime.SetFootReferenceState(",
+                capture_decision_at,
+            )
+        ]
+        self.assertIn("restorePendingCapture(reason)", rejected_capture)
+        self.assertIn("return;", rejected_capture)
 
     def test_archive_restore_and_delete_remain_distinct(self) -> None:
         menu = (WORKSPACE / "src" / "Menu.cpp").read_text(encoding="utf-8")

@@ -30,6 +30,7 @@
 #include <IPluginInterface.h>
 
 #include <mutex>
+#include <string_view>
 #include <unordered_map>
 
 namespace {
@@ -149,7 +150,8 @@ auto SKEEIntegration::QueueModelUpdate(
     const bool a_refreshCanvasAfterMorph,
     const bool a_requestRuntimeAfterMorph,
     const std::uint64_t a_autoCalibrationTransaction,
-    const bool a_reapplySavedShapeFitAfterMorph) -> bool
+    const bool a_reapplySavedShapeFitAfterMorph,
+    const std::uint64_t a_autoCalibrationFlatCaptureRequest) -> bool
 {
     if (m_bodyMorph == nullptr) {
         return false;
@@ -166,7 +168,8 @@ auto SKEEIntegration::QueueModelUpdate(
             a_refreshCanvasAfterMorph,
             a_requestRuntimeAfterMorph,
             a_autoCalibrationTransaction,
-            a_reapplySavedShapeFitAfterMorph);
+            a_reapplySavedShapeFitAfterMorph,
+            a_autoCalibrationFlatCaptureRequest);
     }
     if (!enqueue) {
         return true;
@@ -196,20 +199,43 @@ auto SKEEIntegration::QueueModelUpdate(
 
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
         if (actor == nullptr || SKEEIntegration::GetSingleton().m_bodyMorph == nullptr) {
-            if (pending.autoCalibrationTransaction != 0) {
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-                Manager::GetSingleton().OnAutoCalibrationResolved(
-                    pending.autoCalibrationTransaction,
-                    false,
-                    "morph_update_actor_unavailable");
+            const std::string_view reason =
+                actor == nullptr ?
+                    "morph_update_actor_unavailable" :
+                    "morph_update_skee_unavailable";
+            VisitPendingModelUpdateActions(
+                pending,
+                [&](const SKEEPendingModelUpdateAction a_action) {
+                    if (a_action ==
+                        SKEEPendingModelUpdateAction::
+                            kCaptureFlatReference) {
+                        Manager::GetSingleton()
+                            .OnAutoCalibrationFlatReferenceCaptured(
+                                pending
+                                    .autoCalibrationFlatCaptureRequest,
+                                false,
+                                reason);
+                    } else if (a_action ==
+                               SKEEPendingModelUpdateAction::
+                                   kContinueAutoCalibration) {
+                        Manager::GetSingleton()
+                            .OnAutoCalibrationResolved(
+                                pending
+                                    .autoCalibrationTransaction,
+                                false,
+                                reason);
+                    }
+                });
 #endif
-            }
             return;
         }
 
         auto* bodyMorph = SKEEIntegration::GetSingleton().m_bodyMorph;
         bodyMorph->UpdateModelWeight(actor);
+        bool modelUpdated = false;
         if (actor->Is3DLoaded()) {
+            modelUpdated = true;
             // UpdateModelWeight is not sufficient for keyed RaceMenu morphs in
             // this load order. Re-apply the vertex diffs directly after the
             // original event/task has unwound.
@@ -222,19 +248,43 @@ auto SKEEIntegration::QueueModelUpdate(
 #endif
         }
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-        if (pending.refreshCanvasAfterMorph) {
-            CosAdaptive::Clipping::Runtime::GetSingleton()
-                .RefreshMaskPainterAfterMorphUpdate();
-        }
-        if (pending.autoCalibrationTransaction != 0) {
-            CosAdaptive::Clipping::Runtime::GetSingleton()
-                .ContinueDeferredStockingMeshBaseForAutoCalibration(
-                    pending.autoCalibrationTransaction);
-        }
-        if (pending.requestRuntimeAfterMorph) {
-            CosAdaptive::Clipping::Runtime::GetSingleton()
-                .RequestEvaluation("morph_update_complete");
-        }
+        VisitPendingModelUpdateActions(
+            pending,
+            [&](const SKEEPendingModelUpdateAction a_action) {
+                switch (a_action) {
+                case SKEEPendingModelUpdateAction::
+                    kCaptureFlatReference:
+                    if (modelUpdated) {
+                        Manager::GetSingleton()
+                            .OnAutoCalibrationFlatReferenceCaptured(
+                                pending
+                                    .autoCalibrationFlatCaptureRequest);
+                    } else {
+                        Manager::GetSingleton()
+                            .OnAutoCalibrationFlatReferenceCaptured(
+                                pending
+                                    .autoCalibrationFlatCaptureRequest,
+                                false,
+                                "morph_update_not_3d_loaded");
+                    }
+                    break;
+                case SKEEPendingModelUpdateAction::kRefreshCanvas:
+                    CosAdaptive::Clipping::Runtime::GetSingleton()
+                        .RefreshMaskPainterAfterMorphUpdate();
+                    break;
+                case SKEEPendingModelUpdateAction::
+                    kContinueAutoCalibration:
+                    CosAdaptive::Clipping::Runtime::GetSingleton()
+                        .ContinueDeferredStockingMeshBaseForAutoCalibration(
+                            pending.autoCalibrationTransaction);
+                    break;
+                case SKEEPendingModelUpdateAction::
+                    kRequestRuntimeEvaluation:
+                    CosAdaptive::Clipping::Runtime::GetSingleton()
+                        .RequestEvaluation("morph_update_complete");
+                    break;
+                }
+            });
 #endif
     });
     return true;

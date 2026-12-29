@@ -83,6 +83,9 @@ struct ClippingTuning {
 struct ShapeFitTuning {
     bool enabled = true;
     int strength = kUnknownShoeShapeFitStrengthDefault;
+
+    [[nodiscard]] bool operator==(
+        const ShapeFitTuning&) const = default;
 };
 
 struct BarefootAngle {
@@ -348,6 +351,10 @@ public:
     void RegisterCurrent();
     void AutoFitCurrent(int a_strength);
     void AutoCalibrateCurrent();
+    void OnAutoCalibrationFlatReferenceCaptured(
+        std::uint64_t a_requestId,
+        bool a_modelUpdateSucceeded = true,
+        std::string_view a_reason = {});
     void OnAutoCalibrationResolved(
         std::uint64_t a_transactionId,
         bool a_succeeded,
@@ -390,16 +397,27 @@ private:
     struct PendingCalibrationHeight {
         std::string profileId;
         std::string shoeKey;
+        std::string stockingKey;
         std::unordered_map<std::string, float> channels;
         std::optional<float> heelElevation;
         std::optional<ShoeOverride> previousOverride;
         std::vector<MorphValue> previousAppliedChannels;
+        std::vector<MorphValue> temporaryAppliedChannels;
         bool restoreShapeFitSettings = false;
         bool previousShapeFitExperiment = false;
         bool previousClippingShapeFit = false;
         bool hadPreviousShapeFitTuning = false;
         std::optional<ShapeFitTuning> previousShapeFitTuning;
+        ShapeFitTuning temporaryShapeFitTuning{};
+        bool temporaryShapeFitExperiment = false;
+        bool temporaryClippingShapeFit = false;
+        std::uint64_t sessionId = 0;
         std::uint64_t transactionId = 0;
+        std::uint64_t flatReferenceCaptureRequest = 0;
+        float flatReferenceNoheel = 0.0F;
+        std::uint64_t appliedChannelOwnerToken = 0;
+        bool flatReferenceCaptureQueued = false;
+        bool deferredGeometryRolledBack = false;
     };
 
     void EvaluatePlayer(
@@ -449,6 +467,22 @@ private:
         std::string_view a_reason);
     [[nodiscard]] auto RollbackPendingCalibrationBeforeMeshRefresh()
         -> bool;
+    [[nodiscard]] auto
+    SettlePendingCalibrationForTargetChange() -> bool;
+    void DetachExplicitlyPersistedPendingDataLocked(
+        std::string_view a_profileId,
+        std::string_view a_shoeKey,
+        std::string_view a_stockingKey,
+        bool a_overridePersisted,
+        bool a_shapeFitTuningPersisted);
+    [[nodiscard]] static auto PendingMatchesEquipment(
+        const PendingCalibrationHeight& a_pending,
+        std::string_view a_profileId,
+        std::string_view a_shoeKey,
+        std::string_view a_stockingKey) -> bool;
+    [[nodiscard]] static auto PendingMatchesTransaction(
+        const PendingCalibrationHeight& a_pending,
+        const PendingCalibrationHeight& a_expected) -> bool;
     [[nodiscard]] auto NormalMorphWritesAllowed() const -> bool;
     void ClearPreviewStateLocked();
     void ClearPreviewLocked();
@@ -460,7 +494,11 @@ private:
         MorphWritePolicy::Intent a_intent =
             MorphWritePolicy::Intent::kNormal,
         bool a_requestRuntimeEvaluation = true,
-        bool a_reapplySavedShapeFitAfterMorph = false);
+        bool a_reapplySavedShapeFitAfterMorph = false,
+        bool a_preserveUnlistedApplied = false,
+        std::uint64_t a_ownershipToken = 0,
+        MorphWritePolicy::CommitOutcome*
+            a_outcome = nullptr);
 
     mutable std::mutex m_mutex;
     Snapshot m_snapshot;
@@ -483,6 +521,9 @@ private:
     RuntimePolicy::Decision m_runtimePolicy;
     PreviewScope::Slot m_preview;
     std::unordered_map<std::string, float> m_lastApplied;
+    std::unordered_map<std::string, std::uint64_t>
+        m_appliedChannelOwner;
+    std::uint64_t m_morphOwnershipSequence = 0;
     std::unordered_map<std::string, AppliedChannelLedgerEntry> m_appliedChannelLedger;
     std::unordered_map<std::string, std::size_t> m_shoeMorphAssetCounts;
     std::atomic_bool m_applyPending{false};

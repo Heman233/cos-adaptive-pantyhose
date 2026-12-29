@@ -300,6 +300,12 @@ Runtime behavior:
   Repeated calibration therefore does not compound the previous foot-fit result.
   Height and foot-fit data are written only by the manual save action; switching
   shoes before saving restores the previous saved height.
+- When a stocking has no cached flat reference, auto calibration first moves
+  the managed channels to the Profile's valid flat NoHeel endpoint, waits for
+  SKEE ApplyBodyMorphs, captures the flat reference, restores the pre-capture
+  channels, and then enters the calculation above. An out-of-range Profile,
+  untrusted geometry, or failed reference capture still stops safely without
+  removing saved overrides.
 - "Refresh hosiery mesh" also works while barefoot when the current hosiery has
   a verified profile. If auto calibration is still unresolved, refresh first
   cancels that unsaved calibration and restores the previous height and override

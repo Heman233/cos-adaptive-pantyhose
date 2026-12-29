@@ -28,6 +28,7 @@ using CosAdaptive::Clipping::StockingMeshRefreshShapeStatus;
 using CosAdaptive::Clipping::TopologySignature;
 using CosAdaptive::Clipping::Vec3;
 using CosAdaptive::Clipping::HasTrustedStockingMeshBaseline;
+using CosAdaptive::Clipping::NeedsFlatReferenceCaptureForAutoCalibration;
 using CosAdaptive::ShapeFit::ApplyLocalShapeFitConstraints;
 using CosAdaptive::ShapeFit::PlanBoundShapeFit;
 using CosAdaptive::ShapeFit::PlanReferenceShapeTransfer;
@@ -39,6 +40,8 @@ using CosAdaptive::ShapeFit::ShapeFitStatus;
 using CosAdaptive::ShapeFit::StabilizeReferenceShapeFitDisplacement;
 using CosAdaptive::ShapeFit::WeightedFootView;
 using CosAdaptive::SKEEPendingModelUpdate;
+using CosAdaptive::SKEEPendingModelUpdateAction;
+using CosAdaptive::VisitPendingModelUpdateActions;
 
 namespace ShapeFit = CosAdaptive::ShapeFit;
 
@@ -1505,6 +1508,71 @@ namespace
 			"all missing or untrusted Shapes must fail the global preflight");
 	}
 
+	void TestFlatCaptureOnlyRepairsMissingReferenceBaseline()
+	{
+		const std::array missingOnly{
+			StockingMeshRefreshShape{
+				"missing-reference",
+				StockingMeshRefreshShapeStatus::skipped,
+				"flat_reference_missing"
+			},
+			StockingMeshRefreshShape{
+				"untrusted",
+				StockingMeshRefreshShapeStatus::skipped,
+				"input_source_untrusted:replaced_unverified"
+			}
+		};
+		Require(
+			NeedsFlatReferenceCaptureForAutoCalibration(
+				missingOnly),
+			"a missing flat reference should schedule one preflight capture");
+
+		const std::array bindingMismatch{
+			StockingMeshRefreshShape{
+				"mismatch",
+				StockingMeshRefreshShapeStatus::skipped,
+				"flat_reference_binding_mismatch"
+			}
+		};
+		Require(
+			NeedsFlatReferenceCaptureForAutoCalibration(
+				bindingMismatch),
+			"a binding mismatch should allow recapturing the same verified Shape");
+
+		const std::array partial{
+			StockingMeshRefreshShape{
+				"trusted",
+				StockingMeshRefreshShapeStatus::trusted,
+				{}
+			},
+			StockingMeshRefreshShape{
+				"missing",
+				StockingMeshRefreshShapeStatus::skipped,
+				"flat_reference_missing"
+			}
+		};
+		Require(
+			!NeedsFlatReferenceCaptureForAutoCalibration(partial),
+			"a usable trusted Shape must keep the existing per-Shape path");
+
+		const std::array untrustedOnly{
+			StockingMeshRefreshShape{
+				"untrusted",
+				StockingMeshRefreshShapeStatus::skipped,
+				"input_source_untrusted:replaced_unverified"
+			},
+			StockingMeshRefreshShape{
+				"topology",
+				StockingMeshRefreshShapeStatus::skipped,
+				"foot_reference_topology_invalid"
+			}
+		};
+		Require(
+			!NeedsFlatReferenceCaptureForAutoCalibration(
+				untrustedOnly),
+			"flat capture must not bypass untrusted or invalid topology inputs");
+	}
+
 	void TestPlannerOutputPassesProductionValidationWithShoeContext()
 	{
 		auto current = Triangle(0.30F);
@@ -1791,21 +1859,63 @@ namespace
 	void TestPendingModelUpdateActionsMerge()
 	{
 		SKEEPendingModelUpdate pending;
-		pending.Merge(true, false, 5);
-		pending.Merge(false, true, 0, true);
+		pending.Merge(true, false, 5, false, 11);
+		pending.Merge(false, true, 0, true, 13);
 		Require(
 			pending.refreshCanvasAfterMorph &&
 				pending.requestRuntimeAfterMorph &&
 				pending.reapplySavedShapeFitAfterMorph &&
-				pending.autoCalibrationTransaction == 5,
+				pending.autoCalibrationTransaction == 5 &&
+				pending.autoCalibrationFlatCaptureRequest == 13,
 			"coalesced model updates must preserve every pending action");
-		pending.Merge(false, false, 7);
+		pending.Merge(false, false, 7, false, 17);
 		Require(
 			pending.refreshCanvasAfterMorph &&
 				pending.requestRuntimeAfterMorph &&
 				pending.reapplySavedShapeFitAfterMorph &&
-				pending.autoCalibrationTransaction == 7,
+				pending.autoCalibrationTransaction == 7 &&
+				pending.autoCalibrationFlatCaptureRequest == 17,
 			"a later coalesced calibration must carry the latest transaction without losing other actions");
+
+		std::vector<SKEEPendingModelUpdateAction> actions;
+		VisitPendingModelUpdateActions(
+			pending,
+			[&](const SKEEPendingModelUpdateAction a_action) {
+				actions.push_back(a_action);
+			});
+		const std::vector<SKEEPendingModelUpdateAction> expected{
+			SKEEPendingModelUpdateAction::kCaptureFlatReference,
+			SKEEPendingModelUpdateAction::kRefreshCanvas,
+			SKEEPendingModelUpdateAction::kContinueAutoCalibration,
+			SKEEPendingModelUpdateAction::kRequestRuntimeEvaluation,
+		};
+		Require(
+			actions == expected,
+			"a merged SKEE task must execute capture, canvas refresh, transaction continuation, and runtime evaluation exactly once in deterministic order");
+
+		SKEEPendingModelUpdate captureWithRuntime;
+		captureWithRuntime.Merge(
+			false,
+			true,
+			0,
+			false,
+			23);
+		actions.clear();
+		VisitPendingModelUpdateActions(
+			captureWithRuntime,
+			[&](const SKEEPendingModelUpdateAction a_action) {
+				actions.push_back(a_action);
+			});
+		const std::vector<SKEEPendingModelUpdateAction>
+			expectedCaptureWithRuntime{
+				SKEEPendingModelUpdateAction::
+					kCaptureFlatReference,
+				SKEEPendingModelUpdateAction::
+					kRequestRuntimeEvaluation,
+			};
+		Require(
+			actions == expectedCaptureWithRuntime,
+			"a flat-reference capture must not suppress a coalesced ordinary runtime evaluation");
 	}
 
 	void TestOutputValidationWarnsResidualShoeCoverage()
@@ -1894,6 +2004,7 @@ int main()
 	TestOutputValidationRepairsRecoverableConstraints();
 	TestOneUntrustedShapeDoesNotRejectTrustedShape();
 	TestTrustedBaselineShapesRemainIndependent();
+	TestFlatCaptureOnlyRepairsMissingReferenceBaseline();
 	TestPlannerOutputPassesProductionValidationWithShoeContext();
 	TestDeferredStockingRefreshKeepsPerShapeRollbackIdentity();
 	TestPendingModelUpdateActionsMerge();

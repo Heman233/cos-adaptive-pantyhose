@@ -141,6 +141,12 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("SaveSettingsLocked()", block)
         self.assertIn("skee.SetAbsolute(*player, name, 0.0F)", block)
         self.assertIn("skee.QueueModelUpdate(*player)", block)
+        self.assertIn("finalModelUpdateQueued", block)
+        self.assertIn(
+            "status.safe_uninstall.model_update_failed",
+            block,
+        )
+        self.assertIn("m_appliedChannelOwner.clear()", block)
         self.assertIn('Localization::Tr("activity.safe_uninstall_aborted")', block)
         self.assertIn("MorphWritePolicy::Intent::kSafeCleanup", source)
         self.assertIn("MorphWritePolicy::ExecuteChannelCommit", source)
@@ -203,7 +209,7 @@ class UiRegressionTests(unittest.TestCase):
         self.assertIn("snapshot.manualCalibrationRequired = manualCalibrationRequired", source)
         self.assertIn("resolution.source == \"manual_required\"", source)
         self.assertIn(
-            "GetNamespacedMorphValue(a_player, channel.name)",
+            "GetNamespacedMorphValue(",
             source,
         )
         self.assertIn("MorphRead::ReadNamespacedValue", skee)
@@ -480,15 +486,16 @@ class UiRegressionTests(unittest.TestCase):
             "ApplyChannels(",
             "MorphWritePolicy::Intent::kNormal",
             "SetMorphPreviewActive(false)",
-            "restoreQueued",
-            'RequestApply("reason.cancel_preview", false)',
+            "activity.preview_cancel_failed",
+            "status.apply.morph_update_failed",
+            "reason.cancel_preview",
         ):
             self.assertIn(required, source)
         self.assertIn("state->restoreChannels", cancel_block)
         self.assertIn("ApplyChannels(", cancel_block)
         self.assertIn("SetMorphPreviewActive(false)", cancel_block)
         self.assertIn(
-            'RequestApply("reason.cancel_preview", false)',
+            "reason.cancel_preview",
             cancel_block,
         )
 

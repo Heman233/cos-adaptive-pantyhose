@@ -365,7 +365,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         ]
         self.assertNotIn("ResetShapeFitSession();", cancel)
         self.assertIn(
-            'RequestApply("reason.cancel_preview", false);',
+            "reason.cancel_preview",
             cancel,
         )
         self.assertIn(
@@ -374,10 +374,10 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             cancel,
         )
         self.assertIn("SetMorphPreviewActive(false);", cancel)
-        self.assertLess(
-            cancel.index("if (!restoreQueued)"),
-            cancel.index("SetMorphPreviewActive(false);"),
-            "menu close must disarm an activated slider even without Preview state",
+        self.assertIn(
+            "activity.preview_cancel_failed",
+            cancel,
+            "preview cancellation must report rollback failure",
         )
         channels = source[
             source.index("auto Manager::ApplyChannels("):
@@ -561,6 +561,53 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         )
         self.assertIn("BipedObjectSlot::kFeet", sink)
         self.assertIn("BipedObjectSlot::kCalves", sink)
+
+    def test_equip_settles_pending_morphs_before_new_evaluation(self) -> None:
+        source = (
+            WORKSPACE / "src" / "CosAdaptive.cpp"
+        ).read_text(encoding="utf-8")
+        equip = source[
+            source.index("void Manager::OnEquip("):
+            source.index("auto Manager::ApplyChannels(")
+        ]
+        self.assertIn(
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            equip,
+        )
+        self.assertNotIn(
+            "DiscardPendingCalibrationHeightLocked();",
+            equip,
+            "equipment changes must not discard a Pending before Morph settlement",
+        )
+        self.assertIn("MarkPreviewSnapshotStaleLocked();", equip)
+        self.assertIn("RequestApply(", equip)
+
+        rollback = source[
+            source.index(
+                "auto Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+            ):
+            source.index(
+                "void Manager::MarkPreviewSnapshotStaleLocked()",
+                source.index(
+                    "auto Manager::RollbackPendingCalibrationBeforeMeshRefresh()"
+                ),
+            )
+        ]
+        for required in (
+            "PendingMatchesTransaction(",
+            "DecideChannelRestore(",
+            "m_appliedChannelOwner",
+            "temporaryAppliedChannels",
+            "appliedChannelOwnerToken",
+            "CanRestoreMissingEntry(",
+            "CanRestoreOwnedValue(",
+        ):
+            self.assertIn(required, rollback)
+        self.assertLess(
+            rollback.index("DecideChannelRestore("),
+            rollback.index("m_pendingCalibrationHeight.reset()"),
+            "actual per-channel ownership must be settled before Pending is cleared",
+        )
 
     def test_persisted_shape_fit_results_are_reused_safely_per_shoe(self) -> None:
         runtime = (
@@ -946,10 +993,8 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             source.index("snapshot.rows = BuildRows", source.index("void Manager::EvaluatePlayer("))
         ]
         self.assertIn(
-            "ApplyChannels(\n"
-            "                a_player,\n"
-            "                snapshot.channels,\n"
-            "                false,",
+            "std::optional<MorphWritePolicy::CommitOutcome>\n"
+            "        morphApplyFailure;",
             evaluate,
         )
         self.assertIn(
@@ -2463,7 +2508,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertNotIn("&normals", refresh_apply)
         auto_calibrate = manager[
             manager.index("void Manager::AutoCalibrateCurrent()"):
-            manager.index("void Manager::OnAutoCalibrationResolved(", manager.index("void Manager::AutoCalibrateCurrent()"))
+            manager.index("void Manager::OnAutoCalibrationFlatReferenceCaptured(", manager.index("void Manager::AutoCalibrateCurrent()"))
         ]
         self.assertIn(
             'RefreshCurrentStockingMesh(\n'
@@ -2520,11 +2565,18 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             auto_calibrate,
             "Automatic calibration must activate only after SKEE completes the queued Morph update",
         )
-        self.assertIn("skee.QueueModelUpdate(", auto_calibrate)
-        self.assertLess(
-            auto_calibrate.index("ApplyChannels("),
-            auto_calibrate.index("skee.QueueModelUpdate("),
+        deferred_at = auto_calibrate.index(
+            "StockingMeshBaseCommitMode::deferred"
         )
+        final_apply_at = auto_calibrate.index(
+            "ApplyChannels(",
+            deferred_at,
+        )
+        final_model_update_at = auto_calibrate.index(
+            "skee.QueueModelUpdate(",
+            final_apply_at,
+        )
+        self.assertLess(final_apply_at, final_model_update_at)
         self.assertIn(
             "ContinueDeferredStockingMeshBaseForAutoCalibration(",
             runtime,
@@ -2544,12 +2596,7 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             continue_block.index("ActivateDeferredStockingMeshBase("),
             continue_block.index("RequestShapeFitCalibration("),
         )
-        self.assertLess(
-            auto_calibrate.index(
-                "StockingMeshBaseCommitMode::deferred"
-            ),
-            auto_calibrate.index("ApplyChannels("),
-        )
+        self.assertLess(deferred_at, final_apply_at)
         manual_refresh = manager[
             manager.index("void Manager::RefreshStockingMesh()"):
             manager.index("void Manager::SetSetting(")
@@ -2593,9 +2640,15 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "m_pendingCalibrationHeight",
             "pending.previousOverride",
             "pending.previousAppliedChannels",
-            "pending.previousShapeFitExperiment",
-            "pending.previousShapeFitTuning",
-            "m_overrides[*scopedKey] = *pending.previousOverride;",
+            "temporaryAppliedChannels",
+            "temporaryShapeFitExperiment",
+            "temporaryShapeFitTuning",
+            "CanRestoreMissingEntry(",
+            "CanRestoreOwnedValue(",
+            "DecideChannelRestore(",
+            "m_appliedChannelOwner",
+            "PendingCalibrationRestore::BuildSnapshotPlan(",
+            "PendingCalibrationRestore::CanCommitPendingRestore(",
             "ApplyChannels(",
             "SetFootReferenceState(",
             "SaveSettingsLocked()",
@@ -2603,11 +2656,30 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             "RollbackDeferredStockingMeshBase(",
         ):
             self.assertIn(required, rollback)
+        self.assertIn(
+            "if (settingsRestored && currentPlan.restoreSnapshot)",
+            rollback,
+        )
+        snapshot_restore = rollback[
+            rollback.index(
+                "if (settingsRestored && currentPlan.restoreSnapshot)"
+            ):
+            rollback.index(
+                "PendingCalibrationRestore::CanCommitPendingRestore("
+            )
+        ]
+        self.assertIn("m_snapshot.channels", snapshot_restore)
+        self.assertIn("m_snapshot.currentNoheel", snapshot_restore)
         self.assertLess(
             rollback.index(
                 "RollbackDeferredStockingMeshBase("
             ),
             rollback.index("ApplyChannels("),
+        )
+        self.assertLess(
+            rollback.index("ApplyChannels("),
+            rollback.index("m_pendingCalibrationHeight.reset()"),
+            "model-update enqueue failure must keep Pending for a safe retry",
         )
         resolved = manager[
             manager.index("void Manager::OnAutoCalibrationResolved("):
@@ -2617,12 +2689,11 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             )
         ]
         for required in (
-            "pending.previousShapeFitExperiment",
-            "pending.previousShapeFitTuning",
-            "SaveSettingsLocked()",
-            "SaveShapeFitTuningLocked()",
             "CommitDeferredStockingMeshBase(",
             "RollbackDeferredStockingMeshBase(",
+            "RollbackPendingCalibrationBeforeMeshRefresh()",
+            "PendingCalibrationRestore::EquipmentIdentityMatches(",
+            "deferredGeometryRolledBack = true",
         ):
             self.assertIn(required, resolved)
         self.assertLess(
@@ -2630,6 +2701,15 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
             resolved.index(
                 "m_pendingCalibrationHeight->transactionId = 0"
             ),
+        )
+        self.assertLess(
+            resolved.index(
+                "deferredGeometryRolledBack = true"
+            ),
+            resolved.index(
+                "RollbackPendingCalibrationBeforeMeshRefresh()"
+            ),
+            "deferred geometry rollback must complete before shared channel restore",
         )
         for failure_marker in (
             "auto_calibrate_commit_failed",

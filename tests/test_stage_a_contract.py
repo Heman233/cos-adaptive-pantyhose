@@ -95,7 +95,54 @@ class StageAChannelTests(unittest.TestCase):
         self.assertIn("for (const auto& channel : a_channels)", apply_body)
         self.assertIn("for (const auto& [name, _] : m_lastApplied)", apply_body)
         self.assertEqual(apply_body.count("QueueModelUpdate"), 1)
-        self.assertIn("m_lastApplied = std::move(targets)", apply_body)
+        self.assertIn("[&]() -> bool", apply_body)
+        self.assertIn(
+            "m_lastApplied =\n"
+            "                        std::move(targets)",
+            apply_body,
+        )
+        self.assertIn(
+            "a_ownershipToken != 0 ?",
+            apply_body,
+            "an explicit capture or rollback token must claim an unchanged managed channel",
+        )
+        queue_at = apply_body.index(
+            "if (!skee.QueueModelUpdate("
+        )
+        self.assertLess(
+            apply_body.index("return false;", queue_at),
+            apply_body.index(
+                "m_lastApplied =",
+                queue_at,
+            ),
+            "failed model-update enqueue must not commit m_lastApplied",
+        )
+
+        evaluate_start = source.index("void Manager::EvaluatePlayer")
+        evaluate_body = source[
+            evaluate_start:
+            source.index("void Manager::AppendActivity", evaluate_start)
+        ]
+        self.assertIn(
+            "std::optional<MorphWritePolicy::CommitOutcome>",
+            evaluate_body,
+        )
+        self.assertIn("&outcome", evaluate_body)
+        self.assertIn(
+            "MorphWritePolicy::DescribeCommitFailure(",
+            evaluate_body,
+        )
+        presentation_at = evaluate_body.index(
+            "MorphWritePolicy::DescribeCommitFailure("
+        )
+        self.assertLess(
+            presentation_at,
+            evaluate_body.index(
+                "presentation.appendRuntimeSuffix",
+                presentation_at,
+            ),
+            "candidate-runtime status must be composed after the CommitOutcome text",
+        )
 
         uninstall_body = source[
             source.index("void Manager::SafeUninstall()") :

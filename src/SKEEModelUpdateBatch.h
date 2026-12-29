@@ -22,18 +22,28 @@
 
 namespace CosAdaptive {
 
+enum class SKEEPendingModelUpdateAction
+{
+    kCaptureFlatReference,
+    kRefreshCanvas,
+    kContinueAutoCalibration,
+    kRequestRuntimeEvaluation,
+};
+
 struct SKEEPendingModelUpdate
 {
     bool refreshCanvasAfterMorph{};
     bool requestRuntimeAfterMorph{};
     bool reapplySavedShapeFitAfterMorph{};
     std::uint64_t autoCalibrationTransaction{};
+    std::uint64_t autoCalibrationFlatCaptureRequest{};
 
     void Merge(
         const bool a_refreshCanvasAfterMorph,
         const bool a_requestRuntimeAfterMorph,
         const std::uint64_t a_autoCalibrationTransaction,
-        const bool a_reapplySavedShapeFitAfterMorph = false) noexcept
+        const bool a_reapplySavedShapeFitAfterMorph = false,
+        const std::uint64_t a_autoCalibrationFlatCaptureRequest = 0) noexcept
     {
         refreshCanvasAfterMorph =
             refreshCanvasAfterMorph || a_refreshCanvasAfterMorph;
@@ -47,7 +57,43 @@ struct SKEEPendingModelUpdate
             autoCalibrationTransaction =
                 a_autoCalibrationTransaction;
         }
+        if (a_autoCalibrationFlatCaptureRequest != 0)
+        {
+            autoCalibrationFlatCaptureRequest =
+                a_autoCalibrationFlatCaptureRequest;
+        }
     }
 };
+
+template <class Handler>
+void VisitPendingModelUpdateActions(
+    const SKEEPendingModelUpdate& a_pending,
+    Handler&& a_handler)
+{
+    if (a_pending.autoCalibrationFlatCaptureRequest != 0)
+    {
+        a_handler(
+            SKEEPendingModelUpdateAction::
+                kCaptureFlatReference);
+    }
+    if (a_pending.refreshCanvasAfterMorph)
+    {
+        a_handler(
+            SKEEPendingModelUpdateAction::
+                kRefreshCanvas);
+    }
+    if (a_pending.autoCalibrationTransaction != 0)
+    {
+        a_handler(
+            SKEEPendingModelUpdateAction::
+                kContinueAutoCalibration);
+    }
+    if (a_pending.requestRuntimeAfterMorph)
+    {
+        a_handler(
+            SKEEPendingModelUpdateAction::
+                kRequestRuntimeEvaluation);
+    }
+}
 
 }  // namespace CosAdaptive

@@ -12,6 +12,8 @@
 
 #include "RuntimePolicy.h"
 
+#include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace CosAdaptive::MorphWritePolicy {
@@ -24,8 +26,44 @@ enum class Intent {
 enum class CommitOutcome {
     kBlocked,
     kLedgerFailed,
+    kModelUpdateFailed,
     kCommitted,
 };
+
+struct CommitFailurePresentation {
+    std::string_view statusKey;
+    bool appendRuntimeSuffix{};
+};
+
+[[nodiscard]] constexpr auto DescribeCommitFailure(
+    const CommitOutcome a_outcome,
+    const RuntimePolicy::SupportTier a_tier) noexcept
+    -> CommitFailurePresentation
+{
+    const bool appendRuntimeSuffix =
+        a_tier == RuntimePolicy::SupportTier::
+                      kCandidateInitOnly;
+    switch (a_outcome) {
+    case CommitOutcome::kBlocked:
+        return {
+            "status.apply.morph_write_blocked",
+            appendRuntimeSuffix
+        };
+    case CommitOutcome::kLedgerFailed:
+        return {
+            "status.ledger_write_failed",
+            false
+        };
+    case CommitOutcome::kModelUpdateFailed:
+        return {
+            "status.apply.morph_update_failed",
+            false
+        };
+    case CommitOutcome::kCommitted:
+        return {};
+    }
+    return {};
+}
 
 enum class SafeCleanupOutcome {
     kBlocked,
@@ -59,8 +97,18 @@ auto ExecuteChannelCommit(const RuntimePolicy::Decision& a_decision,
     if (!std::forward<LedgerWriter>(a_ledgerWriter)()) {
         return CommitOutcome::kLedgerFailed;
     }
-    std::forward<MorphWriter>(a_morphWriter)();
-    return CommitOutcome::kCommitted;
+    if constexpr (std::is_same_v<
+                      std::remove_cvref_t<
+                          decltype(std::forward<MorphWriter>(
+                              a_morphWriter)())>,
+                      bool>) {
+        return std::forward<MorphWriter>(a_morphWriter)() ?
+                   CommitOutcome::kCommitted :
+                   CommitOutcome::kModelUpdateFailed;
+    } else {
+        std::forward<MorphWriter>(a_morphWriter)();
+        return CommitOutcome::kCommitted;
+    }
 }
 
 template <class PendingWriter, class CleanupWriter>
