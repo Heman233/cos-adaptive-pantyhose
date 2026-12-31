@@ -49,6 +49,7 @@ set(COS_PROJECT_CPP_SOURCES
     src/Localization.cpp
     src/Menu.cpp
     src/MenuFrameworkCompatibility.cpp
+    src/NpcSupport.cpp
     src/SKEEIntegration.cpp
 )
 set(COS_PROJECT_HEADERS
@@ -58,6 +59,7 @@ set(COS_PROJECT_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Menu.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/MenuFrameworkCompatibility.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/MorphRead.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/NpcSupport.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/OverrideScope.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/RuntimePolicy.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/SKEEIntegration.h"

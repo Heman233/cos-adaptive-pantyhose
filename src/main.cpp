@@ -20,6 +20,7 @@
 
 #include "CosAdaptive.h"
 #include "Menu.h"
+#include "NpcSupport.h"
 #include "RuntimePolicy.h"
 #include "SKEEIntegration.h"
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
@@ -96,6 +97,7 @@ void RegisterGameplayEvents()
 
     holder->AddEventSink<RE::TESEquipEvent>(&EquipSink::GetSingleton());
     logger::info("TESEquipEvent sink registered");
+    CosAdaptive::NpcAdaptation::Register();
 }
 
 void OnMessage(SKSE::MessagingInterface::Message* a_message)
@@ -127,6 +129,8 @@ void OnMessage(SKSE::MessagingInterface::Message* a_message)
             const bool success = a_message->data != nullptr;
             logger::info("PostLoadGame: success={}", success);
             manager.OnPostLoadGame(success);
+            CosAdaptive::NpcAdaptation::Service::GetSingleton()
+                .OnPostLoadGame(success);
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
             if (success) {
                 CosAdaptive::Clipping::Runtime::GetSingleton()
@@ -140,6 +144,8 @@ void OnMessage(SKSE::MessagingInterface::Message* a_message)
         case SKSE::MessagingInterface::kNewGame:
             logger::info("NewGame: scheduling profile evaluation");
             manager.OnNewGame();
+            CosAdaptive::NpcAdaptation::Service::GetSingleton()
+                .OnNewGame();
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
             CosAdaptive::Clipping::Runtime::GetSingleton().RequestEvaluation("new_game");
 #endif

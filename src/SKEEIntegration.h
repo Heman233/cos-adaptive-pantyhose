@@ -47,6 +47,8 @@ public:
     [[nodiscard]] auto IsAvailable() const noexcept -> bool;
 
     void SetAbsolute(RE::Actor& a_actor, std::string_view a_morphName, float a_value);
+    // Removes only this plugin's namespace key; known legacy-provider keys stay untouched.
+    void ClearOwnNamespace(RE::Actor& a_actor, std::string_view a_morphName);
     [[nodiscard]] auto GetNamespacedMorphValue(RE::Actor& a_actor,
                                                std::string_view a_morphName) const
         -> std::optional<float>;
@@ -66,6 +68,8 @@ public:
         std::uint64_t a_autoCalibrationTransaction = 0,
         bool a_reapplySavedShapeFitAfterMorph = false,
         std::uint64_t a_autoCalibrationFlatCaptureRequest = 0);
+    // NPC callers never trigger player-only Shape Fit, canvas, or calibration callbacks.
+    [[nodiscard]] bool QueueNpcModelUpdate(RE::Actor& a_actor);
 
 private:
     IBodyMorphInterface* m_bodyMorph = nullptr;

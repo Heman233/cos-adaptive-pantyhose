@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$BuildDir,
 
-    [string]$ExperimentLabel = 'exact-reference-shape-fit-v2'
+    [string]$ExperimentLabel = 'exact-reference-shape-fit-v2',
+
+    [string]$ReadmePath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -189,6 +191,15 @@ $settings = [regex]::Replace(
     $settings,
     '(?m)^([ \t]*DebugLogging[ \t]*=[ \t]*)[^\r\n]*',
     '${1}true')
+foreach ($entry in @(
+    @{ Key = 'EnableNpcAdaptation'; Value = 'false' },
+    @{ Key = 'NpcWorkbenchHotkey'; Value = '0' }
+)) {
+    $settings = [regex]::Replace(
+        $settings,
+        "(?m)^([ \t]*$($entry.Key)[ \t]*=[ \t]*)[^\r\n]*",
+        "`${1}$($entry.Value)")
+}
 $settings = [regex]::Replace(
     $settings,
     '(?m)^([ \t]*Language[ \t]*=[ \t]*)[^\r\n]*',
@@ -413,6 +424,14 @@ If the game crashes or the appearance becomes unsafe:
     (Join-Path $distDir 'EXPERIMENTAL-README.txt'),
     $readme,
     [Text.UTF8Encoding]::new($false))
+if (-not [string]::IsNullOrWhiteSpace($ReadmePath)) {
+    $resolvedReadme = (Resolve-Path -LiteralPath $ReadmePath -ErrorAction Stop).Path
+    $readme = [IO.File]::ReadAllText($resolvedReadme, [Text.Encoding]::UTF8)
+    [IO.File]::WriteAllText(
+        (Join-Path $distDir 'EXPERIMENTAL-README.txt'),
+        $readme,
+        [Text.UTF8Encoding]::new($false))
+}
 
 $files = @(
     Get-ChildItem -LiteralPath $distDir -Recurse -File |

@@ -141,6 +141,16 @@ void SKEEIntegration::SetAbsolute(RE::Actor& a_actor, std::string_view a_morphNa
             (morphName == "NoHeel" ? 2U : 1U));
 }
 
+void SKEEIntegration::ClearOwnNamespace(
+    RE::Actor& a_actor, const std::string_view a_morphName)
+{
+    if (m_bodyMorph == nullptr || a_morphName.empty()) {
+        return;
+    }
+    const std::string morphName{a_morphName};
+    m_bodyMorph->ClearMorph(&a_actor, morphName.c_str(), kNamespaceKey);
+}
+
 auto SKEEIntegration::GetNamespacedMorphValue(RE::Actor& a_actor,
                                               std::string_view a_morphName) const
     -> std::optional<float>
@@ -213,6 +223,7 @@ auto SKEEIntegration::QueueModelUpdate(
         }
 
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
+        const bool playerActor = actor != nullptr && actor->IsPlayerRef();
         if (actor == nullptr || SKEEIntegration::GetSingleton().m_bodyMorph == nullptr) {
 #ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
             CosAdaptive::AutoFitDiagnostics::Event(
@@ -224,6 +235,7 @@ auto SKEEIntegration::QueueModelUpdate(
                 actor == nullptr ?
                     "morph_update_actor_unavailable" :
                     "morph_update_skee_unavailable";
+            if (actor == nullptr || playerActor) {
             VisitPendingModelUpdateActions(
                 pending,
                 [&](const SKEEPendingModelUpdateAction a_action) {
@@ -247,6 +259,7 @@ auto SKEEIntegration::QueueModelUpdate(
                                 reason);
                     }
                 });
+            }
 #endif
             return;
         }
@@ -262,12 +275,15 @@ auto SKEEIntegration::QueueModelUpdate(
             bodyMorph->ApplyBodyMorphs(actor, false);
             logger::debug("[SKEE] ApplyBodyMorphs actor={:08X}", actorID);
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
-            CosAdaptive::Clipping::Runtime::GetSingleton()
-                .NotifyKnownMorphModelUpdateCompleted(
-                    pending.reapplySavedShapeFitAfterMorph);
+            if (playerActor) {
+                CosAdaptive::Clipping::Runtime::GetSingleton()
+                    .NotifyKnownMorphModelUpdateCompleted(
+                        pending.reapplySavedShapeFitAfterMorph);
+            }
 #endif
         }
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
+        if (playerActor) {
         VisitPendingModelUpdateActions(
             pending,
             [&](const SKEEPendingModelUpdateAction a_action) {
@@ -305,6 +321,7 @@ auto SKEEIntegration::QueueModelUpdate(
                     break;
                 }
             });
+        }
 #endif
 #ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
         CosAdaptive::AutoFitDiagnostics::Event(
@@ -313,6 +330,11 @@ auto SKEEIntegration::QueueModelUpdate(
 #endif
     });
     return true;
+}
+
+auto SKEEIntegration::QueueNpcModelUpdate(RE::Actor& a_actor) -> bool
+{
+    return QueueModelUpdate(a_actor, false, false, 0, false, 0);
 }
 
 }  // namespace CosAdaptive

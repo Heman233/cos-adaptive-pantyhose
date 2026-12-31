@@ -112,6 +112,8 @@ struct Settings {
     std::string language = "en";
     std::string preferredProfile;
     UnknownShoeStrategy unknownShoeStrategy = UnknownShoeStrategy::kManualRequired;
+    bool npcAdaptation = false;
+    std::uint32_t npcWorkbenchHotkey = 0;
 };
 
 enum class SettingId {
@@ -124,6 +126,7 @@ enum class SettingId {
     kLanguage,
     kPreferredProfile,
     kUnknownShoeStrategy,
+    kNpcAdaptation,
 };
 
 struct MorphPoint {
@@ -187,6 +190,28 @@ struct MorphValue {
     float max = 2.0F;
     float value = 0.0F;
     bool managed = false;
+};
+
+struct NpcMorphPlan {
+    bool profileMatched = false;
+    bool profileVerified = false;
+    bool manualRequired = false;
+    bool keepExisting = false;
+    bool applyChannels = false;
+    bool hasShoe = false;
+    std::string profileId;
+    std::string profileName;
+    std::string stockingKey;
+    std::string stockingName;
+    std::string shoeKey;
+    std::string shoeName;
+    std::string shoeEditorId;
+    std::string source;
+    std::string status;
+    std::string reason;
+    float heelElevation = 0.0F;
+    std::vector<MorphValue> channels;
+    std::vector<MorphValue> profileChannels;
 };
 
 struct AppliedChannelLedgerEntry {
@@ -384,6 +409,15 @@ public:
     void SetLanguage(std::string_view a_language);
     void SetPreferredProfile(std::string_view a_profileId);
     void SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy);
+    void SetNpcWorkbenchHotkey(std::uint32_t a_key);
+    [[nodiscard]] auto BuildNpcMorphPlan(RE::Actor& a_actor) const -> NpcMorphPlan;
+    [[nodiscard]] auto SaveNpcSharedOverride(
+        RE::Actor& a_actor,
+        const NpcMorphPlan& a_expected,
+        const std::unordered_map<std::string, float>& a_channels,
+        std::string& a_errorKey) -> bool;
+    [[nodiscard]] auto GetManagedMorphNames() const -> std::vector<std::string>;
+    [[nodiscard]] auto GetSharedDataRevision() const -> std::uint64_t;
     void ReloadProfiles();
     void SafeUninstall();
     void ResumeAutomaticAdaptation();
@@ -532,6 +566,7 @@ private:
     std::atomic_uint64_t m_saveRequestSequence{0};
     std::atomic_uint64_t m_saveCompletedSequence{0};
     std::atomic_bool m_saveSucceeded{false};
+    std::atomic_uint64_t m_sharedDataRevision{0};
     bool m_dataValid = false;
     bool m_legacyConflict = false;
     std::string m_conflictProvider;

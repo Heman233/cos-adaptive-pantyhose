@@ -23,6 +23,7 @@
 #include "CosAdaptive.h"
 #include "Localization.h"
 #include "MenuFrameworkCompatibility.h"
+#include "NpcSupport.h"
 
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
 #include "UnknownShoeClipping/ClippingRuntime.h"
@@ -4022,8 +4023,111 @@ void DrawShoeRecordArchive(Manager& a_manager,
     }
 }
 
+void DrawNpcWorkbenchPage(
+    const CosAdaptive::NpcAdaptation::WorkbenchView& a_view)
+{
+    auto& service = CosAdaptive::NpcAdaptation::Service::GetSingleton();
+    const auto title = CosAdaptive::Localization::Format(
+        "npc.workbench.title", a_view.actorName, a_view.actorId);
+    ImGuiMCP::SeparatorText(title.c_str());
+    const auto profileName =
+        a_view.profileName.empty() ? L("common.none") : a_view.profileName;
+    const auto stockingName =
+        a_view.stockingName.empty() ? L("common.none") : a_view.stockingName;
+    const auto shoeName =
+        a_view.shoeName.empty() ? L("common.none") : a_view.shoeName;
+    TextWrappedUnformatted(CosAdaptive::Localization::Format(
+        "npc.workbench.details", profileName, stockingName, shoeName));
+    if (!a_view.status.empty()) {
+        TextWrappedUnformatted(a_view.status);
+    }
+    if (a_view.saveFailed && !a_view.message.empty()) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.55F, 0.35F, 1.0F),
+            "%s",
+            a_view.message.c_str());
+    }
+    TextColoredWrapped(
+        ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+        "%s",
+        L("npc.workbench.shared_warning").c_str());
+
+    if (a_view.profileVerified && !a_view.channels.empty()) {
+        TextDisabledWrapped("%s", L("npc.workbench.slider_help").c_str());
+        ImGuiMCP::BeginDisabled(a_view.savePending);
+        for (const auto& channel : a_view.channels) {
+            ImGuiMCP::TextWrapped("%s", channel.name.c_str());
+            ImGuiMCP::SetNextItemWidth(std::max(
+                260.0F, ImGuiMCP::GetContentRegionAvail().x - 8.0F));
+            float value = channel.value;
+            const auto id = std::format("##npc-channel-{}", channel.name);
+            if (ImGuiMCP::SliderFloat(
+                    id.c_str(),
+                    &value,
+                    channel.minValue,
+                    channel.maxValue,
+                    "%.3f")) {
+                service.PreviewChannel(channel.name, value);
+            }
+        }
+        ImGuiMCP::EndDisabled();
+    } else {
+        TextDisabledWrapped(
+            "%s", L("npc.workbench.no_channels").c_str());
+    }
+
+    if (a_view.savePending) {
+        TextDisabledWrapped("%s", L("npc.workbench.saving").c_str());
+    }
+    ActionFlow actions;
+    const bool canReset =
+        a_view.previewDirty && !a_view.savePending;
+    if (DrawCompactButton(
+            actions,
+            L("npc.workbench.reset"),
+            L("npc.workbench.reset_help"),
+            canReset)) {
+        service.ResetPreview();
+    }
+    const bool canSave =
+        a_view.profileVerified && !a_view.channels.empty() &&
+        !a_view.savePending;
+    if (DrawCompactButton(
+            actions,
+            L("npc.workbench.save"),
+            L("npc.workbench.save_help"),
+            canSave)) {
+        service.RequestSave();
+    }
+    if (DrawCompactButton(
+            actions,
+            L("npc.workbench.close"),
+            L("npc.workbench.close_help"))) {
+        service.RequestClose();
+    }
+}
+
+auto DrawNpcOverlayIfActive() -> bool
+{
+    const auto npcView =
+        CosAdaptive::NpcAdaptation::Service::GetSingleton()
+            .GetWorkbenchView();
+    if (npcView.valid) {
+        DrawNpcWorkbenchPage(npcView);
+        return true;
+    }
+    if (npcView.playerUiSuppressed) {
+        TextWrappedUnformatted(L("npc.workbench.closed"));
+        return true;
+    }
+    return false;
+}
+
 void DrawShoeManagement()
 {
+    if (DrawNpcOverlayIfActive()) {
+        return;
+    }
     auto& manager = Manager::GetSingleton();
     const auto snapshot = manager.GetSnapshot();
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
@@ -4113,6 +4217,9 @@ void DrawShoeManagement()
 
 void DrawStatusAndLog()
 {
+    if (DrawNpcOverlayIfActive()) {
+        return;
+    }
     auto& manager = Manager::GetSingleton();
     PollPendingUiSaves(manager);
     const auto snapshot = manager.GetSnapshot();
@@ -4407,6 +4514,9 @@ void DrawProfiles()
 
 void DrawSettings()
 {
+    if (DrawNpcOverlayIfActive()) {
+        return;
+    }
     auto& manager = Manager::GetSingleton();
     PollPendingUiSaves(manager);
     auto settings = manager.GetSettings();
@@ -4508,8 +4618,52 @@ void DrawSettings()
                    "##debug-logging",
                    settings.debugLogging,
                    SettingId::kDebugLogging);
+        drawToggle("settings.npc_enable",
+                   "##npc-adaptation",
+                   settings.npcAdaptation,
+                   SettingId::kNpcAdaptation);
         ImGuiMCP::EndTable();
     }
+    TextDisabledWrapped("%s", L("settings.npc_help").c_str());
+
+    ImGuiMCP::SeparatorText(L("settings.npc_hotkey_section").c_str());
+    auto& npcService = CosAdaptive::NpcAdaptation::Service::GetSingleton();
+    if (settings.npcWorkbenchHotkey == 0) {
+        TextWrappedUnformatted(L("settings.npc_hotkey_unset"));
+    } else {
+        TextWrappedUnformatted(CosAdaptive::Localization::Format(
+            "settings.npc_hotkey_set", settings.npcWorkbenchHotkey));
+    }
+    if (npcService.IsCapturingHotkey()) {
+        TextColoredWrapped(
+            ImGuiMCP::ImVec4(1.0F, 0.72F, 0.30F, 1.0F),
+            "%s",
+            L("settings.npc_hotkey_capture").c_str());
+        ActionFlow captureActions;
+        if (DrawCompactButton(
+                captureActions,
+                L("settings.npc_hotkey_cancel"),
+                L("settings.npc_hotkey_cancel_help"))) {
+            npcService.CancelHotkeyCapture();
+        }
+    } else {
+        ActionFlow hotkeyActions;
+        if (DrawCompactButton(
+                hotkeyActions,
+                L("settings.npc_hotkey_bind"),
+                L("settings.npc_hotkey_bind_help"))) {
+            npcService.BeginHotkeyCapture();
+        }
+        if (DrawCompactButton(
+                hotkeyActions,
+                L("settings.npc_hotkey_clear"),
+                L("settings.npc_hotkey_clear_help"),
+                settings.npcWorkbenchHotkey != 0)) {
+            manager.SetNpcWorkbenchHotkey(0);
+        }
+    }
+    TextDisabledWrapped(
+        "%s", L("settings.npc_hotkey_only_enabled").c_str());
 
     ImGuiMCP::SeparatorText(L("settings.profiles_section").c_str());
     DrawProfiles();
@@ -4669,6 +4823,7 @@ void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType a_eventType)
 {
     auto& manager = Manager::GetSingleton();
     if (a_eventType == SKSEMenuFramework::Model::EventType::kOpenMenu) {
+        CosAdaptive::NpcAdaptation::Service::GetSingleton().OnMenuOpened();
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         g_clipPainterFailedAutoStartContext.clear();
 #endif
@@ -4676,6 +4831,7 @@ void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType a_eventType)
     }
 
     if (a_eventType == SKSEMenuFramework::Model::EventType::kCloseMenu) {
+        CosAdaptive::NpcAdaptation::Service::GetSingleton().OnMenuClosed();
         manager.CancelPreview();
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         if (g_painter.open &&

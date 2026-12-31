@@ -19,6 +19,7 @@
 #include "pch.h"
 
 #include "CosAdaptive.h"
+#include "NpcSupport.h"
 
 #include "JsonSupport.h"
 #include "Localization.h"
@@ -957,6 +958,16 @@ void Manager::LoadSettings()
         settings.builtInData = ini.GetBoolValue("General", "EnableBuiltInData", true);
         settings.debugLogging = ini.GetBoolValue("General", "DebugLogging", true);
         settings.safeUninstallMode = ini.GetBoolValue("General", "SafeUninstallPending", false);
+        settings.npcAdaptation =
+            ini.GetBoolValue("General", "EnableNpcAdaptation", false);
+        settings.npcWorkbenchHotkey =
+            static_cast<std::uint32_t>(std::clamp<long>(
+                ini.GetLongValue(
+                    "General",
+                    "NpcWorkbenchHotkey",
+                    0),
+                0,
+                255));
         settings.shapeFitExperiment =
             ini.GetBoolValue(
                 "Experimental",
@@ -2092,10 +2103,14 @@ auto Manager::SaveOverridesLocked() -> bool
         root["shoes"].push_back(std::move(item));
     }
 
-    return WriteTextAtomic(
+    const bool saved = WriteTextAtomic(
         ConfigPath(kOverridesFile),
         root.dump(2, ' ', false, json::error_handler_t::replace) + "\n",
         true);
+    if (saved) {
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+    }
+    return saved;
 }
 
 auto Manager::SaveAppliedChannelLedgerLocked() -> bool
@@ -2171,6 +2186,11 @@ auto Manager::SaveSettingsLocked() -> bool
     ini.SetBoolValue("General", "EnableBuiltInData", m_settings.builtInData);
     ini.SetBoolValue("General", "DebugLogging", m_settings.debugLogging);
     ini.SetBoolValue("General", "SafeUninstallPending", m_settings.safeUninstallMode);
+    ini.SetBoolValue("General", "EnableNpcAdaptation", m_settings.npcAdaptation);
+    ini.SetLongValue(
+        "General",
+        "NpcWorkbenchHotkey",
+        static_cast<long>(m_settings.npcWorkbenchHotkey));
     ini.SetBoolValue(
         "Experimental",
         "EnableUnknownShoeClipping",
@@ -2290,7 +2310,12 @@ auto Manager::SaveBarefootAngleLocked() -> bool
     };
     std::string output = root.dump(2);
     output += '\n';
-    return WriteTextAtomic(ConfigPath(kBarefootAngleFile), output, true);
+    const bool saved =
+        WriteTextAtomic(ConfigPath(kBarefootAngleFile), output, true);
+    if (saved) {
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+    }
+    return saved;
 }
 
 auto Manager::GetSnapshot() const -> Snapshot
@@ -2303,6 +2328,613 @@ auto Manager::GetSettings() const -> Settings
 {
     std::scoped_lock lock{m_mutex};
     return m_settings;
+}
+
+auto Manager::GetSharedDataRevision() const -> std::uint64_t
+{
+    return m_sharedDataRevision.load(std::memory_order_relaxed);
+}
+
+auto Manager::GetManagedMorphNames() const -> std::vector<std::string>
+{
+    std::vector<std::string> names;
+    std::unordered_set<std::string> seen;
+    const auto add = [&](std::string_view a_name) {
+        if (a_name.empty()) {
+            return;
+        }
+        auto key = CaseFoldAscii(a_name);
+        if (seen.insert(key).second) {
+            names.emplace_back(a_name);
+        }
+    };
+
+    std::scoped_lock lock{m_mutex};
+    add(kNoHeelMorph);
+    for (const auto& [_, profile] : m_profiles) {
+        for (const auto& channel : profile.channels) {
+            add(channel.name);
+        }
+    }
+    for (const auto& [name, _] : m_lastApplied) {
+        add(name);
+    }
+    for (const auto& [_, entry] : m_appliedChannelLedger) {
+        add(entry.name);
+    }
+    for (const auto& [_, record] : m_overrides) {
+        for (const auto& [name, _] : record.channels) {
+            add(name);
+        }
+    }
+    for (const auto& [_, record] : m_barefootAngles) {
+        for (const auto& [name, _] : record.channels) {
+            add(name);
+        }
+    }
+    return names;
+}
+
+auto Manager::BuildNpcMorphPlan(RE::Actor& a_actor) const -> NpcMorphPlan
+{
+    NpcMorphPlan plan;
+    const auto primaryStockingIdentity = MakeArmorIdentity(
+        a_actor.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kCalves));
+    const auto shoeIdentity = MakeArmorIdentity(
+        a_actor.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet));
+    plan.hasShoe = !shoeIdentity.normalizedKey.empty();
+    plan.shoeKey = shoeIdentity.normalizedKey;
+    plan.shoeName =
+        shoeIdentity.name.empty() ? shoeIdentity.editorId : shoeIdentity.name;
+    plan.shoeEditorId = shoeIdentity.editorId;
+    plan.stockingKey = primaryStockingIdentity.normalizedKey;
+    plan.stockingName = primaryStockingIdentity.name.empty()
+                            ? primaryStockingIdentity.editorId
+                            : primaryStockingIdentity.name;
+
+    Settings settings;
+    std::vector<StockingProfile> profiles;
+    std::optional<ShoeRecord> baseline;
+    std::optional<ShoeOverride> shoeOverride;
+    std::optional<std::unordered_map<std::string, float>> barefootChannels;
+    std::unordered_map<std::string, BarefootAngle> barefootAngles;
+    {
+        std::scoped_lock lock{m_mutex};
+        settings = m_settings;
+        profiles.reserve(m_profiles.size());
+        for (const auto& [_, profile] : m_profiles) {
+            profiles.emplace_back(profile);
+        }
+        if (settings.builtInData && !shoeIdentity.normalizedKey.empty()) {
+            if (const auto iter =
+                    m_baselineShoes.find(shoeIdentity.normalizedKey);
+                iter != m_baselineShoes.end()) {
+                baseline = iter->second;
+            }
+        }
+        barefootAngles = m_barefootAngles;
+    }
+
+    if (settings.safeUninstallMode ||
+        !NormalMorphWritesAllowed()) {
+        plan.keepExisting = true;
+        plan.status = Localization::Tr("npc.status.paused");
+        return plan;
+    }
+
+    const auto currentProfile =
+        ResolveCurrentProfile(a_actor, profiles, settings);
+    if (currentProfile.ambiguous ||
+        currentProfile.profile == nullptr) {
+        plan.keepExisting = currentProfile.ambiguous;
+        plan.status = Localization::Tr(
+            currentProfile.ambiguous ? "npc.status.ambiguous_profile" :
+                                       "npc.status.no_profile");
+        return plan;
+    }
+
+    const auto* profile = currentProfile.profile;
+    plan.profileMatched = true;
+    plan.profileVerified =
+        profile->verificationStatus == "verified";
+    plan.profileId = profile->id;
+    plan.profileName = profile->name;
+    const auto stockingIdentity =
+        currentProfile.matchedStocking.value_or(primaryStockingIdentity);
+    plan.stockingKey = stockingIdentity.normalizedKey;
+    plan.stockingName = stockingIdentity.name.empty()
+                            ? stockingIdentity.editorId
+                            : stockingIdentity.name;
+    if (!plan.profileVerified) {
+        plan.status = Localization::Tr("npc.status.profile_unverified");
+        return plan;
+    }
+
+    if (settings.userOverrides &&
+        !shoeIdentity.normalizedKey.empty()) {
+        std::scoped_lock lock{m_mutex};
+        if (const auto* scoped = OverrideScope::Find(
+                m_overrides, profile->id, shoeIdentity.normalizedKey);
+            scoped != nullptr && scoped->enabled) {
+            shoeOverride = *scoped;
+        }
+    }
+    if (settings.userOverrides &&
+        shoeIdentity.normalizedKey.empty() &&
+        !stockingIdentity.key.empty()) {
+        if (const auto iter = barefootAngles.find(BarefootAngleRecordKey(
+                profile->id, stockingIdentity.key));
+            iter != barefootAngles.end()) {
+            barefootChannels = iter->second.channels;
+        }
+    }
+
+    std::optional<float> heelElevation;
+    std::string source = "unresolved";
+    if (baseline.has_value()) {
+        heelElevation = baseline->heelElevation;
+        source = "formkey";
+    }
+    if (!heelElevation.has_value() &&
+        !shoeIdentity.normalizedKey.empty()) {
+        for (const auto& rule : profile->shoeRules) {
+            if (!rule.normalizedKey.empty() &&
+                rule.normalizedKey == shoeIdentity.normalizedKey) {
+                heelElevation = rule.heelElevation;
+                source = rule.source.empty() ? "formkey" : rule.source;
+                break;
+            }
+        }
+    }
+    if (!heelElevation.has_value() &&
+        !shoeIdentity.assetKeys.empty()) {
+        for (const auto& rule : profile->shoeRules) {
+            const bool matches = std::ranges::any_of(
+                shoeIdentity.assetKeys,
+                [&](const auto& currentAsset) {
+                    return std::ranges::any_of(
+                        rule.assetModels,
+                        [&](const auto& expectedAsset) {
+                            return CaseFoldAscii(currentAsset) ==
+                                   CaseFoldAscii(expectedAsset);
+                        });
+                });
+            if (matches) {
+                heelElevation = rule.heelElevation;
+                source = rule.source.empty() ? "asset" : rule.source;
+                break;
+            }
+        }
+    }
+    if (!heelElevation.has_value() &&
+        (!shoeIdentity.editorId.empty() || !shoeIdentity.name.empty())) {
+        const auto searchText =
+            std::format("{} {}", shoeIdentity.editorId, shoeIdentity.name);
+        for (const auto& rule : profile->keywordRules) {
+            if (HasAnyToken(searchText, {rule.contains})) {
+                heelElevation = rule.heelElevation;
+                source = "keyword";
+                break;
+            }
+        }
+    }
+    if (!heelElevation.has_value() &&
+        !shoeIdentity.normalizedKey.empty()) {
+        switch (settings.unknownShoeStrategy) {
+            case UnknownShoeStrategy::kManualRequired:
+                source = "manual_required";
+                break;
+            case UnknownShoeStrategy::kTreatAsFlat:
+                heelElevation = 0.0F;
+                source = "fallback";
+                break;
+            case UnknownShoeStrategy::kTreatAsHigh:
+                heelElevation = 1.0F;
+                source = "fallback";
+                break;
+            case UnknownShoeStrategy::kPreserveLast:
+                source = "preserve_last";
+                break;
+            default:
+                source = "unresolved_no_write";
+                break;
+        }
+    }
+    if (shoeIdentity.normalizedKey.empty()) {
+        heelElevation = 0.0F;
+        source = "barefoot";
+    }
+
+    bool overrideSuppliesChannels = false;
+    if (shoeOverride.has_value()) {
+        if (shoeOverride->heelElevation.has_value()) {
+            heelElevation = shoeOverride->heelElevation;
+        }
+        overrideSuppliesChannels =
+            !shoeOverride->channels.empty() ||
+            shoeOverride->heelElevation.has_value();
+        if (overrideSuppliesChannels) {
+            source = "manual";
+        }
+    }
+
+    const bool barefootSaved =
+        barefootChannels.has_value() && !shoeOverride.has_value();
+    if (barefootSaved) {
+        heelElevation = 0.0F;
+        source = "barefoot_saved";
+    }
+
+    const bool hasTargetElevation =
+        overrideSuppliesChannels ||
+        barefootSaved ||
+        heelElevation.has_value();
+    plan.manualRequired =
+        !hasTargetElevation &&
+        !shoeIdentity.normalizedKey.empty() &&
+        (source == "manual_required" || source == "unresolved");
+    plan.keepExisting =
+        !hasTargetElevation &&
+        (plan.manualRequired ||
+         source == "preserve_last" ||
+         source == "unresolved_no_write");
+    plan.applyChannels =
+        hasTargetElevation &&
+        plan.profileVerified;
+    plan.heelElevation = heelElevation.value_or(0.0F);
+    plan.source = source;
+
+    if (!plan.applyChannels) {
+        plan.status = Localization::Tr(
+            plan.manualRequired ? "npc.status.manual_required" :
+            source == "preserve_last" ? "npc.status.preserve_last" :
+            source == "unresolved_no_write" ? "npc.status.no_write" :
+            "npc.status.no_target");
+    } else if (source == "manual") {
+        plan.status = Localization::Tr("npc.status.shared_override");
+    } else if (source == "barefoot_saved") {
+        plan.status = Localization::Tr("npc.status.saved_barefoot");
+    } else {
+        plan.status = Localization::Tr("npc.status.profile_rules");
+    }
+
+    if (plan.applyChannels) {
+        std::unordered_map<std::string, float> learned;
+        if (shoeOverride.has_value()) {
+            learned = shoeOverride->channels;
+        } else if (barefootChannels.has_value()) {
+            learned = *barefootChannels;
+        }
+        for (const auto& channel : profile->channels) {
+            float value = 0.0F;
+            if (const auto iter = learned.find(channel.name);
+                iter != learned.end() && std::isfinite(iter->second)) {
+                value = iter->second;
+            } else {
+                value = EvaluateChannel(
+                    channel, plan.heelElevation);
+            }
+            plan.channels.push_back(MorphValue{
+                channel.name,
+                channel.min,
+                channel.max,
+                std::clamp(value, channel.min, channel.max),
+                true,
+            });
+        }
+        for (const auto& [name, value] : learned) {
+            if (!std::isfinite(value)) {
+                continue;
+            }
+            const bool present = std::ranges::any_of(
+                plan.channels,
+                [&](const auto& channel) {
+                    return CaseFoldAscii(channel.name) ==
+                           CaseFoldAscii(name);
+                });
+            if (!present) {
+                plan.channels.push_back(
+                    MorphValue{name, -10.0F, 10.0F, value, true});
+            }
+        }
+    }
+
+    plan.profileChannels = plan.channels;
+    if (plan.profileChannels.empty()) {
+        const auto& skee = SKEEIntegration::GetSingleton();
+        for (const auto& channel : profile->channels) {
+            float value = 0.0F;
+            if (const auto current =
+                    skee.GetNamespacedMorphValue(a_actor, channel.name);
+                current.has_value() && std::isfinite(*current)) {
+                value = *current;
+            }
+            plan.profileChannels.push_back(MorphValue{
+                channel.name,
+                channel.min,
+                channel.max,
+                std::clamp(value, channel.min, channel.max),
+                true,
+            });
+        }
+    }
+    return plan;
+}
+
+auto Manager::SaveNpcSharedOverride(
+    RE::Actor& a_actor,
+    const NpcMorphPlan& a_expected,
+    const std::unordered_map<std::string, float>& a_channels,
+    std::string& a_errorKey) -> bool
+{
+    if (!NormalMorphWritesAllowed()) {
+        a_errorKey = "npc.error.policy";
+        return false;
+    }
+
+    Settings settings;
+    std::vector<StockingProfile> profiles;
+    bool hasBaselineShoe = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        settings = m_settings;
+        profiles.reserve(m_profiles.size());
+        for (const auto& [_, profile] : m_profiles) {
+            profiles.emplace_back(profile);
+        }
+    }
+    if (!settings.npcAdaptation) {
+        a_errorKey = "npc.error.disabled";
+        return false;
+    }
+    if (settings.safeUninstallMode) {
+        a_errorKey = "npc.error.safe_uninstall";
+        return false;
+    }
+
+    const auto shoeIdentity = MakeArmorIdentity(
+        a_actor.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kFeet));
+    const auto primaryStockingIdentity = MakeArmorIdentity(
+        a_actor.GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kCalves));
+    if (shoeIdentity.normalizedKey != a_expected.shoeKey) {
+        a_errorKey = "npc.error.target_changed";
+        return false;
+    }
+
+    const auto currentProfile =
+        ResolveCurrentProfile(a_actor, profiles, settings);
+    if (currentProfile.profile == nullptr ||
+        currentProfile.ambiguous ||
+        currentProfile.profile->verificationStatus != "verified") {
+        a_errorKey = "npc.error.profile_unconfirmed";
+        return false;
+    }
+    const auto* profile = currentProfile.profile;
+    if (CaseFoldAscii(profile->id) != CaseFoldAscii(a_expected.profileId)) {
+        a_errorKey = "npc.error.target_changed";
+        return false;
+    }
+    // Profiles may match a secondary stocking slot such as kModMisc1, so the
+    // resolved stocking identity is the only valid validation source.
+    const auto stockingIdentity =
+        currentProfile.matchedStocking.value_or(primaryStockingIdentity);
+    if (stockingIdentity.normalizedKey != a_expected.stockingKey) {
+        a_errorKey = "npc.error.target_changed";
+        return false;
+    }
+
+    std::optional<std::string> scopedKey;
+    std::optional<std::string> barefootKey;
+    std::unordered_map<std::string, float> existingChannels;
+    {
+        std::scoped_lock lock{m_mutex};
+        if (m_pendingCalibrationHeight.has_value() &&
+            PendingMatchesEquipment(
+                *m_pendingCalibrationHeight,
+                profile->id,
+                shoeIdentity.normalizedKey,
+                stockingIdentity.key)) {
+            a_errorKey = "npc.error.calibration_busy";
+            return false;
+        }
+        if (shoeIdentity.normalizedKey.empty()) {
+            barefootKey = BarefootAngleRecordKey(
+                profile->id, stockingIdentity.key);
+            if (const auto iter = m_barefootAngles.find(*barefootKey);
+                iter != m_barefootAngles.end()) {
+                existingChannels = iter->second.channels;
+            }
+        } else {
+            scopedKey = OverrideScope::MakeScopedKey(
+                profile->id, shoeIdentity.normalizedKey);
+            if (scopedKey.has_value()) {
+                if (const auto iter = m_overrides.find(*scopedKey);
+                    iter != m_overrides.end()) {
+                    existingChannels = iter->second.channels;
+                }
+            }
+        }
+    }
+    if (shoeIdentity.normalizedKey.empty()) {
+        if (stockingIdentity.normalizedKey.empty()) {
+            a_errorKey = "npc.error.no_target";
+            return false;
+        }
+    } else if (!scopedKey.has_value()) {
+        a_errorKey = "npc.error.no_target";
+        return false;
+    }
+
+    std::unordered_set<std::string> profileChannelNames;
+    for (const auto& channel : profile->channels) {
+        profileChannelNames.insert(CaseFoldAscii(channel.name));
+    }
+    std::unordered_map<std::string, float> channels;
+    for (const auto& [name, value] : existingChannels) {
+        if (std::isfinite(value)) {
+            channels[name] = value;
+        }
+    }
+    for (const auto& channel : profile->channels) {
+        const auto iter = a_channels.find(channel.name);
+        if (iter == a_channels.end() || !std::isfinite(iter->second)) {
+            continue;
+        }
+        channels[channel.name] =
+            std::clamp(iter->second, channel.min, channel.max);
+    }
+    for (const auto& [name, value] : a_channels) {
+        if (!std::isfinite(value) ||
+            profileChannelNames.contains(CaseFoldAscii(name))) {
+            continue;
+        }
+        if (existingChannels.contains(name)) {
+            channels[name] = value;
+        }
+    }
+    if (channels.empty()) {
+        a_errorKey = "npc.error.no_channels";
+        return false;
+    }
+
+    if (shoeIdentity.normalizedKey.empty()) {
+        BarefootAngle record{
+            profile->id,
+            stockingIdentity.key,
+            channels,
+        };
+        const auto recordKey = *barefootKey;
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            std::optional<BarefootAngle> previous;
+            if (const auto iter = m_barefootAngles.find(recordKey);
+                iter != m_barefootAngles.end()) {
+                previous = iter->second;
+            }
+            m_barefootAngles[recordKey] = record;
+            saved = SaveBarefootAngleLocked();
+            if (!saved) {
+                if (previous.has_value()) {
+                    m_barefootAngles[recordKey] = std::move(*previous);
+                } else {
+                    m_barefootAngles.erase(recordKey);
+                }
+            } else {
+                m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+                if (m_preview.ResolveForEvaluation(
+                        profile->id, kBarefootScopeKey) != nullptr) {
+                    ClearPreviewLocked();
+                }
+            }
+        }
+        if (saved) {
+            AppendActivity(Localization::Format(
+                "activity.saved_barefoot_angle",
+                stockingIdentity.name.empty() ? stockingIdentity.key :
+                                                stockingIdentity.name,
+                record.profileId,
+                record.channels.size()));
+            RequestApply("reason.apply_after_save", true);
+        } else {
+            a_errorKey = "npc.error.save_failed";
+        }
+        return saved;
+    }
+
+    {
+        std::scoped_lock lock{m_mutex};
+        hasBaselineShoe =
+            m_baselineShoes.find(shoeIdentity.normalizedKey) !=
+            m_baselineShoes.end();
+    }
+
+    ShoeOverride record;
+    record.key = shoeIdentity.key;
+    record.normalizedKey = shoeIdentity.normalizedKey;
+    record.plugin = shoeIdentity.plugin;
+    record.localFormId = shoeIdentity.localFormId;
+    record.editorId = shoeIdentity.editorId;
+    record.name = shoeIdentity.name.empty() ? shoeIdentity.editorId :
+                                              shoeIdentity.name;
+    record.mode = hasBaselineShoe ? "manual_override" : "registered_external";
+    record.profileId = profile->id;
+    record.channels = channels;
+    if (const auto noheel = channels.find(std::string{kNoHeelMorph});
+        noheel != channels.end()) {
+        record.noheel = noheel->second;
+    }
+    record.heelElevation = a_expected.heelElevation;
+    record.armaModels = shoeIdentity.models;
+    record.enabled = true;
+    record.updatedAt = NowUtc();
+
+    bool saved = false;
+    {
+        std::scoped_lock lock{m_mutex};
+        std::optional<ShoeOverride> previous;
+        if (const auto iter = m_overrides.find(*scopedKey);
+            iter != m_overrides.end()) {
+            previous = iter->second;
+        }
+        m_overrides[*scopedKey] = record;
+        saved = SaveOverridesLocked();
+        if (!saved) {
+            if (previous.has_value()) {
+                m_overrides[*scopedKey] = std::move(*previous);
+            } else {
+                m_overrides.erase(*scopedKey);
+            }
+        } else {
+            m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+            if (m_preview.ResolveForEvaluation(
+                    profile->id, shoeIdentity.normalizedKey) != nullptr) {
+                ClearPreviewLocked();
+            }
+        }
+    }
+    if (!saved) {
+        a_errorKey = "npc.error.save_failed";
+        AppendActivity(Localization::Tr("activity.save_override_failed"));
+        return false;
+    }
+
+    AppendActivity(Localization::Format(
+        "activity.saved_override",
+        record.name,
+        record.profileId.empty() ? Localization::Tr("common.auto") :
+                                   record.profileId,
+        record.heelElevation.value_or(0.0F),
+        record.channels.size()));
+    RequestApply("reason.apply_after_save", true);
+    return true;
+}
+
+void Manager::SetNpcWorkbenchHotkey(const std::uint32_t a_key)
+{
+    const auto key = std::min<std::uint32_t>(a_key, 255);
+    QueueTask([this, key]() {
+        Settings previousSettings;
+        bool saved = false;
+        {
+            std::scoped_lock lock{m_mutex};
+            previousSettings = m_settings;
+            m_settings.npcWorkbenchHotkey = key;
+            saved = SaveSettingsLocked();
+            if (!saved) {
+                m_settings = previousSettings;
+            } else {
+                m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+        AppendActivity(Localization::Format(
+            "activity.npc.hotkey_saved",
+            key));
+        if (!saved) {
+            return;
+        }
+        NpcAdaptation::Service::GetSingleton().OnSettingsChanged();
+    });
 }
 
 auto Manager::CanWriteNormalMorphs() const -> bool
@@ -6750,6 +7382,9 @@ void Manager::SetSetting(SettingId a_setting, bool a_value)
                 case SettingId::kClippingExperiment:
                     m_settings.clippingExperiment = a_value;
                     break;
+                case SettingId::kNpcAdaptation:
+                    m_settings.npcAdaptation = a_value;
+                    break;
                 case SettingId::kLanguage:
                 case SettingId::kPreferredProfile:
                 case SettingId::kUnknownShoeStrategy:
@@ -6794,6 +7429,14 @@ void Manager::SetSetting(SettingId a_setting, bool a_value)
             runtime.ResetShapeFitSession();
         }
 #endif
+        if (a_setting == SettingId::kNpcAdaptation ||
+            a_setting == SettingId::kUserOverrides ||
+            a_setting == SettingId::kBuiltInData) {
+            m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+        }
+        if (a_setting == SettingId::kNpcAdaptation) {
+            NpcAdaptation::Service::GetSingleton().OnSettingsChanged();
+        }
         RequestApply("reason.settings_changed");
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         if (a_setting == SettingId::kShapeFitExperiment ||
@@ -6957,6 +7600,9 @@ void Manager::SetLanguage(std::string_view a_language)
             m_settings.language = language;
             saved = SaveSettingsLocked();
         }
+        if (saved) {
+            m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+        }
         AppendActivity(Localization::Format(
             saved ? "activity.language_changed" : "activity.language_changed_save_failed",
             language));
@@ -6992,6 +7638,7 @@ void Manager::SetPreferredProfile(std::string_view a_profileId)
         if (!saved) {
             return;
         }
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
         RequestApply("reason.profile_changed");
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         Clipping::Runtime::GetSingleton().RequestEvaluation("profile_changed");
@@ -7023,6 +7670,7 @@ void Manager::SetUnknownShoeStrategy(UnknownShoeStrategy a_strategy)
         if (!saved) {
             return;
         }
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
         RequestApply("reason.strategy_changed");
     });
 }
@@ -7037,6 +7685,7 @@ void Manager::ReloadProfiles()
             std::scoped_lock lock{m_mutex};
             LoadProfiles();
         }
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
         AppendActivity(Localization::Format(
             "activity.profiles_reloaded",
             m_profiles.size(),
@@ -7192,6 +7841,8 @@ void Manager::SafeUninstall()
                         "common.unavailable"),
                 Localization::Tr("common.saved")));
         }
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+        NpcAdaptation::Service::GetSingleton().OnSettingsChanged();
     });
 }
 
@@ -7215,6 +7866,8 @@ void Manager::ResumeAutomaticAdaptation()
         if (!settingsSaved) {
             return;
         }
+        m_sharedDataRevision.fetch_add(1, std::memory_order_relaxed);
+        NpcAdaptation::Service::GetSingleton().OnSettingsChanged();
         RequestApply("reason.resume_auto");
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
         Clipping::Runtime::GetSingleton().RequestEvaluation("resume_auto");
