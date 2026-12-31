@@ -75,4 +75,7 @@ struct Capabilities {
 [[nodiscard]] auto RegisterMenuEvent(
     SKSEMenuFramework::Model::EventCallback a_callback) -> bool;
 
+[[nodiscard]] auto RegisterInputEvent(
+    SKSEMenuFramework::Model::InputEventCallback a_callback) -> bool;
+
 }  // namespace CosAdaptive::MenuFrameworkCompatibility

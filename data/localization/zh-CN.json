@@ -561,7 +561,7 @@
     "settings.npc_hotkey_section": "NPC 工作台热键",
     "settings.npc_hotkey_unset": "尚未绑定热键。",
     "settings.npc_hotkey_set": "当前热键码：{}（仅启用 NPC 适配时生效）。",
-    "settings.npc_hotkey_capture": "请按下新的热键；按 Esc 取消。",
+    "settings.npc_hotkey_capture": "请按下新的热键；按 Esc 或关闭菜单会取消，被菜单框架占用的按键无法捕获。",
     "settings.npc_hotkey_cancel": "取消捕获",
     "settings.npc_hotkey_cancel_help": "保留原来的热键设置。",
     "settings.npc_hotkey_bind": "设置热键",

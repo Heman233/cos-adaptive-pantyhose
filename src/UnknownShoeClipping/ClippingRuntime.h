@@ -326,6 +326,12 @@ namespace CosAdaptive::Clipping
 		void ResetShapeFitSession();
 		void OnBarefootSnapshot(std::string_view a_reason);
 		void RequestPostLoadRecovery();
+		void RequestSceneChangeRecovery();
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+		void LogSceneReconstructionEvent(
+			std::string_view a_event,
+			std::string_view a_detail);
+#endif
 		void RequestShapeFitCalibration(
 			std::string_view a_reason,
 			std::uint64_t a_autoCalibrationTransaction = 0);

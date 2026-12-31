@@ -19,8 +19,11 @@ option(COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME
     "Build the isolated SE+AE runtime clipping experiment into the plugin" OFF)
 option(COS_BUILD_AUTO_FIT_DIAGNOSTICS
     "Build the read-only experimental auto-fit diagnostic observer" OFF)
+option(COS_BUILD_SCENE_RECONSTRUCTION_DIAGNOSTICS
+    "Build the temporary scene-switch/3D reconstruction diagnostic observer" OFF)
 
-if(COS_BUILD_AUTO_FIT_DIAGNOSTICS AND
+if((COS_BUILD_AUTO_FIT_DIAGNOSTICS OR
+    COS_BUILD_SCENE_RECONSTRUCTION_DIAGNOSTICS) AND
    NOT COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
     message(FATAL_ERROR
         "COS_BUILD_AUTO_FIT_DIAGNOSTICS requires "
@@ -319,6 +322,12 @@ if(COS_BUILD_AUTO_FIT_DIAGNOSTICS)
     )
     target_compile_definitions(${PROJECT_NAME} PRIVATE
         COS_AUTO_FIT_DIAGNOSTIC_BUILD=1
+    )
+endif()
+
+if(COS_BUILD_SCENE_RECONSTRUCTION_DIAGNOSTICS)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD=1
     )
 endif()
 

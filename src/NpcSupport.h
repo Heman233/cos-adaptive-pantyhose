@@ -87,6 +87,7 @@ public:
     void OnMenuOpenClose(std::string_view a_menuName, bool a_opening);
     void OnCrosshairRef(RE::TESObjectREFR* a_ref);
     [[nodiscard]] auto OnInputEvent(RE::InputEvent* const* a_events) -> bool;
+    [[nodiscard]] auto OnMenuInputEvent(RE::InputEvent* a_event) -> bool;
 
     [[nodiscard]] auto IsCapturingHotkey() const -> bool;
     void BeginHotkeyCapture();
@@ -106,6 +107,7 @@ public:
 
 private:
     Service();
+    [[nodiscard]] auto HandleHotkeyCaptureInput(RE::InputEvent* a_event) -> bool;
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

@@ -35,6 +35,8 @@ using RegisterEventPriorityFunction =
     std::int64_t (*)(SKSEMenuFramework::Model::EventCallback, float);
 using RegisterEventFunction =
     std::int64_t (*)(SKSEMenuFramework::Model::EventCallback);
+using RegisterInputEventFunction =
+    std::int64_t (*)(SKSEMenuFramework::Model::InputEventCallback);
 
 // These are the framework and ImGui exports actually reached by the current
 // menu renderers. Registering only after all of them resolve prevents a legacy
@@ -349,6 +351,22 @@ auto RegisterMenuEvent(
     }
 
     return false;
+}
+
+auto RegisterInputEvent(
+    SKSEMenuFramework::Model::InputEventCallback a_callback) -> bool
+{
+    if (a_callback == nullptr) {
+        return false;
+    }
+    const auto function = Resolve<RegisterInputEventFunction>(
+        GetModuleHandleW(L"SKSEMenuFramework"),
+        "RegisterInpoutEvent");
+    if (function == nullptr) {
+        return false;
+    }
+    function(a_callback);
+    return true;
 }
 
 }  // namespace CosAdaptive::MenuFrameworkCompatibility

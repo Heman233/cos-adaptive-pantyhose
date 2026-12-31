@@ -561,7 +561,7 @@
     "settings.npc_hotkey_section": "NPC workbench hotkey",
     "settings.npc_hotkey_unset": "No hotkey is bound.",
     "settings.npc_hotkey_set": "Current hotkey code: {} (effective only while NPC adaptation is enabled).",
-    "settings.npc_hotkey_capture": "Press the new hotkey. Press Escape to cancel.",
+    "settings.npc_hotkey_capture": "Press the new hotkey. Escape or closing the menu cancels; keys reserved by the menu framework cannot be captured.",
     "settings.npc_hotkey_cancel": "Cancel capture",
     "settings.npc_hotkey_cancel_help": "Keep the previous hotkey setting.",
     "settings.npc_hotkey_bind": "Set hotkey",

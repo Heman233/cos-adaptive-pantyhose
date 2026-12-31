@@ -607,6 +607,124 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("BipedObjectSlot::kFeet", sink)
         self.assertIn("BipedObjectSlot::kCalves", sink)
 
+    def test_player_node_update_preserves_intact_applied_fit(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        guard = runtime[
+            runtime.index("ShouldPreserveAppliedShapeFitOnRefresh() const"):
+            runtime.index("void EvaluateMain(")
+        ]
+        for required in (
+            "if (active.empty())",
+            "player->GetBiped(false)",
+            "FindCurrentStockingObject(*biped, snapshot)",
+            "FindGeometry(",
+            "skinInstance.get() !=",
+            "skinPartition.get() !=",
+            "entry.ours.get()",
+        ):
+            self.assertIn(required, guard)
+        for required in (
+            "if (player == nullptr)\n\t\t\t{\n\t\t\t\treturn false;",
+            "if (!biped)\n\t\t\t{\n\t\t\t\treturn false;",
+            "if (current == nullptr)\n\t\t\t\t{\n\t\t\t\t\treturn false;",
+        ):
+            self.assertIn(
+                required,
+                guard,
+                "missing player, Biped, stocking, or Shape must never be treated as intact",
+            )
+        self.assertEqual(guard.count("return true;"), 1)
+
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("TrySubdividePartition(", runtime.index("void EvaluateMain("))
+        ]
+        guard_call = (
+            'if ((a_reason == "player_node_update" ||\n'
+            '\t\t\t     a_reason == "player_scene_change_final" ||\n'
+            '\t\t\t     a_reason == "player_scene_verify" ||\n'
+            '\t\t\t     a_reason == "player_model_ready") &&\n'
+            "\t\t\t    ShouldPreserveAppliedShapeFitOnRefresh())"
+        )
+        self.assertIn(guard_call, evaluate)
+        self.assertIn(
+            "{} kept intact applied fit shapes={}",
+            evaluate,
+        )
+        model_guard = evaluate[
+            evaluate.index("const bool modelRefreshReason ="):
+            evaluate.index("ShouldPreserveAppliedShapeFitOnRefresh())")
+        ]
+        for required in (
+            'a_reason == "player_node_update"',
+            'a_reason == "post_load_final"',
+            'a_reason == "player_scene_change_final"',
+            'a_reason == "player_scene_verify"',
+            'a_reason == "player_model_ready"',
+            "player == nullptr || biped == nullptr ||",
+            "(expectsStocking && !stockingReady)",
+            "deferred reason=model_not_ready",
+            'ArmPostLoadRecoveryIfIdle(\n\t\t\t\t\t\t\t"player_model_ready")',
+        ):
+            self.assertIn(required, model_guard)
+        self.assertNotIn("RestoreApplied", model_guard)
+        self.assertNotIn("RestoreAppliedDetailed", model_guard)
+        self.assertNotIn("ResolveShapeFitJob", model_guard)
+        self.assertNotIn("shapeFitCalibrationRequested.store(true", model_guard)
+        self.assertLess(
+            evaluate.index("ArmPostLoadRecoveryIfIdle("),
+            evaluate.index("ShouldPreserveAppliedShapeFitOnRefresh()"),
+            "an unready model must be deferred before the intact-fit guard or restore",
+        )
+        self.assertLess(
+            evaluate.index("ShouldPreserveAppliedShapeFitOnRefresh()"),
+            evaluate.index("RestoreAppliedDetailed("),
+            "an intact applied fit must be preserved before the recompute restore",
+        )
+
+    def test_scene_changes_trigger_deferred_player_fit_recovery(self) -> None:
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        self.assertIn("void RequestSceneChangeRecovery();", header)
+        self.assertIn("void Runtime::RequestSceneChangeRecovery()", runtime)
+        self.assertIn('RequestEvaluation("player_scene_change")', runtime)
+        sink = runtime[
+            runtime.index("class EventSink"):
+            runtime.index("struct Runtime::Impl")
+        ]
+        for required in (
+            "RE::BSTEventSink<RE::TESCellFullyLoadedEvent>",
+            "RE::BSTEventSink<RE::TESFastTravelEndEvent>",
+            "holder->AddEventSink<RE::TESCellFullyLoadedEvent>(this)",
+            "holder->AddEventSink<RE::TESFastTravelEndEvent>(this)",
+            "RequestSceneChangeRecovery();",
+        ):
+            self.assertIn(required, sink)
+        for required in (
+            'a_reason == "player_scene_change"',
+            'ArmPostLoadRecovery("player_scene_change_final")',
+            "scene-change fit deferred reason=await_loaded_pose",
+            "postLoadRecoveryFinalReason",
+            "RequestEvaluation(finalReason)",
+            '"player_scene_change_final"',
+        ):
+            self.assertIn(required, runtime)
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("TrySubdividePartition(", runtime.index("void EvaluateMain("))
+        ]
+        self.assertLess(
+            evaluate.index('a_reason == "player_scene_change"'),
+            evaluate.index("ArmPostLoadRecovery(\"player_scene_change_final\")"),
+            "the scene switch must be deferred until the new geometry is ready",
+        )
+
     def test_player_node_updates_reapply_cache_without_auto_calculation(self) -> None:
         runtime = (
             WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
@@ -3221,6 +3339,74 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         )
         self.assertEqual(len(calls[1]), 10)
         self.assertEqual(calls[1][9], "true")
+
+    def test_scene_reconstruction_diagnostic_is_build_gated_and_v5_free(self) -> None:
+        cmake = (WORKSPACE / "CMakeLists.txt").read_text(encoding="utf-8")
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        header = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.h"
+        ).read_text(encoding="utf-8")
+        self.assertIn("COS_BUILD_SCENE_RECONSTRUCTION_DIAGNOSTICS", cmake)
+        self.assertIn("COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD=1", cmake)
+        self.assertIn("void LogSceneReconstructionEvent(", header)
+        self.assertNotIn("AddMorphShapeCallback", runtime)
+        self.assertNotIn("MorphShapeCallback", runtime)
+        sink = runtime[
+            runtime.index("class EventSink"):
+            runtime.index("struct Runtime::Impl")
+        ]
+        for required in (
+            "RE::TESCellAttachDetachEvent",
+            "RE::TESObjectLoadedEvent",
+            "RE::TESWaitStopEvent",
+            "RE::TESCellFullyLoadedEvent",
+            "RE::TESFastTravelEndEvent",
+            "SKSE::NiNodeUpdateEvent",
+            "a_event->reference.get() == player",
+            "a_event->formID == player->GetFormID()",
+            'LogSceneReconstructionEvent(\n\t\t\t\t\t\t"cell_fully_loaded",',
+            'LogSceneReconstructionEvent(\n\t\t\t\t\t\t"fast_travel_end",',
+        ):
+            self.assertIn(required, sink)
+        diagnostic = runtime[
+            runtime.index("void LogSceneReconstructionEvent("):
+            runtime.index("ShouldPreserveAppliedShapeFitOnRefresh() const")
+        ]
+        for required in (
+            "player={} biped={:#x} stocking={:#x} stocking_item={:#x} part_clone={:#x}",
+            "mounted={} expected_mounted={} cache_hit={} shapes={}{}",
+            "expected_partition={:#x} attached={} changed={}",
+            "sceneReconstructionShapes",
+            "activeMounted",
+            "expectedMounted",
+            '"cache_hit"',
+        ):
+            self.assertIn(required, diagnostic)
+        for required in (
+            '"persisted_with_references"',
+            '"persisted_without_references"',
+        ):
+            self.assertIn(required, runtime)
+
+    def test_player_model_ready_retry_is_bounded(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        arm = runtime[
+            runtime.index("void ArmPostLoadRecoveryIfIdle("):
+            runtime.index("void PostLoadRecoveryLoop(")
+        ]
+        self.assertIn("!postLoadRecoveryArmed", arm)
+        self.assertIn("postLoadRecoveryArmed = true;", arm)
+        self.assertIn("++postLoadRecoverySequence;", arm)
+        evaluate = runtime[
+            runtime.index("const bool modelRefreshReason ="):
+            runtime.index("ShouldPreserveAppliedShapeFitOnRefresh())")
+        ]
+        self.assertIn('if (a_reason != "player_model_ready")', evaluate)
+        self.assertIn('ArmPostLoadRecoveryIfIdle(\n\t\t\t\t\t\t\t"player_model_ready")', evaluate)
         self.assertEqual(
             runtime.count("ResolveShapeFitJob("),
             2,
@@ -3250,6 +3436,94 @@ class UnknownShoeClippingRuntimeContractTests(unittest.TestCase):
         self.assertIn("persisted_shape_fit_output_rejected", persisted)
         self.assertIn("if (planned == 0)", persisted)
         self.assertIn("return nullptr;", persisted)
+
+    def test_scene_verification_is_bounded_and_catches_late_rebuilds(self) -> None:
+        runtime = (
+            WORKSPACE / "src" / "UnknownShoeClipping" / "ClippingRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "constexpr auto kSceneVerificationWindow = std::chrono::seconds{ 30 };",
+            "constexpr auto kSceneVerificationInterval = std::chrono::milliseconds{ 2000 };",
+            "std::atomic<std::int64_t> sceneVerificationDeadlineNs{ 0 };",
+            "bool SceneVerificationActive() const noexcept",
+            "return nowNs < deadlineNs;",
+            "void BeginSceneVerification() noexcept",
+            "void CancelSceneVerification() noexcept",
+            "void ArmNextSceneVerificationIfNeeded(",
+            "std::chrono::milliseconds postLoadRecoveryDelay{ 1500 };",
+        ):
+            self.assertIn(required, runtime)
+        verify = runtime[
+            runtime.index("void ArmNextSceneVerificationIfNeeded("):
+            runtime.index("void PostLoadRecoveryLoop(")
+        ]
+        for required in (
+            'a_reason != "player_scene_change_final"',
+            'a_reason != "player_scene_verify"',
+            "if (!SceneVerificationActive())",
+            'ArmPostLoadRecoveryIfIdle(\n\t\t\t\t"player_scene_verify",\n\t\t\t\tkSceneVerificationInterval)',
+        ):
+            self.assertIn(required, verify)
+        self.assertNotIn("while", verify, "the scene verification chain must be deadline-bounded")
+        loop = runtime[
+            runtime.index("void PostLoadRecoveryLoop("):
+            runtime.index("void DispatchLoop(")
+        ]
+        self.assertIn("postLoadRecoveryDelay,", loop)
+        self.assertNotIn("constexpr auto kDelay", loop)
+        evaluate = runtime[
+            runtime.index("void EvaluateMain("):
+            runtime.index("TrySubdividePartition(", runtime.index("void EvaluateMain("))
+        ]
+        self.assertIn("ArmNextSceneVerificationIfNeeded(a_reason);", evaluate)
+        scene = evaluate[
+            evaluate.index('if (a_reason == "player_scene_change")'):
+            evaluate.index('if (geometryCacheRefresh.exchange(false))')
+        ]
+        self.assertLess(
+            scene.index("if (!active.empty())"),
+            scene.index("BeginSceneVerification();"),
+        )
+        self.assertLess(
+            scene.index("BeginSceneVerification();"),
+            scene.index('ArmPostLoadRecovery("player_scene_change_final")'),
+        )
+        self.assertIn("scene verification started window_ms={} interval_ms={}", scene)
+        self.assertIn("shapeFitCalibrationRequested", runtime)
+        request = runtime[
+            runtime.index("void Runtime::RequestEvaluation("):
+            runtime.index("void Runtime::RestoreNow(")
+        ]
+        for required in (
+            'if (a_reason == "player_scene_verify" &&\n\t\t    !m_impl->SceneVerificationActive())',
+            "const bool cancelSceneVerification =",
+            'a_reason == "equip" ||',
+            'a_reason == "post_load_game" ||',
+            'a_reason == "profile_changed" ||',
+            'a_reason == "shape_fit_tuning_changed" ||',
+            "m_impl->CancelSceneVerification();",
+            'a_reason == "player_scene_verify" ||',
+        ):
+            self.assertIn(required, request)
+        for method in ("RestoreNow", "RestoreActiveNow"):
+            body = runtime[
+                runtime.index(f"void Runtime::{method}("):
+                runtime.index("void Runtime::", runtime.index(f"void Runtime::{method}(") + 10)
+            ]
+            self.assertIn("m_impl->CancelSceneVerification();", body)
+        scene_recovery = runtime[
+            runtime.index("void Runtime::RequestSceneChangeRecovery()"):
+            runtime.index("void Runtime::LogSceneReconstructionEvent(")
+        ]
+        for required in (
+            'm_impl->postLoadRecoveryFinalReason ==\n\t\t\t\t    "post_load_final"',
+            "m_impl->postLoadRecoveryArmed = false;",
+            "++m_impl->postLoadRecoverySequence;",
+            "m_impl->CancelSceneVerification();",
+            "m_impl->postLoadRecoveryCv.notify_all();",
+            'RequestEvaluation("player_scene_change");',
+        ):
+            self.assertIn(required, scene_recovery)
 
     def test_auto_calibration_apply_channels_pass_ownership_tokens(self) -> None:
         source = (

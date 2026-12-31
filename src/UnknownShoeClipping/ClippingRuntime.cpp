@@ -48,6 +48,8 @@ namespace CosAdaptive::Clipping
 		constexpr std::uint32_t kMaxIslandCleanupTriangles = 512;
 		constexpr int kShapeFitStrengthDefault = 100;
 		constexpr auto kEvaluationDebounce = std::chrono::milliseconds{ 180 };
+		constexpr auto kSceneVerificationWindow = std::chrono::seconds{ 30 };
+		constexpr auto kSceneVerificationInterval = std::chrono::milliseconds{ 2000 };
 		constexpr std::string_view kPackagedFootReferenceCacheFile =
 			"foot-reference-cache.json";
 		constexpr std::string_view kShapeFitResultCacheFile =
@@ -2157,7 +2159,14 @@ namespace CosAdaptive::Clipping
 
 		class EventSink final :
 			public RE::BSTEventSink<RE::TESEquipEvent>,
-			public RE::BSTEventSink<SKSE::NiNodeUpdateEvent>
+			public RE::BSTEventSink<SKSE::NiNodeUpdateEvent>,
+			public RE::BSTEventSink<RE::TESCellFullyLoadedEvent>,
+			public RE::BSTEventSink<RE::TESFastTravelEndEvent>
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+			, public RE::BSTEventSink<RE::TESCellAttachDetachEvent>
+			, public RE::BSTEventSink<RE::TESObjectLoadedEvent>
+			, public RE::BSTEventSink<RE::TESWaitStopEvent>
+#endif
 		{
 		public:
 			static EventSink* GetSingleton()
@@ -2172,6 +2181,13 @@ namespace CosAdaptive::Clipping
 					holder != nullptr)
 				{
 					holder->AddEventSink<RE::TESEquipEvent>(this);
+					holder->AddEventSink<RE::TESCellFullyLoadedEvent>(this);
+					holder->AddEventSink<RE::TESFastTravelEndEvent>(this);
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+					holder->AddEventSink<RE::TESCellAttachDetachEvent>(this);
+					holder->AddEventSink<RE::TESObjectLoadedEvent>(this);
+					holder->AddEventSink<RE::TESWaitStopEvent>(this);
+#endif
 				}
 				if (auto* source =
 						SKSE::GetNiNodeUpdateEventSource();
@@ -2227,11 +2243,105 @@ namespace CosAdaptive::Clipping
 					    RE::PlayerCharacter::GetSingleton() ||
 				    a_event->reference->IsPlayerRef())
 				{
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+					Runtime::GetSingleton()
+						.LogSceneReconstructionEvent(
+							"player_node_update",
+							{});
+#endif
 					Runtime::GetSingleton().RequestEvaluation(
 						"player_node_update");
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
+
+			RE::BSEventNotifyControl ProcessEvent(
+				const RE::TESCellFullyLoadedEvent*,
+				RE::BSTEventSource<RE::TESCellFullyLoadedEvent>*) override
+			{
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+				Runtime::GetSingleton()
+					.LogSceneReconstructionEvent(
+						"cell_fully_loaded",
+						{});
+#endif
+				Runtime::GetSingleton().RequestSceneChangeRecovery();
+				return RE::BSEventNotifyControl::kContinue;
+			}
+
+			RE::BSEventNotifyControl ProcessEvent(
+				const RE::TESFastTravelEndEvent*,
+				RE::BSTEventSource<RE::TESFastTravelEndEvent>*) override
+			{
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+				Runtime::GetSingleton()
+					.LogSceneReconstructionEvent(
+						"fast_travel_end",
+						{});
+#endif
+				Runtime::GetSingleton().RequestSceneChangeRecovery();
+				return RE::BSEventNotifyControl::kContinue;
+			}
+
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+			RE::BSEventNotifyControl ProcessEvent(
+				const RE::TESCellAttachDetachEvent* a_event,
+				RE::BSTEventSource<RE::TESCellAttachDetachEvent>*) override
+			{
+				if (a_event != nullptr &&
+				    a_event->reference != nullptr)
+				{
+					auto* player =
+						RE::PlayerCharacter::GetSingleton();
+					if (player != nullptr &&
+					    (a_event->reference.get() == player ||
+					     a_event->reference->IsPlayerRef()))
+					{
+						Runtime::GetSingleton()
+							.LogSceneReconstructionEvent(
+								"cell_attach_detach",
+								a_event->attached ?
+									"attached" :
+									"detached");
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+
+			RE::BSEventNotifyControl ProcessEvent(
+				const RE::TESObjectLoadedEvent* a_event,
+				RE::BSTEventSource<RE::TESObjectLoadedEvent>*) override
+			{
+				if (a_event != nullptr && a_event->loaded)
+				{
+					auto* player =
+						RE::PlayerCharacter::GetSingleton();
+					if (player != nullptr &&
+					    a_event->formID == player->GetFormID())
+					{
+						Runtime::GetSingleton()
+							.LogSceneReconstructionEvent(
+								"player_object_loaded",
+								{});
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+
+			RE::BSEventNotifyControl ProcessEvent(
+				const RE::TESWaitStopEvent* a_event,
+				RE::BSTEventSource<RE::TESWaitStopEvent>*) override
+			{
+				Runtime::GetSingleton()
+					.LogSceneReconstructionEvent(
+						"wait_stop",
+						a_event != nullptr &&
+								a_event->interrupted ?
+							"interrupted" :
+							"completed");
+				return RE::BSEventNotifyControl::kContinue;
+			}
+#endif
 
 		};
 	}
@@ -2271,6 +2381,9 @@ namespace CosAdaptive::Clipping
 		std::mutex postLoadRecoveryMutex;
 		std::condition_variable postLoadRecoveryCv;
 		std::uint64_t postLoadRecoverySequence{};
+		std::string postLoadRecoveryFinalReason{ "post_load_final" };
+		std::chrono::milliseconds postLoadRecoveryDelay{ 1500 };
+		std::atomic<std::int64_t> sceneVerificationDeadlineNs{ 0 };
 		bool postLoadRecoveryArmed{ false };
 		bool postLoadRecoveryStop{ false };
 		std::thread postLoadRecoveryThread;
@@ -2310,6 +2423,25 @@ namespace CosAdaptive::Clipping
 			diagnosticBaseline;
 		std::string diagnosticLastStartedKey;
 		bool diagnosticManualFitArmed{};
+#endif
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+		struct SceneReconstructionShapeState
+		{
+			std::string name;
+			std::uintptr_t appliedGeometry{};
+			std::uintptr_t appliedSkin{};
+			std::uintptr_t appliedPartition{};
+			std::uintptr_t previousGeometry{};
+			std::uintptr_t previousSkin{};
+			std::uintptr_t previousPartition{};
+			bool hasPrevious{};
+		};
+		bool sceneReconstructionWatching{};
+		std::chrono::steady_clock::time_point
+			sceneReconstructionWindowEnd{};
+		bool sceneReconstructionCacheHit{};
+		std::vector<SceneReconstructionShapeState>
+			sceneReconstructionShapes;
 #endif
 		std::string lastStatus;
 		mutable std::mutex statusMutex;
@@ -5967,22 +6099,107 @@ namespace CosAdaptive::Clipping
 			postLoadRecoveryCv.notify_all();
 		}
 
-		void ArmPostLoadRecovery()
+		void ArmPostLoadRecovery(
+			const std::string_view a_finalReason,
+			const std::chrono::milliseconds aDelay =
+				std::chrono::milliseconds{ 1500 })
 		{
 			{
 				std::scoped_lock lock{
 					postLoadRecoveryMutex
 				};
+				postLoadRecoveryFinalReason = std::string{ a_finalReason };
+				postLoadRecoveryDelay = aDelay;
 				postLoadRecoveryArmed = true;
 				++postLoadRecoverySequence;
 			}
 			postLoadRecoveryCv.notify_all();
 		}
 
+		void ArmPostLoadRecoveryIfIdle(
+			const std::string_view a_finalReason,
+			const std::chrono::milliseconds aDelay =
+				std::chrono::milliseconds{ 1500 })
+		{
+			bool armed = false;
+			{
+				std::scoped_lock lock{
+					postLoadRecoveryMutex
+				};
+				if (!postLoadRecoveryStop &&
+				    !postLoadRecoveryArmed)
+				{
+					postLoadRecoveryFinalReason =
+						std::string{ a_finalReason };
+					postLoadRecoveryDelay = aDelay;
+					postLoadRecoveryArmed = true;
+					++postLoadRecoverySequence;
+					armed = true;
+				}
+			}
+			if (armed)
+			{
+				postLoadRecoveryCv.notify_all();
+			}
+		}
+
+		[[nodiscard]] bool SceneVerificationActive() const noexcept
+		{
+			const auto deadlineNs =
+				sceneVerificationDeadlineNs.load(
+					std::memory_order_acquire);
+			if (deadlineNs <= 0)
+			{
+				return false;
+			}
+			const auto nowNs =
+				std::chrono::duration_cast<
+					std::chrono::nanoseconds>(
+					std::chrono::steady_clock::now()
+						.time_since_epoch())
+					.count();
+			return nowNs < deadlineNs;
+		}
+
+		void BeginSceneVerification() noexcept
+		{
+			const auto deadline =
+				std::chrono::steady_clock::now() +
+				kSceneVerificationWindow;
+			sceneVerificationDeadlineNs.store(
+				std::chrono::duration_cast<
+					std::chrono::nanoseconds>(
+					deadline.time_since_epoch())
+					.count(),
+				std::memory_order_release);
+		}
+
+		void CancelSceneVerification() noexcept
+		{
+			sceneVerificationDeadlineNs.store(
+				0,
+				std::memory_order_release);
+		}
+
+		void ArmNextSceneVerificationIfNeeded(
+			const std::string_view a_reason)
+		{
+			if (a_reason != "player_scene_change_final" &&
+			    a_reason != "player_scene_verify")
+			{
+				return;
+			}
+			if (!SceneVerificationActive())
+			{
+				return;
+			}
+			ArmPostLoadRecoveryIfIdle(
+				"player_scene_verify",
+				kSceneVerificationInterval);
+		}
+
 		void PostLoadRecoveryLoop()
 		{
-			constexpr auto kDelay =
-				std::chrono::milliseconds{ 1500 };
 			std::uint64_t handledSequence = 0;
 			while (true)
 			{
@@ -6014,13 +6231,14 @@ namespace CosAdaptive::Clipping
 				}
 
 				bool apply = false;
+				std::string finalReason;
 				{
 					std::unique_lock lock{
 						postLoadRecoveryMutex
 					};
 					postLoadRecoveryCv.wait_for(
 						lock,
-						kDelay,
+						postLoadRecoveryDelay,
 						[&]() {
 							return postLoadRecoveryStop ||
 							       !postLoadRecoveryArmed ||
@@ -6038,6 +6256,8 @@ namespace CosAdaptive::Clipping
 						postLoadRecoveryArmed = false;
 						handledSequence =
 							generation;
+						finalReason =
+							postLoadRecoveryFinalReason;
 						apply = true;
 					}
 				}
@@ -6046,8 +6266,7 @@ namespace CosAdaptive::Clipping
 					    0)
 				{
 					Runtime::GetSingleton()
-						.RequestEvaluation(
-							"post_load_final");
+						.RequestEvaluation(finalReason);
 				}
 			}
 		}
@@ -6164,6 +6383,10 @@ namespace CosAdaptive::Clipping
 			logger::info(
 				"[UnknownShoeClipping] experiment runtime registered; runtime={} stockings=verified-cos shoes=auto-opaque",
 				runtimeName);
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+			logger::info(
+				"[SceneReconstructionDiag] temporary diagnostic build active; event-driven only; observation window=60s after a candidate event while a fit is applied");
+#endif
 		}
 
 		void Retire(const RE::NiPointer<RE::NiSkinPartition>& a_partition)
@@ -9558,6 +9781,245 @@ namespace CosAdaptive::Clipping
 		}
 #endif
 
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+		void LogSceneReconstructionEvent(
+			const std::string_view a_event,
+			const std::string_view a_detail)
+		{
+			const auto now = std::chrono::steady_clock::now();
+			if (sceneReconstructionWatching &&
+			    now >= sceneReconstructionWindowEnd)
+			{
+				sceneReconstructionWatching = false;
+			}
+			if (!sceneReconstructionWatching)
+			{
+				if (active.empty() && a_event != "cache_hit")
+				{
+					return;
+				}
+				sceneReconstructionWatching = true;
+				sceneReconstructionWindowEnd =
+					now + std::chrono::seconds{ 60 };
+				sceneReconstructionCacheHit = false;
+				for (auto& shape : sceneReconstructionShapes)
+				{
+					shape.hasPrevious = false;
+				}
+			}
+
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			const auto biped =
+				player != nullptr ? player->GetBiped(false) : nullptr;
+			const auto snapshot =
+				Manager::GetSingleton().GetSnapshot();
+			const auto* stockingObject =
+				biped != nullptr ?
+					FindCurrentStockingObject(*biped, snapshot) :
+					nullptr;
+			auto* partClone =
+				stockingObject != nullptr ?
+					stockingObject->partClone.get() :
+					nullptr;
+			if (!active.empty())
+			{
+				std::vector<SceneReconstructionShapeState> nextShapes;
+				nextShapes.reserve(active.size());
+				for (const auto& entry : active)
+				{
+					SceneReconstructionShapeState shape;
+					shape.name = entry.shapeName;
+					shape.appliedGeometry =
+						reinterpret_cast<std::uintptr_t>(
+							entry.geometry.get());
+					shape.appliedSkin =
+						reinterpret_cast<std::uintptr_t>(
+							entry.skin.get());
+					shape.appliedPartition =
+						reinterpret_cast<std::uintptr_t>(
+							entry.ours.get());
+					const auto previous =
+						std::ranges::find_if(
+							sceneReconstructionShapes,
+							[&](const auto& a_shape) {
+								return a_shape.name ==
+								       shape.name;
+							});
+					if (previous !=
+					    sceneReconstructionShapes.end())
+					{
+						shape.previousGeometry =
+							previous->previousGeometry;
+						shape.previousSkin =
+							previous->previousSkin;
+						shape.previousPartition =
+							previous->previousPartition;
+						shape.hasPrevious =
+							previous->hasPrevious;
+					}
+					nextShapes.push_back(std::move(shape));
+				}
+				sceneReconstructionShapes = std::move(nextShapes);
+			}
+
+			bool activeMounted = !active.empty();
+			for (const auto& entry : active)
+			{
+				auto* current =
+					partClone != nullptr ?
+						FindGeometry(
+							partClone,
+							entry.shapeName) :
+						nullptr;
+				if (current == nullptr ||
+				    current != entry.geometry.get() ||
+				    !entry.skin ||
+				    current->GetGeometryRuntimeData()
+							.skinInstance.get() !=
+						entry.skin.get() ||
+				    !entry.ours ||
+				    entry.skin->skinPartition.get() !=
+						entry.ours.get())
+				{
+					activeMounted = false;
+					break;
+				}
+			}
+
+			bool expectedMounted =
+				!sceneReconstructionShapes.empty();
+			std::string shapeSummary;
+			for (auto& shape : sceneReconstructionShapes)
+			{
+				auto* current =
+					partClone != nullptr ?
+						FindGeometry(partClone, shape.name) :
+						nullptr;
+				const auto geometry =
+					reinterpret_cast<std::uintptr_t>(current);
+				const auto* skin =
+					current != nullptr ?
+						current->GetGeometryRuntimeData()
+							.skinInstance.get() :
+						nullptr;
+				const auto skinAddress =
+					reinterpret_cast<std::uintptr_t>(skin);
+				const auto partition =
+					skin != nullptr ?
+						skin->skinPartition.get() :
+						nullptr;
+				const auto partitionAddress =
+					reinterpret_cast<std::uintptr_t>(partition);
+				const bool attached =
+					current != nullptr &&
+					geometry == shape.appliedGeometry &&
+					skinAddress == shape.appliedSkin &&
+					partitionAddress ==
+						shape.appliedPartition;
+				expectedMounted =
+					expectedMounted && attached;
+				const char* changed = "first";
+				if (shape.hasPrevious)
+				{
+					changed =
+						(geometry != shape.previousGeometry ||
+						 skinAddress != shape.previousSkin ||
+						 partitionAddress !=
+							 shape.previousPartition) ?
+							"yes" :
+							"no";
+				}
+				shapeSummary += std::format(
+					" [shape='{}' geometry={:#x} skin={:#x} partition={:#x} expected_partition={:#x} attached={} changed={}]",
+					shape.name,
+					geometry,
+					skinAddress,
+					partitionAddress,
+					shape.appliedPartition,
+					attached,
+					changed);
+				shape.previousGeometry = geometry;
+				shape.previousSkin = skinAddress;
+				shape.previousPartition = partitionAddress;
+				shape.hasPrevious = true;
+			}
+			if (a_event == "cache_hit")
+			{
+				sceneReconstructionCacheHit = true;
+			}
+			logger::info(
+				"[SceneReconstructionDiag] event={} detail={} player={} biped={:#x} stocking={:#x} stocking_item={:#x} part_clone={:#x} active={} mounted={} expected_mounted={} cache_hit={} shapes={}{}",
+				a_event,
+				a_detail,
+				player != nullptr,
+				biped != nullptr ?
+					reinterpret_cast<std::uintptr_t>(biped.get()) :
+					0U,
+				reinterpret_cast<std::uintptr_t>(stockingObject),
+				stockingObject != nullptr ?
+					reinterpret_cast<std::uintptr_t>(
+						stockingObject->item) :
+					0U,
+				reinterpret_cast<std::uintptr_t>(partClone),
+				active.size(),
+				activeMounted,
+				expectedMounted,
+				sceneReconstructionCacheHit,
+				sceneReconstructionShapes.size(),
+				shapeSummary);
+		}
+#endif
+
+		[[nodiscard]] bool
+		ShouldPreserveAppliedShapeFitOnRefresh() const
+		{
+			if (active.empty())
+			{
+				return false;
+			}
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (player == nullptr)
+			{
+				return false;
+			}
+			const auto biped = player->GetBiped(false);
+			if (!biped)
+			{
+				return false;
+			}
+			const auto snapshot =
+				Manager::GetSingleton().GetSnapshot();
+			const auto* stockingObject =
+				FindCurrentStockingObject(*biped, snapshot);
+			if (stockingObject == nullptr ||
+			    stockingObject->partClone == nullptr)
+			{
+				return false;
+			}
+			for (const auto& entry : active)
+			{
+				auto* current = FindGeometry(
+					stockingObject->partClone.get(),
+					entry.shapeName);
+				if (current == nullptr)
+				{
+					return false;
+				}
+				if (current != entry.geometry.get() ||
+				    !entry.skin ||
+				    current->GetGeometryRuntimeData()
+							.skinInstance.get() !=
+						entry.skin.get() ||
+				    !entry.ours ||
+				    entry.skin->skinPartition.get() !=
+						entry.ours.get())
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
 		void EvaluateMain(const std::string_view a_reason)
 		{
 #ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
@@ -9574,6 +10036,69 @@ namespace CosAdaptive::Clipping
 			}
 #endif
 			PurgeRetired();
+			ArmNextSceneVerificationIfNeeded(a_reason);
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+			LogSceneReconstructionEvent("evaluate", a_reason);
+#endif
+			const bool modelRefreshReason =
+				a_reason == "player_node_update" ||
+				a_reason == "post_load_final" ||
+				a_reason == "player_scene_change_final" ||
+				a_reason == "player_scene_verify" ||
+				a_reason == "player_model_ready";
+			if (modelRefreshReason)
+			{
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				const auto biped =
+					player != nullptr ?
+						player->GetBiped(false) :
+						nullptr;
+				const auto modelSnapshot =
+					Manager::GetSingleton().GetSnapshot();
+				const auto* stockingObject =
+					biped != nullptr ?
+						FindCurrentStockingObject(
+							*biped,
+							modelSnapshot) :
+						nullptr;
+				const bool stockingReady =
+					stockingObject != nullptr &&
+					stockingObject->partClone != nullptr;
+				const bool expectsStocking =
+					!active.empty() ||
+					(modelSnapshot.stockingApplicable &&
+					 modelSnapshot.profileVerified);
+				if (player == nullptr || biped == nullptr ||
+				    (expectsStocking && !stockingReady))
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] {} deferred reason=model_not_ready player={} biped={} stocking={} part_clone={} active={}",
+						a_reason,
+						player != nullptr,
+						biped != nullptr,
+						stockingObject != nullptr,
+						stockingReady,
+						active.size());
+					if (a_reason != "player_model_ready")
+					{
+						ArmPostLoadRecoveryIfIdle(
+							"player_model_ready");
+					}
+					return;
+				}
+			}
+			if ((a_reason == "player_node_update" ||
+			     a_reason == "player_scene_change_final" ||
+			     a_reason == "player_scene_verify" ||
+			     a_reason == "player_model_ready") &&
+			    ShouldPreserveAppliedShapeFitOnRefresh())
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] {} kept intact applied fit shapes={}",
+					a_reason,
+					active.size());
+				return;
+			}
 			if (geometryIdentityChanged.exchange(false))
 			{
 				persistentShapeInputTrust.clear();
@@ -9590,9 +10115,28 @@ namespace CosAdaptive::Clipping
 			}
 			if (a_reason == "post_load_game")
 			{
-				ArmPostLoadRecovery();
+				ArmPostLoadRecovery("post_load_final");
 				logger::debug(
 					"[UnknownShoeClipping] post-load fit deferred reason=await_loaded_pose");
+				return;
+			}
+			if (a_reason == "player_scene_change")
+			{
+				if (!active.empty())
+				{
+					BeginSceneVerification();
+					logger::debug(
+						"[UnknownShoeClipping] scene verification started window_ms={} interval_ms={} shapes={}",
+						std::chrono::duration_cast<
+							std::chrono::milliseconds>(
+							kSceneVerificationWindow)
+							.count(),
+						kSceneVerificationInterval.count(),
+						active.size());
+				}
+				ArmPostLoadRecovery("player_scene_change_final");
+				logger::debug(
+					"[UnknownShoeClipping] scene-change fit deferred reason=await_loaded_pose");
 				return;
 			}
 			if (geometryCacheRefresh.exchange(false))
@@ -10132,6 +10676,11 @@ namespace CosAdaptive::Clipping
 							fitCacheHit = true;
 							fitFromPersistedCache =
 								true;
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+							LogSceneReconstructionEvent(
+								"cache_hit",
+								"persisted_with_references");
+#endif
 							logger::debug(
 								"[UnknownShoeShapeFit] persisted result cache hit profile='{}' stocking='{}' shoe='{}' strength={}",
 								snapshot.profileId,
@@ -10221,6 +10770,11 @@ namespace CosAdaptive::Clipping
 				{
 					fitCacheHit = true;
 					fitFromPersistedCache = true;
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+					LogSceneReconstructionEvent(
+						"cache_hit",
+						"persisted_without_references");
+#endif
 					logger::debug(
 						"[UnknownShoeShapeFit] persisted result cache hit without reference inputs profile='{}' stocking='{}' shoe='{}' strength={}",
 						snapshot.profileId,
@@ -14318,6 +14872,51 @@ namespace CosAdaptive::Clipping
 		RequestEvaluation("post_load_game");
 	}
 
+	void Runtime::RequestSceneChangeRecovery()
+	{
+		if (!m_impl->ready.load())
+		{
+			return;
+		}
+		bool cancelPending = false;
+		{
+			std::scoped_lock lock{
+				m_impl->postLoadRecoveryMutex
+			};
+			if (m_impl->postLoadRecoveryArmed &&
+			    m_impl->postLoadRecoveryFinalReason ==
+				    "post_load_final")
+			{
+				return;
+			}
+			if (m_impl->postLoadRecoveryArmed)
+			{
+				m_impl->postLoadRecoveryArmed = false;
+				++m_impl->postLoadRecoverySequence;
+				cancelPending = true;
+			}
+		}
+		m_impl->CancelSceneVerification();
+		if (cancelPending)
+		{
+			m_impl->postLoadRecoveryCv.notify_all();
+		}
+		RequestEvaluation("player_scene_change");
+	}
+
+#ifdef COS_SCENE_RECONSTRUCTION_DIAGNOSTIC_BUILD
+	void Runtime::LogSceneReconstructionEvent(
+		const std::string_view a_event,
+		const std::string_view a_detail)
+	{
+		if (!m_impl->ready.load())
+		{
+			return;
+		}
+		m_impl->LogSceneReconstructionEvent(a_event, a_detail);
+	}
+#endif
+
 	void Runtime::RequestShapeFitCalibration(
 		const std::string_view a_reason,
 		const std::uint64_t a_autoCalibrationTransaction)
@@ -14422,6 +15021,11 @@ namespace CosAdaptive::Clipping
 		{
 			return;
 		}
+		if (a_reason == "player_scene_verify" &&
+		    !m_impl->SceneVerificationActive())
+		{
+			return;
+		}
 #ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
 		if (AutoFitDiagnostics::IsActive() &&
 		    a_reason == "player_node_update")
@@ -14433,9 +15037,29 @@ namespace CosAdaptive::Clipping
 			return;
 		}
 #endif
-		if (a_reason == "player_node_update")
+		const bool cancelSceneVerification =
+			a_reason == "equip" ||
+			a_reason == "post_load_game" ||
+			a_reason == "new_game" ||
+			a_reason == "profile_changed" ||
+			a_reason == "profiles_reloaded" ||
+			a_reason == "shape_fit_tuning_changed" ||
+			a_reason == "clipping_tuning_changed" ||
+			a_reason == "shoe_tuning_changed";
+		if (cancelSceneVerification)
+		{
+			m_impl->CancelSceneVerification();
+		}
+		if (a_reason == "player_node_update" ||
+		    a_reason == "player_scene_change" ||
+		    a_reason == "player_scene_verify" ||
+		    a_reason == "player_model_ready")
 		{
 			m_impl->geometryCacheRefresh.store(true);
+		}
+		if (a_reason == "player_scene_change")
+		{
+			m_impl->geometryIdentityChanged.store(true);
 		}
 #ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
 		AutoFitDiagnostics::Event(
@@ -14444,6 +15068,7 @@ namespace CosAdaptive::Clipping
 		const bool diagnosticIdentityBoundary =
 			a_reason == "equip" ||
 			a_reason == "post_load_game" ||
+			a_reason == "player_scene_change" ||
 			a_reason == "new_game" ||
 			a_reason == "barefoot_snapshot" ||
 			a_reason == "profile_changed" ||
@@ -14482,6 +15107,7 @@ namespace CosAdaptive::Clipping
 
 	void Runtime::RestoreNow(const std::string_view a_reason)
 	{
+		m_impl->CancelSceneVerification();
 		m_impl->CancelPostLoadRecovery();
 		m_impl->PurgeRetired();
 		m_impl->RestorePristineApplied(a_reason);
@@ -14491,6 +15117,7 @@ namespace CosAdaptive::Clipping
 	void Runtime::RestoreActiveNow(
 		const std::string_view a_reason)
 	{
+		m_impl->CancelSceneVerification();
 		m_impl->CancelPostLoadRecovery();
 		m_impl->PurgeRetired();
 		const auto report =

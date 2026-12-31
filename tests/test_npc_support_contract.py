@@ -73,6 +73,18 @@ class NpcSupportContractTests(unittest.TestCase):
         self.assertIn("mainTaskQueued", self.npc)
         self.assertNotIn("std::this_thread::sleep_for", self.npc)
 
+    def test_input_event_loop_follows_the_next_link(self) -> None:
+        self.assertIn(
+            "for (auto* event = *a_events; event != nullptr; event = event->next)",
+            self.npc,
+        )
+        self.assertNotIn("++a_events", self.npc)
+        self.assertNotIn("++event", self.npc)
+        self.assertNotIn(
+            "for (auto event = a_events; *event != nullptr; ++event)",
+            self.npc,
+        )
+
     def test_player_paths_and_npc_paths_are_separated(self) -> None:
         self.assertNotIn("AutoCalibrateCurrent", self.npc)
         self.assertNotIn("ShapeFit", self.npc)
@@ -81,6 +93,28 @@ class NpcSupportContractTests(unittest.TestCase):
         self.assertIn("if (playerActor)", self.skee)
         self.assertIn("QueueNpcModelUpdate", self.skee)
         self.assertIn("QueueNpcModelUpdate", self.npc)
+
+    def test_hotkey_capture_uses_menu_input_callback_and_writes_dik(self) -> None:
+        compatibility_header = read("src/MenuFrameworkCompatibility.h")
+        compatibility = read("src/MenuFrameworkCompatibility.cpp")
+        self.assertIn("RegisterInputEvent(", compatibility_header)
+        self.assertIn('"RegisterInpoutEvent"', compatibility)
+        self.assertIn(
+            "MenuFrameworkCompatibility::RegisterInputEvent(",
+            self.npc,
+        )
+        self.assertIn("OnMenuInputEvent", self.npc)
+        self.assertIn("HandleHotkeyCaptureInput", self.npc)
+        self.assertIn("button->GetIDCode()", self.npc)
+        self.assertIn("SetNpcWorkbenchHotkey(keyCode)", self.npc)
+        self.assertIn(
+            "return HandleHotkeyCaptureInput(a_event);",
+            self.npc,
+        )
+        self.assertIn(
+            "bool __stdcall OnMenuFrameworkInput(RE::InputEvent* a_event)",
+            self.npc,
+        )
 
     def test_workbench_is_hotkey_bound_and_never_falls_back_to_player(self) -> None:
         self.assertIn("struct Session", self.npc)

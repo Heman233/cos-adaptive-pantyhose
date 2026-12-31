@@ -1484,7 +1484,8 @@ void Service::BeginHotkeyCapture()
         std::scoped_lock lock{ m_impl->mutex };
         m_impl->captureHotkey = true;
     }
-    logger::info("[NPC] Waiting for a new workbench hotkey (Escape cancels)");
+    logger::info(
+        "[NPC] Waiting for a new workbench hotkey (Escape or closing the menu cancels)");
 }
 
 void Service::CancelHotkeyCapture()
@@ -1843,7 +1844,7 @@ auto Service::OnInputEvent(RE::InputEvent* const* a_events) -> bool
         capturing = impl.captureHotkey;
     }
 
-    for (auto* event = *a_events; event != nullptr; ++a_events) {
+    for (auto* event = *a_events; event != nullptr; event = event->next) {
         if (event->GetDevice() != RE::INPUT_DEVICES::kKeyboard) {
             continue;
         }
@@ -1853,21 +1854,7 @@ auto Service::OnInputEvent(RE::InputEvent* const* a_events) -> bool
         }
         const auto keyCode = button->GetIDCode();
         if (capturing) {
-            if (keyCode == 0) {
-                continue;
-            }
-            if (keyCode == 0x01) {
-                CancelHotkeyCapture();
-            } else {
-                Manager::GetSingleton().SetNpcWorkbenchHotkey(keyCode);
-                {
-                    std::scoped_lock lock{ impl.mutex };
-                    impl.captureHotkey = false;
-                }
-                logger::info(
-                    "[NPC] Captured workbench hotkey code={}",
-                    keyCode);
-            }
+            (void)HandleHotkeyCaptureInput(event);
             return true;
         }
 
@@ -1893,6 +1880,45 @@ auto Service::OnInputEvent(RE::InputEvent* const* a_events) -> bool
         return true;
     }
     return false;
+}
+
+auto Service::OnMenuInputEvent(RE::InputEvent* a_event) -> bool
+{
+    return HandleHotkeyCaptureInput(a_event);
+}
+
+auto Service::HandleHotkeyCaptureInput(RE::InputEvent* a_event) -> bool
+{
+    if (a_event == nullptr ||
+        a_event->GetDevice() != RE::INPUT_DEVICES::kKeyboard) {
+        return false;
+    }
+    auto* button = a_event->AsButtonEvent();
+    if (button == nullptr || !button->IsDown()) {
+        return false;
+    }
+    {
+        std::scoped_lock lock{ m_impl->mutex };
+        if (!m_impl->captureHotkey) {
+            return false;
+        }
+    }
+
+    const auto keyCode = button->GetIDCode();
+    if (keyCode == 0) {
+        return true;
+    }
+    if (keyCode == 0x01) {
+        CancelHotkeyCapture();
+        return true;
+    }
+    Manager::GetSingleton().SetNpcWorkbenchHotkey(keyCode);
+    {
+        std::scoped_lock lock{ m_impl->mutex };
+        m_impl->captureHotkey = false;
+    }
+    logger::info("[NPC] Captured workbench hotkey code={}", keyCode);
+    return true;
 }
 
 namespace {
@@ -1987,6 +2013,11 @@ public:
     }
 };
 
+bool __stdcall OnMenuFrameworkInput(RE::InputEvent* a_event)
+{
+    return Service::GetSingleton().OnMenuInputEvent(a_event);
+}
+
 NpcEquipSink g_equipSink;
 NpcObjectLoadedSink g_objectLoadedSink;
 NpcInitScriptSink g_initScriptSink;
@@ -2029,6 +2060,14 @@ void Register()
         input->AddEventSink<RE::InputEvent*>(&g_inputSink);
     } else {
         logger::warn("[NPC] Input device manager unavailable; hotkey disabled");
+    }
+    if (MenuFrameworkCompatibility::RegisterInputEvent(
+            &OnMenuFrameworkInput)) {
+        logger::info(
+            "[NPC] Menu framework input-event capture hook registered");
+    } else {
+        logger::info(
+            "[NPC] Menu framework input-event capture hook unavailable; using global input sink");
     }
     Service::GetSingleton().Start();
     logger::info("[NPC] Event sinks registered");
