@@ -12,6 +12,11 @@
 #include "CosAdaptive.h"
 #include "JsonSupport.h"
 
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+#include "AutoFitDiagnostics.h"
+#include "SKEEIntegration.h"
+#endif
+
 #include <d3d11.h>
 
 #include <array>
@@ -264,6 +269,7 @@ namespace CosAdaptive::Clipping
 			std::string stockingKey;
 			std::string shoeKey;
 			std::vector<std::string> shapeNames;
+			bool finalGeometryReady{};
 		};
 
 		struct PristinePartition
@@ -273,6 +279,38 @@ namespace CosAdaptive::Clipping
 			RE::NiPointer<RE::NiSkinPartition> partition;
 			std::string shapeName;
 		};
+
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+		struct DiagnosticShapeBaseline
+		{
+			AutoFitDiagnostics::ShapeObservation baseline;
+			std::vector<std::uint32_t> affectedIndices;
+			std::vector<Vec3> inputPositions;
+			std::vector<Vec3> fittedPositions;
+			std::vector<std::array<std::uint32_t, 3>>
+				baseTriangles;
+			std::vector<std::uint32_t> refinedParents;
+			MaskIdentity appearanceMaskIdentity;
+			MaskIdentity shoeMaskIdentity;
+			std::uint64_t inputPositionFingerprint{};
+			std::uint64_t fittedPositionFingerprint{};
+			std::uint64_t appliedTopologyFingerprint{};
+			std::uint32_t baseVertexCount{};
+			bool appearanceMaskPresent{};
+			bool shoeMaskPresent{};
+			bool subdivisionPresent{};
+		};
+
+		struct DiagnosticSessionBaseline
+		{
+			std::string equipmentKey;
+			std::string profileId;
+			std::string stockingKey;
+			std::string shoeKey;
+			std::vector<std::string> channels;
+			std::vector<DiagnosticShapeBaseline> shapes;
+		};
+#endif
 
 		class RendererLock final
 		{
@@ -2117,162 +2155,9 @@ namespace CosAdaptive::Clipping
 			return true;
 		}
 
-		enum class AdoptedRestore
-		{
-			restored_exact,
-			restored_adopted,
-			replaced,
-			failed
-		};
-
-		AdoptedRestore RestoreAdoptedPartition(
-			RE::NiSkinPartition* a_current,
-			RE::NiSkinPartition* a_original,
-			RE::NiSkinPartition* a_ours,
-			const bool a_fullPrecision)
-		{
-			if (!SamePartitionLayout(a_current, a_original) ||
-			    !SamePartitionLayout(a_current, a_ours))
-			{
-				return AdoptedRestore::replaced;
-			}
-			if (PartitionsMatch(a_current, a_original))
-			{
-				return AdoptedRestore::restored_exact;
-			}
-
-			const bool exactOurs = PartitionsMatch(a_current, a_ours);
-			bool derived = exactOurs;
-			if (!derived)
-			{
-				for (std::uint32_t index = 0;
-				     index < a_current->numPartitions && !derived;
-				     ++index)
-				{
-					auto& current = a_current->partitions[index];
-					auto& original = a_original->partitions[index];
-					auto& ours = a_ours->partitions[index];
-					const auto indexBytes =
-						static_cast<std::size_t>(current.triangles) *
-						3U * sizeof(std::uint16_t);
-					const auto indexChanged =
-						std::memcmp(
-							original.buffData->rawIndexData,
-							ours.buffData->rawIndexData,
-							indexBytes) != 0;
-					if (indexChanged &&
-					    std::memcmp(
-							current.buffData->rawIndexData,
-							ours.buffData->rawIndexData,
-							indexBytes) == 0)
-					{
-						derived = true;
-						break;
-					}
-				}
-			}
-			if (!derived)
-			{
-				// A completely rebuilt partition is authoritative. Our old
-				// staging object is detached, so retire it and evaluate the
-				// replacement instead of repeatedly refusing every commit.
-				return AdoptedRestore::replaced;
-			}
-
-			RendererLock lock;
-			if (!lock)
-			{
-				return AdoptedRestore::failed;
-			}
-			for (std::uint32_t index = 0;
-			     index < a_current->numPartitions;
-			     ++index)
-			{
-				auto& current = a_current->partitions[index];
-				auto& original = a_original->partitions[index];
-				auto& ours = a_ours->partitions[index];
-				const auto bytes = static_cast<std::uint32_t>(
-					current.triangles * 3U * sizeof(std::uint16_t));
-				std::memcpy(
-					current.buffData->rawIndexData,
-					original.buffData->rawIndexData,
-					bytes);
-				const auto vertexBytes = static_cast<std::uint32_t>(
-					a_current->vertexCount *
-					current.buffData->vertexDesc.GetSize());
-				if (exactOurs)
-				{
-					std::memcpy(
-						current.buffData->rawVertexData,
-						original.buffData->rawVertexData,
-						vertexBytes);
-				}
-				else
-				{
-					const auto stride = current.vertexDesc.GetSize();
-					const auto currentPositions = DecodePositions(
-						current.buffData->rawVertexData,
-						a_current->vertexCount,
-						stride,
-						a_fullPrecision);
-					const auto originalPositions = DecodePositions(
-						original.buffData->rawVertexData,
-						a_current->vertexCount,
-						stride,
-						a_fullPrecision);
-					const auto ourPositions = DecodePositions(
-						ours.buffData->rawVertexData,
-						a_current->vertexCount,
-						stride,
-						a_fullPrecision);
-					if (currentPositions.size() != a_current->vertexCount ||
-					    originalPositions.size() != a_current->vertexCount ||
-					    ourPositions.size() != a_current->vertexCount)
-					{
-						return AdoptedRestore::failed;
-					}
-					std::vector<Vec3> restored;
-					restored.reserve(currentPositions.size());
-					for (std::size_t vertex = 0;
-					     vertex < currentPositions.size();
-					     ++vertex)
-					{
-						const auto delta = Subtract(
-							ourPositions[vertex],
-							originalPositions[vertex]);
-						restored.push_back(Subtract(
-							currentPositions[vertex],
-							delta));
-					}
-					if (!EncodeAndVerifyPositions(
-							current.buffData->rawVertexData,
-							restored,
-							a_current->vertexCount,
-							stride,
-							a_fullPrecision))
-					{
-						return AdoptedRestore::failed;
-					}
-				}
-				if (!UploadBufferLocked(
-						current.buffData->indexBuffer,
-						current.buffData->rawIndexData,
-						bytes) ||
-				    !UploadBufferLocked(
-						current.buffData->vertexBuffer,
-						current.buffData->rawVertexData,
-						vertexBytes))
-				{
-					return AdoptedRestore::failed;
-				}
-			}
-			return exactOurs ?
-				       AdoptedRestore::restored_exact :
-				       AdoptedRestore::restored_adopted;
-		}
-
 		class EventSink final :
-			public RE::BSTEventSink<RE::TESEquipEvent>
+			public RE::BSTEventSink<RE::TESEquipEvent>,
+			public RE::BSTEventSink<SKSE::NiNodeUpdateEvent>
 		{
 		public:
 			static EventSink* GetSingleton()
@@ -2287,6 +2172,13 @@ namespace CosAdaptive::Clipping
 					holder != nullptr)
 				{
 					holder->AddEventSink<RE::TESEquipEvent>(this);
+				}
+				if (auto* source =
+						SKSE::GetNiNodeUpdateEventSource();
+				    source != nullptr)
+				{
+					source->AddEventSink<SKSE::NiNodeUpdateEvent>(
+						this);
 				}
 			}
 
@@ -2318,6 +2210,25 @@ namespace CosAdaptive::Clipping
 						return RE::BSEventNotifyControl::kContinue;
 					}
 					Runtime::GetSingleton().RequestEvaluation("equip");
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+
+			RE::BSEventNotifyControl ProcessEvent(
+				const SKSE::NiNodeUpdateEvent* a_event,
+				RE::BSTEventSource<SKSE::NiNodeUpdateEvent>*) override
+			{
+				if (a_event == nullptr ||
+				    a_event->reference == nullptr)
+				{
+					return RE::BSEventNotifyControl::kContinue;
+				}
+				if (a_event->reference ==
+					    RE::PlayerCharacter::GetSingleton() ||
+				    a_event->reference->IsPlayerRef())
+				{
+					Runtime::GetSingleton().RequestEvaluation(
+						"player_node_update");
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
@@ -2394,6 +2305,12 @@ namespace CosAdaptive::Clipping
 				std::chrono::steady_clock::time_point,
 				RE::NiPointer<RE::NiSkinPartition>>>
 			retiredPartitions;
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+		std::optional<DiagnosticSessionBaseline>
+			diagnosticBaseline;
+		std::string diagnosticLastStartedKey;
+		bool diagnosticManualFitArmed{};
+#endif
 		std::string lastStatus;
 		mutable std::mutex statusMutex;
 		RuntimeStatus publishedStatus;
@@ -2846,12 +2763,15 @@ namespace CosAdaptive::Clipping
 			float maximumEdgeRatio{ 1.0F };
 			std::uint64_t outputVertexFingerprint{};
 			std::vector<CachedShapeFitVertex> finalVertices;
+			std::vector<CachedShapeFitVertex> displacements;
 			bool sparseFinalVertices{};
+			bool sparseDisplacements{};
 			std::uint64_t sparseFinalVerticesFingerprint{};
 			bool topologyFallback{};
 		};
 		struct CachedShapeFitResult
 		{
+			int cacheFormatVersion{ 4 };
 			std::string persistentKey;
 			std::string productionContextKey;
 			std::string profileId;
@@ -3059,7 +2979,8 @@ namespace CosAdaptive::Clipping
 			const CapturedGeometry* a_shoe,
 			const int a_strength,
 			const bool a_includeCurrentStockingVertices = true,
-			const bool a_includeFlatStockingVertices = true)
+			const bool a_includeFlatStockingVertices = true,
+			const bool a_includeShoeVertices = true)
 		{
 			auto hash = 1469598103934665603ULL;
 			hash = HashString(hash, a_snapshot.profileId);
@@ -3091,7 +3012,7 @@ namespace CosAdaptive::Clipping
 				a_shoe != nullptr ? 1U : 0U);
 			if (a_shoe != nullptr)
 			{
-				if (a_includeCurrentStockingVertices)
+				if (a_includeShoeVertices)
 				{
 					hash = HashVertices(
 						hash,
@@ -3205,8 +3126,11 @@ namespace CosAdaptive::Clipping
 			try
 			{
 				const auto& root = loaded.value;
+				const auto schemaVersion =
+					root.value("schemaVersion", 0);
 				if (!root.is_object() ||
-				    root.value("schemaVersion", 0) != 3 ||
+				    (schemaVersion != 3 &&
+				     schemaVersion != 4) ||
 				    root.value("kind", std::string{}) !=
 					    "shapeFitResults")
 				{
@@ -3233,6 +3157,12 @@ namespace CosAdaptive::Clipping
 						continue;
 					}
 					CachedShapeFitResult record;
+					record.cacheFormatVersion =
+						schemaVersion == 3 ?
+							3 :
+							item.value(
+								"formatVersion",
+								4);
 					record.persistentKey =
 						item.value(
 							"persistentKey",
@@ -3271,6 +3201,17 @@ namespace CosAdaptive::Clipping
 						item.value(
 							"coordinateSpace",
 							std::string{});
+					const bool displacementRecord =
+						record.cacheFormatVersion == 4;
+					if (displacementRecord &&
+					    record.coordinateSpace.empty())
+					{
+						record.coordinateSpace =
+							std::string{
+								ShapeFit::
+									kProductionCoordinateSpace
+							};
+					}
 					record.sourceFeetUsed =
 						item.value(
 							"sourceFeetUsed",
@@ -3284,19 +3225,24 @@ namespace CosAdaptive::Clipping
 							"targetVertices",
 							std::size_t{});
 					const bool productionRecord =
-						ShapeFit::
-							HasCurrentProductionIdentity(
-								static_cast<
-									std::uint32_t>(
+						displacementRecord ?
+							record.algorithmVersion ==
+								kShapeFitResultAlgorithmVersion :
+							ShapeFit::
+								HasCurrentProductionIdentity(
+									static_cast<
+										std::uint32_t>(
+										record
+											.algorithmVersion),
+									record.coordinateSpace,
 									record
-										.algorithmVersion),
-								record.coordinateSpace,
-								record
-									.productionContextKey);
+										.productionContextKey);
 					const bool legacyRecord =
 						record.algorithmVersion ==
 						kLegacyShapeFitResultAlgorithmVersion;
 					if (record.persistentKey.empty() ||
+					    (record.cacheFormatVersion != 3 &&
+					     record.cacheFormatVersion != 4) ||
 					    record.profileId.empty() ||
 					    record.stockingKey.empty() ||
 					    record.shoeKey.empty() ||
@@ -3313,9 +3259,14 @@ namespace CosAdaptive::Clipping
 					    record.targetPartitions > 32U ||
 					    record.targetVertices >
 						    kMaxRuntimeVertices ||
-					    (productionRecord &&
+					    ((!displacementRecord &&
+					      productionRecord &&
 					     (record.productionContextKey
 						      .empty() ||
+					      record.coordinateSpace !=
+						      ShapeFit::
+							      kProductionCoordinateSpace)) ||
+					     (displacementRecord &&
 					      record.coordinateSpace !=
 						      ShapeFit::
 							      kProductionCoordinateSpace)))
@@ -3373,7 +3324,116 @@ namespace CosAdaptive::Clipping
 							true;
 						std::optional<std::uint64_t>
 							parsedSparseFinalFingerprint;
-						if (productionRecord)
+						const auto inputVertices =
+							partItem.value(
+								"inputVertices",
+								std::size_t{});
+						const auto inputTriangles =
+							partItem.value(
+								"inputTriangles",
+								std::size_t{});
+						if (displacementRecord)
+						{
+							part.sparseDisplacements = true;
+							part.localFallbackVertices =
+								partItem.value(
+									"localFallbackVertices",
+									std::size_t{});
+							part.maxPushObserved =
+								static_cast<float>(
+									partItem.value(
+										"maxPushObserved",
+										0.0));
+							part.maxPullObserved =
+								static_cast<float>(
+									partItem.value(
+										"maxPullObserved",
+										0.0));
+							part.flippedTriangles =
+								partItem.value(
+									"flippedTriangles",
+									std::size_t{});
+							part.minimumEdgeRatio =
+								static_cast<float>(
+									partItem.value(
+										"minimumEdgeRatio",
+										0.0));
+							part.maximumEdgeRatio =
+								static_cast<float>(
+									partItem.value(
+										"maximumEdgeRatio",
+										0.0));
+							productionFieldsValid =
+								inputVertices != 0 &&
+								inputVertices <=
+									kMaxRuntimeVertices &&
+								inputTriangles != 0 &&
+								inputTriangles <=
+									kMaxRuntimeTriangles &&
+								std::isfinite(
+									part
+										.maxPushObserved) &&
+								part.maxPushObserved >=
+									0.0F &&
+								std::isfinite(
+									part
+										.maxPullObserved) &&
+								part.maxPullObserved >=
+									0.0F &&
+								part.flippedTriangles <=
+									inputTriangles &&
+								std::isfinite(
+									part
+										.minimumEdgeRatio) &&
+								part.minimumEdgeRatio >
+									0.0F &&
+								std::isfinite(
+									part
+										.maximumEdgeRatio) &&
+								part.maximumEdgeRatio >=
+									part.minimumEdgeRatio &&
+								part.flippedTriangles == 0 &&
+								part.movedVertices != 0 &&
+								part.minimumEdgeRatio >=
+									0.25F &&
+								part.maximumEdgeRatio <=
+									4.0001F;
+							if (productionFieldsValid)
+							{
+								part.inputProof.contextKey =
+									record.persistentKey;
+								part.inputProof.profileId =
+									record.profileId;
+								part.inputProof.stockingKey =
+									record.stockingKey;
+								part.inputProof.shoeKey =
+									record.shoeKey;
+								part.inputProof.shapeName =
+									part.shapeName;
+								part.inputProof.topology =
+									part.topology;
+								part.inputProof.inputVertices =
+									inputVertices;
+								part.inputProof.inputTriangles =
+									inputTriangles;
+								part.inputProof.strength =
+									record.strength;
+								part.inputProof
+									.algorithmVersion =
+									static_cast<
+										std::uint32_t>(
+										record
+											.algorithmVersion);
+								part.inputProof
+									.coordinateSpace =
+									record
+										.coordinateSpace;
+								part.inputProof.source =
+									ShapeFit::GeometrySource::
+										firstTakeover;
+							}
+						}
+						else if (productionRecord)
 						{
 							part.sparseFinalVertices =
 								partItem.value(
@@ -3387,14 +3447,6 @@ namespace CosAdaptive::Clipping
 								ShapeFit::
 									ParseGeometrySource(
 										inputSourceName);
-							const auto inputVertices =
-								partItem.value(
-									"inputVertices",
-									std::size_t{});
-							const auto inputTriangles =
-								partItem.value(
-									"inputTriangles",
-									std::size_t{});
 							const auto parsedInputFingerprint =
 								ParseHex64(
 									partItem.value(
@@ -3537,9 +3589,11 @@ namespace CosAdaptive::Clipping
 									*parsedOutputFingerprint;
 							}
 						}
-						const auto finalIter =
+						const auto valuesIter =
 							partItem.find(
-								"finalVertices");
+								displacementRecord ?
+									"vertexDisplacements" :
+									"finalVertices");
 						if (part.shapeName.empty() ||
 						    !productionFieldsValid ||
 						    parsedTopology.ec !=
@@ -3553,44 +3607,48 @@ namespace CosAdaptive::Clipping
 							    kMaxRuntimeVertices ||
 						    part.movedVertices >
 							    kMaxRuntimeVertices ||
-						    finalIter == partItem.end() ||
-						    !finalIter->is_array() ||
-						    finalIter->size() >
+						    valuesIter == partItem.end() ||
+						    !valuesIter->is_array() ||
+						    valuesIter->size() >
 							    kMaxRuntimeVertices)
 						{
 							continue;
 						}
-						part.finalVertices.reserve(
-							finalIter->size());
+						auto& cachedValues =
+							displacementRecord ?
+								part.displacements :
+								part.finalVertices;
+						cachedValues.reserve(valuesIter->size());
 						bool validPart = true;
 						std::uint32_t previousIndex = 0;
 						bool hasPreviousIndex = false;
-						for (const auto& final :
-						     *finalIter)
+						for (const auto& value :
+						     *valuesIter)
 						{
-							if (!final.is_array() ||
-							    final.size() != 4)
+							if (!value.is_array() ||
+							    value.size() != 4)
 							{
 								validPart = false;
 								break;
 							}
 							const auto index =
-								final[0].get<
+								value[0].get<
 									std::uint32_t>();
 							Vec3 position{
 								static_cast<float>(
-									final[1]
+									value[1]
 										.get<double>()),
 								static_cast<float>(
-									final[2]
+									value[2]
 										.get<double>()),
 								static_cast<float>(
-									final[3]
+									value[3]
 										.get<double>())
 							};
 							if (index >=
 								    kMaxRuntimeVertices ||
-							    (part.sparseFinalVertices &&
+							    ((part.sparseFinalVertices ||
+							      part.sparseDisplacements) &&
 								 index >=
 									 part.inputProof
 										 .inputVertices) ||
@@ -3599,14 +3657,15 @@ namespace CosAdaptive::Clipping
 								validPart = false;
 								break;
 							}
-							if (part.sparseFinalVertices &&
+							if ((part.sparseFinalVertices ||
+							     part.sparseDisplacements) &&
 							    hasPreviousIndex &&
 							    index <= previousIndex)
 							{
 								validPart = false;
 								break;
 							}
-							part.finalVertices.push_back(
+							cachedValues.push_back(
 								CachedShapeFitVertex{
 									index,
 									position
@@ -3633,6 +3692,16 @@ namespace CosAdaptive::Clipping
 								part.sparseFinalVerticesFingerprint =
 									*parsedSparseFinalFingerprint;
 							}
+						}
+						if (validPart &&
+						    part.sparseDisplacements)
+						{
+							validPart =
+								!part.displacements
+									 .empty() &&
+								part.displacements.size() <=
+									part.inputProof
+										.inputVertices;
 						}
 						if (validPart)
 						{
@@ -3689,17 +3758,6 @@ namespace CosAdaptive::Clipping
 				json parts = json::array();
 				for (const auto& part : record->parts)
 				{
-					json final = json::array();
-					for (const auto& vertex :
-					     part.finalVertices)
-					{
-						final.push_back({
-							vertex.index,
-							vertex.position.x,
-							vertex.position.y,
-							vertex.position.z
-						});
-					}
 					json partJson{
 						{ "shapeName", part.shapeName },
 						{
@@ -3719,36 +3777,25 @@ namespace CosAdaptive::Clipping
 						{
 							"movedVertices",
 							part.movedVertices
-						},
-						{
-							"finalVertices",
-							std::move(final)
 						}
 					};
-					if (record->algorithmVersion ==
-					    kShapeFitResultAlgorithmVersion)
+					if (record->cacheFormatVersion != 3)
 					{
-						partJson["inputSource"] =
-							ShapeFit::GeometrySourceName(
-								part.inputProof.source);
+						json displacements = json::array();
+						for (const auto& vertex :
+						     part.displacements)
+						{
+							displacements.push_back({
+								vertex.index,
+								vertex.position.x,
+								vertex.position.y,
+								vertex.position.z
+							});
+						}
 						partJson["inputVertices"] =
 							part.inputProof.inputVertices;
 						partJson["inputTriangles"] =
 							part.inputProof.inputTriangles;
-						partJson["inputVertexFingerprint"] =
-							std::format(
-								"{:016X}",
-								part.inputProof
-									.inputVertexFingerprint);
-						partJson["flatReferenceFingerprint"] =
-							std::format(
-								"{:016X}",
-								part.inputProof
-									.flatReferenceFingerprint);
-						partJson["outputVertexFingerprint"] =
-							std::format(
-								"{:016X}",
-								part.outputVertexFingerprint);
 						partJson["localFallbackVertices"] =
 							part.localFallbackVertices;
 						partJson["maxPushObserved"] =
@@ -3763,15 +3810,73 @@ namespace CosAdaptive::Clipping
 							part.maximumEdgeRatio;
 						partJson["topologyFallback"] =
 							part.topologyFallback;
-						partJson["sparseFinalVertices"] =
-							part.sparseFinalVertices;
-						if (part.sparseFinalVertices)
+						partJson["vertexDisplacements"] =
+							std::move(displacements);
+					}
+					else
+					{
+						json final = json::array();
+						for (const auto& vertex :
+						     part.finalVertices)
 						{
-							partJson["sparseFinalVerticesFingerprint"] =
+							final.push_back({
+								vertex.index,
+								vertex.position.x,
+								vertex.position.y,
+								vertex.position.z
+							});
+						}
+						partJson["finalVertices"] =
+							std::move(final);
+						if (record->algorithmVersion ==
+						    kShapeFitResultAlgorithmVersion)
+						{
+							partJson["inputSource"] =
+								ShapeFit::GeometrySourceName(
+									part.inputProof.source);
+							partJson["inputVertices"] =
+								part.inputProof.inputVertices;
+							partJson["inputTriangles"] =
+								part.inputProof.inputTriangles;
+							partJson["inputVertexFingerprint"] =
+								std::format(
+									"{:016X}",
+									part.inputProof
+										.inputVertexFingerprint);
+							partJson["flatReferenceFingerprint"] =
+								std::format(
+									"{:016X}",
+									part.inputProof
+										.flatReferenceFingerprint);
+							partJson["outputVertexFingerprint"] =
 								std::format(
 									"{:016X}",
 									part
-										.sparseFinalVerticesFingerprint);
+										.outputVertexFingerprint);
+							partJson["localFallbackVertices"] =
+								part.localFallbackVertices;
+							partJson["maxPushObserved"] =
+								part.maxPushObserved;
+							partJson["maxPullObserved"] =
+								part.maxPullObserved;
+							partJson["flippedTriangles"] =
+								part.flippedTriangles;
+							partJson["minimumEdgeRatio"] =
+								part.minimumEdgeRatio;
+							partJson["maximumEdgeRatio"] =
+								part.maximumEdgeRatio;
+							partJson["topologyFallback"] =
+								part.topologyFallback;
+							partJson["sparseFinalVertices"] =
+								part.sparseFinalVertices;
+							if (part.sparseFinalVertices)
+							{
+								partJson["sparseFinalVerticesFingerprint"] =
+									std::format(
+										"{:016X}",
+										part
+											.sparseFinalVerticesFingerprint);
+							}
 						}
 					}
 					parts.push_back(std::move(partJson));
@@ -3809,10 +3914,15 @@ namespace CosAdaptive::Clipping
 						"targetVertices",
 						record->targetVertices
 					},
+					{
+						"formatVersion",
+						record->cacheFormatVersion
+					},
 					{ "parts", std::move(parts) }
 				};
-				if (record->algorithmVersion ==
-				    kShapeFitResultAlgorithmVersion)
+				if (record->cacheFormatVersion == 3 &&
+				    record->algorithmVersion ==
+					    kShapeFitResultAlgorithmVersion)
 				{
 					recordJson["productionContextKey"] =
 						record->productionContextKey;
@@ -3823,7 +3933,7 @@ namespace CosAdaptive::Clipping
 					std::move(recordJson));
 			}
 			const json root{
-				{ "schemaVersion", 3 },
+				{ "schemaVersion", 4 },
 				{ "kind", "shapeFitResults" },
 				{ "results", std::move(results) }
 			};
@@ -3843,7 +3953,9 @@ namespace CosAdaptive::Clipping
 				const CapturedGeometry& a_stocking,
 				const std::span<const Vec3> a_flatVertices,
 				const std::string_view a_contextKey,
-				const int a_strength)
+				const int a_strength,
+				const std::optional<ShapeFit::GeometrySource>
+					a_sourceOverride = std::nullopt)
 		{
 			ShapeFit::InputProof proof;
 			proof.contextKey = std::string{ a_contextKey };
@@ -3875,7 +3987,9 @@ namespace CosAdaptive::Clipping
 				std::string{
 					ShapeFit::kProductionCoordinateSpace
 				};
-			proof.source = a_stocking.inputStatus;
+			proof.source =
+				a_sourceOverride.value_or(
+					a_stocking.inputStatus);
 			return proof;
 		}
 
@@ -3883,6 +3997,7 @@ namespace CosAdaptive::Clipping
 			const ShapeFitWorkerResult>
 			BuildPersistedShapeFitResult(
 				const std::string_view a_persistentKey,
+				const std::string_view a_legacyPersistentKey,
 				const std::string_view a_productionContextKey,
 				const Snapshot& a_snapshot,
 				const std::vector<CapturedGeometry>& a_stockings,
@@ -3890,50 +4005,148 @@ namespace CosAdaptive::Clipping
 					a_flatStockings,
 				const CapturedFeetGeometry& a_targetFeet,
 				const CapturedGeometry* a_shoe,
-				const int a_strength)
+				const int a_strength,
+				const bool a_allowReplayScan = false)
 		{
 			LoadShapeFitResultCache();
+			const CachedShapeFitResult* cachedPtr = nullptr;
 			auto found =
 				shapeFitResultCache.find(
 					std::string{ a_persistentKey });
-			bool matchedStableIdentity = false;
-			if (found == shapeFitResultCache.end())
+			if (found != shapeFitResultCache.end())
 			{
-				for (auto iter =
-					     shapeFitResultCache.begin();
-				     iter != shapeFitResultCache.end();
-				     ++iter)
+				cachedPtr = &found->second;
+			}
+			else if (!a_legacyPersistentKey.empty())
+			{
+				const auto legacy =
+					shapeFitResultCache.find(
+						std::string{
+							a_legacyPersistentKey
+						});
+				if (legacy !=
+					    shapeFitResultCache.end() &&
+				    legacy->second.cacheFormatVersion == 3)
 				{
-					const auto& cached =
-						iter->second;
-					if (cached.strength != a_strength ||
-					    FoldAscii(cached.profileId) !=
-						    FoldAscii(a_snapshot.profileId) ||
-					    FoldAscii(cached.stockingKey) !=
-						    FoldAscii(a_snapshot.stockingKey) ||
-					    FoldAscii(cached.shoeKey) !=
-						    FoldAscii(a_snapshot.shoeKey) ||
-					    !ShapeFit::HasCurrentProductionIdentity(
-						    static_cast<std::uint32_t>(
-							    cached
-								    .algorithmVersion),
-						    cached.coordinateSpace,
-						    cached.productionContextKey))
+					cachedPtr = &legacy->second;
+				}
+			}
+			if (cachedPtr == nullptr && a_allowReplayScan)
+			{
+				const CachedShapeFitResult* candidate = nullptr;
+				bool metadataMatched = false;
+				bool topologyMatched = false;
+				bool ambiguous = false;
+				for (const auto& [key, record] :
+				     shapeFitResultCache)
+				{
+					if (record.cacheFormatVersion != 4 ||
+					    record.algorithmVersion !=
+						    kShapeFitResultAlgorithmVersion ||
+					    (!record.coordinateSpace.empty() &&
+					     record.coordinateSpace !=
+						     ShapeFit::
+							     kProductionCoordinateSpace) ||
+					    record.strength != a_strength ||
+					    FoldAscii(record.profileId) !=
+						    FoldAscii(
+							    a_snapshot.profileId) ||
+					    FoldAscii(record.stockingKey) !=
+						    FoldAscii(
+							    a_snapshot.stockingKey) ||
+					    FoldAscii(record.shoeKey) !=
+						    FoldAscii(
+							    a_snapshot.shoeKey))
 					{
 						continue;
 					}
-					if (found ==
-						    shapeFitResultCache.end() ||
-					    cached.updatedAt >
-						    found->second.updatedAt)
+					if (a_targetFeet.available &&
+					    (record.targetPartitions !=
+						     a_targetFeet
+							     .partitionCount ||
+					     record.targetVertices !=
+						     a_targetFeet.vertices
+							     .size()))
 					{
-						found = iter;
+						continue;
 					}
+					metadataMatched = true;
+					const auto stockedTopologyMatches =
+						[&](const CachedShapeFitResult& a_record) {
+							for (const auto& stocking :
+							     a_stockings)
+							{
+								const auto topology =
+									TopologySignature(
+										stocking
+											.vertices
+											.size(),
+										stocking
+											.triangles);
+								for (const auto& part :
+								     a_record.parts)
+								{
+									if (part.shapeName ==
+										    stocking
+											    .shapeName &&
+									    part.topology ==
+										    topology &&
+									    part.inputProof
+											    .inputVertices ==
+										    stocking
+											    .vertices
+											    .size() &&
+									    part.inputProof
+											    .inputTriangles ==
+										    stocking
+											    .triangles
+											    .size())
+									{
+										return true;
+									}
+								}
+							}
+							return false;
+						};
+					if (!stockedTopologyMatches(record))
+					{
+						continue;
+					}
+					topologyMatched = true;
+					if (candidate != nullptr)
+					{
+						ambiguous = true;
+						break;
+					}
+					candidate = &record;
 				}
-				matchedStableIdentity =
-					found != shapeFitResultCache.end();
+				if (candidate != nullptr && !ambiguous)
+				{
+					cachedPtr = candidate;
+					logger::debug(
+						"[UnknownShoeShapeFit] persisted displacement replay matched without reference inputs profile='{}' stocking='{}' shoe='{}' strength={}",
+						a_snapshot.profileId,
+						a_snapshot.stockingKey,
+						a_snapshot.shoeKey,
+						a_strength);
+				}
+				else
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] persisted displacement replay unavailable reason={} profile='{}' stocking='{}' shoe='{}' strength={}",
+						ambiguous ?
+							"ambiguous_metadata" :
+							(metadataMatched &&
+									 !topologyMatched ?
+								 "topology_mismatch" :
+								 "metadata_mismatch"),
+						a_snapshot.profileId,
+						a_snapshot.stockingKey,
+						a_snapshot.shoeKey,
+						a_strength);
+				}
 			}
-			if (found == shapeFitResultCache.end())
+			if (cachedPtr == nullptr)
 			{
 				logger::debug(
 					"[UnknownShoeShapeFit] persisted result cache miss reason=key_not_found profile='{}' stocking='{}' shoe='{}' strength={}",
@@ -3943,12 +4156,17 @@ namespace CosAdaptive::Clipping
 					a_strength);
 				return nullptr;
 			}
-			const auto& cached = found->second;
-			if (!ShapeFit::HasCurrentProductionIdentity(
-				    static_cast<std::uint32_t>(
-					    cached.algorithmVersion),
-				    cached.coordinateSpace,
-				    cached.productionContextKey) ||
+			const auto& cached = *cachedPtr;
+			const bool displacementRecord =
+				cached.cacheFormatVersion == 4;
+			if ((displacementRecord ?
+				     cached.algorithmVersion !=
+					     kShapeFitResultAlgorithmVersion :
+				     !ShapeFit::HasCurrentProductionIdentity(
+					     static_cast<std::uint32_t>(
+						     cached.algorithmVersion),
+					     cached.coordinateSpace,
+					     cached.productionContextKey)) ||
 			    cached.strength != a_strength ||
 			    FoldAscii(cached.profileId) !=
 				    FoldAscii(a_snapshot.profileId) ||
@@ -3963,15 +4181,6 @@ namespace CosAdaptive::Clipping
 					a_snapshot.stockingKey,
 					a_snapshot.shoeKey);
 				return nullptr;
-			}
-			if (matchedStableIdentity)
-			{
-				logger::debug(
-					"[UnknownShoeShapeFit] persisted result matched by stable equipment identity profile='{}' stocking='{}' shoe='{}' strength={}",
-					a_snapshot.profileId,
-					a_snapshot.stockingKey,
-					a_snapshot.shoeKey,
-					a_strength);
 			}
 
 			auto result = std::make_shared<
@@ -4006,8 +4215,14 @@ namespace CosAdaptive::Clipping
 			{
 				const auto& stocking =
 					a_stockings[stockingIndex];
+				const bool useDisplacementOnRefresh =
+					displacementRecord &&
+					stocking.inputStatus ==
+						ShapeFit::GeometrySource::
+							replacedUnverified;
 				if (!ShapeFit::AllowsShapeFitInput(
-					    stocking.inputStatus))
+					    stocking.inputStatus) &&
+				    !useDisplacementOnRefresh)
 				{
 					continue;
 				}
@@ -4019,10 +4234,19 @@ namespace CosAdaptive::Clipping
 								stockingIndex]
 						} :
 						std::span<const Vec3>{};
-				if (flatVertices.size() !=
-				    stocking.vertices.size())
+				const bool hasFlatForShape =
+					flatVertices.size() ==
+					stocking.vertices.size();
+				if (!hasFlatForShape && !displacementRecord)
 				{
 					continue;
+				}
+				if (displacementRecord && !hasFlatForShape)
+				{
+					logger::debug(
+						"[UnknownShoeShapeFit] replaying saved displacement without flat reference shape='{}' vertices={}",
+						stocking.shapeName,
+						stocking.vertices.size());
 				}
 				ShapeFitPartResult part;
 				part.shapeName = stocking.shapeName;
@@ -4035,7 +4259,14 @@ namespace CosAdaptive::Clipping
 						stocking,
 						flatVertices,
 						a_productionContextKey,
-						a_strength);
+						a_strength,
+						useDisplacementOnRefresh ?
+							std::optional<
+								ShapeFit::GeometrySource>{
+								ShapeFit::GeometrySource::
+									firstTakeover
+							} :
+							std::nullopt);
 				part.strengthApplied =
 					static_cast<float>(a_strength);
 				const auto cachedPart =
@@ -4077,37 +4308,99 @@ namespace CosAdaptive::Clipping
 				std::vector<std::uint8_t> seen(
 					candidate.size(),
 					0);
-				for (const auto& final :
-				     cachedPart->finalVertices)
+				if (displacementRecord)
 				{
-					if (final.index >=
-						    candidate.size() ||
-					    !std::isfinite(
-						    final.position.x) ||
-					    !std::isfinite(
-						    final.position.y) ||
-					    !std::isfinite(
-						    final.position.z) ||
-					    seen[final.index] != 0)
+					valid =
+						cachedPart->sparseDisplacements &&
+						!cachedPart->displacements.empty();
+					for (const auto& displacement :
+					     cachedPart->displacements)
+					{
+						if (displacement.index >=
+							    candidate.size() ||
+						    !IsFinite(
+							    displacement.position) ||
+						    seen[displacement.index] != 0)
+						{
+							valid = false;
+							break;
+						}
+						seen[displacement.index] = 1;
+						const auto& input =
+							stocking.vertices
+								[displacement
+									 .index];
+						candidate[displacement.index] =
+							Vec3{
+								input.x +
+									displacement
+										.position.x,
+								input.y +
+									displacement
+										.position.y,
+								input.z +
+									displacement
+										.position.z
+							};
+					}
+				}
+				else
+				{
+					if (cachedPart->sparseFinalVertices &&
+					    (part.inputProof.inputVertexFingerprint !=
+						     cachedPart->inputProof
+							     .inputVertexFingerprint ||
+					     part.inputProof.flatReferenceFingerprint !=
+						     cachedPart->inputProof
+							     .flatReferenceFingerprint))
 					{
 						valid = false;
-						break;
 					}
-					seen[final.index] = 1;
-					candidate[final.index] =
-						final.position;
-				}
-				if (!cachedPart->sparseFinalVertices &&
-				    std::ranges::any_of(
-					    seen,
-					    [](const auto value) {
-						    return value == 0;
-					    }))
-				{
-					valid = false;
+					for (const auto& final :
+					     cachedPart->finalVertices)
+					{
+						if (!valid ||
+						    final.index >=
+							    candidate.size() ||
+						    !IsFinite(
+							    final.position) ||
+						    seen[final.index] != 0)
+						{
+							valid = false;
+							break;
+						}
+						seen[final.index] = 1;
+						candidate[final.index] =
+							final.position;
+					}
+					if (!cachedPart->sparseFinalVertices &&
+					    std::ranges::any_of(
+						    seen,
+						    [](const auto value) {
+							    return value == 0;
+						    }))
+					{
+						valid = false;
+					}
 				}
 				if (!valid)
 				{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+					if (displacementRecord)
+					{
+						AutoFitDiagnostics::Event(
+							AutoFitDiagnostics::
+								PluginEvent::
+									cacheDisplacementRejected,
+							std::format(
+								"shape={} cache_format={} stored_displacements={} reason=invalid_displacement_or_topology",
+								part.shapeName,
+								cached.cacheFormatVersion,
+								cachedPart
+									->displacements
+									.size()));
+					}
+#endif
 					part.result.status =
 						ShapeFit::ShapeFitStatus::
 							noCandidate;
@@ -4117,6 +4410,22 @@ namespace CosAdaptive::Clipping
 						std::move(part));
 					continue;
 				}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				if (displacementRecord)
+				{
+					AutoFitDiagnostics::Event(
+						AutoFitDiagnostics::
+							PluginEvent::
+								cacheDisplacementApplied,
+						std::format(
+							"shape={} cache_format={} stored_displacements={} result=candidate_ready",
+							part.shapeName,
+							cached.cacheFormatVersion,
+							cachedPart
+								->displacements
+								.size()));
+				}
+#endif
 				part.result.status =
 					ShapeFit::ShapeFitStatus::planned;
 				part.result.reason =
@@ -4148,7 +4457,8 @@ namespace CosAdaptive::Clipping
 				part.result.stats.maximumEdgeRatio =
 					cachedPart->maximumEdgeRatio;
 				part.outputVertexFingerprint =
-					cachedPart->sparseFinalVertices ?
+					(displacementRecord ||
+					 cachedPart->sparseFinalVertices) ?
 						ShapeFit::FingerprintVertices(
 							part.result.vertices) :
 						cachedPart->outputVertexFingerprint;
@@ -4156,6 +4466,9 @@ namespace CosAdaptive::Clipping
 					cachedPart->topologyFallback;
 				part.persistedSparseFinalVertices =
 					cachedPart->sparseFinalVertices;
+				const bool revalidateGeometry =
+					displacementRecord ||
+					!part.persistedSparseFinalVertices;
 
 				// Saved final vertices are absolute positions. Validate
 				// them against the current baseline instead of requiring
@@ -4205,8 +4518,11 @@ namespace CosAdaptive::Clipping
 						a_shoe != nullptr ?
 							&shoeConfig :
 							nullptr,
-						!part.topologyFallback,
-						!part.persistedSparseFinalVertices);
+						!part.topologyFallback &&
+							hasFlatForShape,
+						revalidateGeometry,
+						displacementRecord &&
+							!hasFlatForShape);
 				if (!validation.valid)
 				{
 					part.result.status =
@@ -4300,6 +4616,39 @@ namespace CosAdaptive::Clipping
 				std::move(result));
 		}
 
+		[[nodiscard]] bool StoreShapeFitResult(
+			const CachedShapeFitResult& a_record,
+			std::string& a_error)
+		{
+			LoadShapeFitResultCache();
+			auto next = shapeFitResultCache;
+			std::erase_if(
+				next,
+				[&](const auto& a_entry) {
+					const auto& existing = a_entry.second;
+					return FoldAscii(existing.profileId) ==
+						       FoldAscii(a_record.profileId) &&
+					       FoldAscii(existing.stockingKey) ==
+						       FoldAscii(
+							       a_record.stockingKey) &&
+					       FoldAscii(existing.shoeKey) ==
+						       FoldAscii(a_record.shoeKey);
+				});
+			next[a_record.persistentKey] = a_record;
+			const auto path =
+				Manager::GetSingleton().ConfigDirectory() /
+				kShapeFitResultCacheFile;
+			if (!SaveShapeFitResultCache(
+				    next,
+				    path,
+				    a_error))
+			{
+				return false;
+			}
+			shapeFitResultCache = std::move(next);
+			return true;
+		}
+
 		void PersistShapeFitResult(
 			const std::string_view a_persistentKey,
 			const std::string_view a_productionContextKey,
@@ -4330,6 +4679,7 @@ namespace CosAdaptive::Clipping
 				return;
 			}
 			CachedShapeFitResult record;
+			record.cacheFormatVersion = 4;
 			record.persistentKey =
 				std::string{ a_persistentKey };
 			record.productionContextKey =
@@ -4417,8 +4767,8 @@ namespace CosAdaptive::Clipping
 					result.outputVertexFingerprint;
 				part.topologyFallback =
 					result.topologyFallback;
-				part.sparseFinalVertices = true;
-				part.finalVertices.reserve(
+				part.sparseDisplacements = true;
+				part.displacements.reserve(
 					part.movedVertices);
 				for (std::size_t vertex = 0;
 				     vertex <
@@ -4436,22 +4786,18 @@ namespace CosAdaptive::Clipping
 					{
 						continue;
 					}
-					part.finalVertices.push_back(
+					part.displacements.push_back(
 						CachedShapeFitVertex{
 							static_cast<
 								std::uint32_t>(
 								vertex),
-							result.result
-								.vertices[vertex]
+							movement
 						});
 				}
-				if (part.finalVertices.empty())
+				if (part.displacements.empty())
 				{
 					continue;
 				}
-				part.sparseFinalVerticesFingerprint =
-					FingerprintSparseFinalVertices(
-						part.finalVertices);
 				record.parts.push_back(std::move(part));
 				++savedParts;
 			}
@@ -4468,12 +4814,46 @@ namespace CosAdaptive::Clipping
 					a_strength;
 			}
 			logger::debug(
-				"[UnknownShoeShapeFit] result staged for manual save profile='{}' stocking='{}' shoe='{}' strength={} parts={}",
+				"[UnknownShoeShapeFit] result staged profile='{}' stocking='{}' shoe='{}' strength={} parts={}",
 				a_snapshot.profileId,
 				a_snapshot.stockingKey,
 				a_snapshot.shoeKey,
 				a_strength,
 				savedParts);
+			if (autoCalibrationTransaction.load() == 0)
+			{
+				std::string error;
+				if (StoreShapeFitResult(
+					    *pendingShapeFitResult,
+					    error))
+				{
+					pendingShapeFitResult.reset();
+					{
+						std::scoped_lock lock{
+							statusMutex
+						};
+						publishedStatus
+							.shapeFitSavePending =
+							false;
+						publishedStatus
+							.shapeFitSavePendingStrength =
+							0;
+					}
+					logger::debug(
+						"[UnknownShoeShapeFit] result persisted automatically profile='{}' stocking='{}' shoe='{}' strength={} parts={}",
+						a_snapshot.profileId,
+						a_snapshot.stockingKey,
+						a_snapshot.shoeKey,
+						a_strength,
+						savedParts);
+				}
+				else
+				{
+					logger::warn(
+						"[UnknownShoeShapeFit] automatic cache save failed; manual save remains available: {}",
+						error);
+				}
+			}
 		}
 
 		[[nodiscard]] static std::string BuildShapeFitSessionKey(
@@ -5397,6 +5777,16 @@ namespace CosAdaptive::Clipping
 					job = std::move(*shapeFitJob);
 					shapeFitJob.reset();
 				}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						shapeFitWorkerStarted,
+					std::format(
+						"generation={} profiles={} shapes={}",
+						job.generation,
+						job.profileId,
+						job.parts.size()));
+#endif
 
 				ShapeFitWorkerResult result;
 				try
@@ -5461,6 +5851,14 @@ namespace CosAdaptive::Clipping
 						job.stockingKey,
 						job.shoeKey,
 						readyPlanMs);
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+					AutoFitDiagnostics::Event(
+						AutoFitDiagnostics::PluginEvent::shapeFitWorkerReady,
+						std::format(
+							"generation={} plan_ms={}",
+							job.generation,
+							readyPlanMs));
+#endif
 					Runtime::GetSingleton().RequestEvaluation(
 						"shape_fit_worker_ready");
 				}
@@ -5475,6 +5873,10 @@ namespace CosAdaptive::Clipping
 
 		~Impl()
 		{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Stop(
+				"runtime_shutdown");
+#endif
 			StopWorker();
 		}
 
@@ -5809,11 +6211,24 @@ namespace CosAdaptive::Clipping
 		RestoreAppliedReport RestoreAppliedDetailed(
 			const std::string_view a_reason)
 		{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::restoreApplied,
+				a_reason);
+#endif
 			RestoreAppliedReport report;
 			currentShapeInputTrust =
 				persistentShapeInputTrust;
 			if (active.empty())
 			{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						restoreCompleted,
+					std::format(
+						"reason={} path=active_geometry shapes=0 restored=0 replaced=0 retry=0 abandoned=0 complete=yes",
+						a_reason));
+#endif
 				return report;
 			}
 			std::size_t restoredCount = 0;
@@ -5886,59 +6301,50 @@ namespace CosAdaptive::Clipping
 					remaining.push_back(std::move(entry));
 					continue;
 				}
-				if (entry.subdivided)
+				// A replacement whose bytes exactly match the pre-fit base is
+				// a known clean base again. Do not overwrite the pristine
+				// baseline and let the normal cache replay path handle it.
+				if (entry.original != nullptr &&
+				    (current == entry.original.get() ||
+				     PartitionsMatch(
+					     current,
+					     entry.original.get())))
 				{
-					// A rebuilt engine partition has original topology; the
-					// subdivided staging copy cannot be merged into it.
 					Retire(entry.ours);
-					++report.replacedCount;
-					recordStatus(
-						ShapeFit::GeometrySource::
-							replacedUnverified);
-					continue;
-				}
-
-				const auto adopted = RestoreAdoptedPartition(
-					current,
-					entry.original.get(),
-					entry.ours.get(),
-					entry.positionsFullPrecision);
-				if (adopted ==
-				    AdoptedRestore::restored_exact)
-				{
 					++restoredCount;
 					recordStatus(
 						ShapeFit::GeometrySource::
 							restoredExact);
-					Retire(entry.ours);
 					continue;
 				}
-				if (adopted ==
-				    AdoptedRestore::restored_adopted)
+				// A new pointer whose bytes already equal our fitted result
+				// must not receive the same Delta a second time. Swap back to
+				// the pre-fit base once, then let cache replay rebuild it.
+				if (entry.ours != nullptr &&
+				    current != entry.ours.get() &&
+				    PartitionsMatch(current, entry.ours.get()))
 				{
-					++restoredCount;
-					recordStatus(
-						ShapeFit::GeometrySource::
-							restoredAdopted);
-					Retire(entry.ours);
-					continue;
-				}
-				if (adopted == AdoptedRestore::replaced)
-				{
-					// The engine or another plugin installed a rebuilt
-					// partition. Our old staging copy is detached; retire it
-					// and treat the replacement as the new authoritative base.
-					Retire(entry.ours);
-					++report.replacedCount;
-					recordStatus(
-						ShapeFit::GeometrySource::
-							replacedUnverified);
-					continue;
-				}
-				if (adopted == AdoptedRestore::failed)
-				{
+					RE::NiPointer<RE::NiSkinPartition>
+						alreadyFitted;
+					alreadyFitted.reset(current);
+					RendererLock lock;
+					if (lock &&
+					    entry.original != nullptr &&
+					    entry.skin->skinPartition.get() ==
+						    current)
+					{
+						entry.skin->skinPartition =
+							entry.original;
+						Retire(alreadyFitted);
+						Retire(entry.ours);
+						++restoredCount;
+						recordStatus(
+							ShapeFit::GeometrySource::
+								restoredExact);
+						continue;
+					}
 					logger::warn(
-						"[UnknownShoeClipping] adopted restore deferred shape='{}'",
+						"[UnknownShoeClipping] fitted-copy restore deferred shape='{}'",
 						entry.shapeName);
 					++report.retryCount;
 					recordStatus(
@@ -5946,15 +6352,35 @@ namespace CosAdaptive::Clipping
 					remaining.push_back(std::move(entry));
 					continue;
 				}
-
-				// Defensive fallback for an unexpected restore state.
+				// Any partition that is not our owned staging object is the
+				// authoritative replacement installed by the engine or
+				// another plugin. Never derive vertices by subtracting our old
+				// delta from it: a refreshed partition may retain our indices
+				// while containing different or unfitted positions.
+				RE::NiPointer<RE::NiSkinPartition> currentPointer;
+				currentPointer.reset(current);
+				pristinePartitions[entry.geometry.get()] =
+					PristinePartition{
+						entry.geometry,
+						entry.skin,
+						std::move(currentPointer),
+						entry.shapeName
+					};
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						pristineBaselineEstablished,
+					std::format(
+						"source=restore_external_replacement shape={} partition={}",
+						entry.shapeName,
+						reinterpret_cast<std::uintptr_t>(
+							current)));
+#endif
 				Retire(entry.ours);
-				++report.abandonedCount;
+				++report.replacedCount;
 				recordStatus(
-					ShapeFit::GeometrySource::abandoned);
-				logger::warn(
-					"[UnknownShoeClipping] restore left an unusable state shape='{}'",
-					entry.shapeName);
+					ShapeFit::GeometrySource::replacedUnverified);
+				continue;
 			}
 			logger::info(
 				"[UnknownShoeClipping] restore reason={} shapes={} restored={} replaced={} retry={} abandoned={}",
@@ -5964,6 +6390,20 @@ namespace CosAdaptive::Clipping
 				report.replacedCount,
 				report.retryCount,
 				report.abandonedCount);
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::
+					restoreCompleted,
+				std::format(
+					"reason={} path=active_geometry shapes={} restored={} replaced={} retry={} abandoned={} complete={}",
+					a_reason,
+					active.size(),
+					restoredCount,
+					report.replacedCount,
+					report.retryCount,
+					report.abandonedCount,
+					report.AllRestored() ? "yes" : "no"));
+#endif
 			active = std::move(remaining);
 			return report;
 		}
@@ -5981,12 +6421,28 @@ namespace CosAdaptive::Clipping
 			{
 				return RestoreApplied(a_reason);
 			}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::restoreApplied,
+				std::format(
+					"reason={} path=pristine_partition",
+					a_reason));
+#endif
 			RendererLock lock;
 			if (!lock)
 			{
 				logger::warn(
 					"[UnknownShoeClipping] pristine restore deferred reason={} detail=renderer_lock_unavailable",
 					a_reason);
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						restoreCompleted,
+					std::format(
+						"reason={} path=pristine_partition shapes={} restored=0 complete=no detail=renderer_lock_unavailable",
+						a_reason,
+						pristinePartitions.size()));
+#endif
 				return false;
 			}
 
@@ -6058,6 +6514,16 @@ namespace CosAdaptive::Clipping
 				a_reason,
 				restored,
 				complete ? "yes" : "no");
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::
+					restoreCompleted,
+				std::format(
+					"reason={} path=pristine_partition restored={} complete={}",
+					a_reason,
+					restored,
+					complete ? "yes" : "no"));
+#endif
 			return complete;
 		}
 
@@ -7853,8 +8319,1260 @@ namespace CosAdaptive::Clipping
 			}
 		}
 
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+		[[nodiscard]] static std::uint64_t
+			DiagnosticAllPositionFingerprint(
+				const std::vector<Vec3>& a_vertices) noexcept
+		{
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_vertices.size());
+			for (std::size_t index = 0;
+			     index < a_vertices.size();
+			     ++index)
+			{
+				const auto& vertex = a_vertices[index];
+				hash = HashValue(
+					hash,
+					static_cast<std::uint32_t>(index));
+				hash = HashFloat(hash, vertex.x);
+				hash = HashFloat(hash, vertex.y);
+				hash = HashFloat(hash, vertex.z);
+			}
+			return hash;
+		}
+
+		[[nodiscard]] static std::uint64_t
+			DiagnosticPositionFingerprint(
+				const std::vector<Vec3>& a_vertices,
+				const std::vector<std::uint32_t>& a_indices) noexcept
+		{
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_indices.size());
+			for (const auto index : a_indices)
+			{
+				if (index >= a_vertices.size())
+				{
+					return 0;
+				}
+				const auto& vertex =
+					a_vertices[index];
+				hash = HashValue(hash, index);
+				hash = HashFloat(hash, vertex.x);
+				hash = HashFloat(hash, vertex.y);
+				hash = HashFloat(hash, vertex.z);
+			}
+			return hash;
+		}
+
+		[[nodiscard]] static std::optional<std::uint64_t>
+			DiagnosticAllNormalFingerprint(
+				const CapturedGeometry& a_geometry)
+		{
+			if (a_geometry.partition == nullptr ||
+			    a_geometry.partition->numPartitions == 0 ||
+			    a_geometry.partition->partitions[0].buffData ==
+				    nullptr)
+			{
+				return std::nullopt;
+			}
+			const auto& buffers =
+				a_geometry.partition->partitions[0].buffData;
+			if (buffers->rawVertexData == nullptr ||
+			    !buffers->vertexDesc.HasFlag(
+				    RE::BSGraphics::Vertex::VF_NORMAL))
+			{
+				return std::nullopt;
+			}
+			const auto stride =
+				buffers->vertexDesc.GetSize();
+			const auto offset =
+				buffers->vertexDesc.GetAttributeOffset(
+					RE::BSGraphics::Vertex::VA_NORMAL);
+			if (stride == 0 ||
+			    offset + 4U > stride)
+			{
+				return std::nullopt;
+			}
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_geometry.vertexCount);
+			for (std::size_t index = 0;
+			     index < a_geometry.vertexCount;
+			     ++index)
+			{
+				const auto base =
+					index * stride + offset;
+				hash = HashValue(
+					hash,
+					static_cast<std::uint32_t>(index));
+				for (std::size_t byte = 0;
+				     byte < 4U;
+				     ++byte)
+				{
+					hash = HashValue(
+						hash,
+						static_cast<std::uint8_t>(
+							buffers
+								->rawVertexData
+									[base +
+									 byte]));
+				}
+			}
+			return hash;
+		}
+
+		[[nodiscard]] static std::optional<std::uint64_t>
+			DiagnosticNormalFingerprint(
+				const CapturedGeometry& a_geometry,
+				const std::vector<std::uint32_t>& a_indices)
+		{
+			if (a_geometry.partition == nullptr ||
+			    a_geometry.partition->numPartitions == 0 ||
+			    a_geometry.partition->partitions[0].buffData ==
+				    nullptr)
+			{
+				return std::nullopt;
+			}
+			const auto& buffers =
+				a_geometry.partition->partitions[0].buffData;
+			if (buffers->rawVertexData == nullptr ||
+			    !buffers->vertexDesc.HasFlag(
+				    RE::BSGraphics::Vertex::VF_NORMAL))
+			{
+				return std::nullopt;
+			}
+			const auto stride =
+				buffers->vertexDesc.GetSize();
+			const auto offset =
+				buffers->vertexDesc.GetAttributeOffset(
+					RE::BSGraphics::Vertex::VA_NORMAL);
+			if (stride == 0 ||
+			    offset + 4U > stride)
+			{
+				return std::nullopt;
+			}
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_indices.size());
+			for (const auto index : a_indices)
+			{
+				if (index >= a_geometry.vertexCount)
+				{
+					return std::nullopt;
+				}
+				const auto base =
+					static_cast<std::size_t>(index) *
+							stride +
+					offset;
+				hash = HashValue(hash, index);
+				for (std::size_t byte = 0;
+				     byte < 4U;
+				     ++byte)
+				{
+					hash = HashValue(
+						hash,
+						static_cast<std::uint8_t>(
+							buffers
+								->rawVertexData
+									[base +
+									 byte]));
+				}
+			}
+			return hash;
+		}
+
+		[[nodiscard]] static std::uint64_t
+			DiagnosticLayoutFingerprint(
+				const CapturedGeometry& a_geometry) noexcept
+		{
+			auto hash = HashValue(
+				1469598103934665603ULL,
+				a_geometry.vertexCount);
+			hash = HashValue(
+				hash,
+				a_geometry.triangles.size());
+			hash = HashValue(
+				hash,
+				a_geometry.partitionCount);
+			hash = HashValue(
+				hash,
+				a_geometry.vertexStride);
+			if (a_geometry.partition != nullptr)
+			{
+				hash = HashValue(
+					hash,
+					a_geometry.partition
+						->numPartitions);
+				hash = HashValue(
+					hash,
+					a_geometry.partition
+						->vertexCount);
+				for (const auto& partition :
+				     a_geometry.partition
+					     ->partitions)
+				{
+					hash = HashValue(
+						hash,
+						partition
+							.triangles);
+					hash = HashValue(
+						hash,
+						partition.vertices);
+					if (partition.buffData !=
+					    nullptr)
+					{
+						auto desc =
+							partition.buffData
+								->vertexDesc;
+						hash = HashValue(
+							hash,
+							desc.GetSize());
+						hash = HashValue(
+							hash,
+							desc.HasFlag(
+								RE::BSGraphics::
+									Vertex::
+										VF_NORMAL));
+						hash = HashValue(
+							hash,
+							desc.HasFlag(
+								RE::BSGraphics::
+									Vertex::
+										VF_TANGENT));
+						hash = HashValue(
+							hash,
+							desc.HasFlag(
+								RE::BSGraphics::
+									Vertex::
+										VF_FULLPREC));
+					}
+				}
+			}
+			return hash;
+		}
+
+		[[nodiscard]] std::vector<
+			AutoFitDiagnostics::MorphObservation>
+			DiagnosticMorphObservation(
+				RE::Actor& a_player,
+				const std::vector<std::string>& a_channels) const
+		{
+			std::vector<
+				AutoFitDiagnostics::MorphObservation>
+				result;
+			const auto& skee =
+				SKEEIntegration::GetSingleton();
+			result.reserve(a_channels.size());
+			for (const auto& channel : a_channels)
+			{
+				AutoFitDiagnostics::MorphObservation
+					observation;
+				observation.channel = channel;
+				observation.namespacedValue =
+					skee.GetNamespacedMorphValue(
+						a_player,
+						channel);
+				observation.aggregateValue =
+					skee.GetAggregateMorphValue(
+						a_player,
+						channel);
+				observation.keys =
+					skee.GetMorphKeyValues(
+						a_player,
+						channel);
+				result.push_back(
+					std::move(observation));
+			}
+			return result;
+		}
+
+		[[nodiscard]] static std::size_t
+			DiagnosticVisibleVertexCount(
+				const CapturedGeometry& a_geometry) noexcept
+		{
+			std::vector<std::uint8_t> seen(
+				a_geometry.vertexCount,
+				0);
+			for (const auto& triangle :
+			     a_geometry.triangles)
+			{
+				if (triangle[0] == triangle[1] ||
+				    triangle[0] == triangle[2] ||
+				    triangle[1] == triangle[2])
+				{
+					continue;
+				}
+				for (const auto index : triangle)
+				{
+					if (index < seen.size())
+					{
+						seen[index] = 1;
+					}
+				}
+			}
+			return static_cast<std::size_t>(
+				std::ranges::count(seen, 1U));
+		}
+
+		[[nodiscard]] static std::size_t
+			DiagnosticVisibleTriangleCount(
+				const CapturedGeometry& a_geometry) noexcept
+		{
+			std::size_t count = 0;
+			for (const auto& triangle :
+			     a_geometry.triangles)
+			{
+				if (triangle[0] != triangle[1] &&
+				    triangle[0] != triangle[2] &&
+				    triangle[1] != triangle[2])
+				{
+					++count;
+				}
+			}
+			return count;
+		}
+
+		[[nodiscard]] static float
+			DistanceSquared(
+				const Vec3& a_lhs,
+				const Vec3& a_rhs) noexcept
+		{
+			const float x = a_lhs.x - a_rhs.x;
+			const float y = a_lhs.y - a_rhs.y;
+			const float z = a_lhs.z - a_rhs.z;
+			return x * x + y * y + z * z;
+		}
+
+		[[nodiscard]] AutoFitDiagnostics::ShapeObservation
+			DiagnosticObserveShape(
+				const DiagnosticShapeBaseline& a_baseline,
+				const CapturedGeometry& a_current,
+				const std::string& a_baseUnavailable)
+		{
+			AutoFitDiagnostics::ShapeObservation
+				observation;
+			observation.shapeName =
+				a_baseline.baseline.shapeName;
+			observation.geometryIdentity =
+				reinterpret_cast<std::uintptr_t>(
+					a_current.geometry.get());
+			observation.skinIdentity =
+				reinterpret_cast<std::uintptr_t>(
+					a_current.skin.get());
+			observation.partitionIdentity =
+				reinterpret_cast<std::uintptr_t>(
+					a_current.partition.get());
+			observation.vertexCount =
+				a_current.vertexCount;
+			observation.triangleCount =
+				static_cast<std::uint32_t>(
+					a_current.triangles.size());
+			observation.partitionCount =
+				a_current.partitionCount;
+			observation.layoutFingerprint =
+				DiagnosticLayoutFingerprint(
+					a_current);
+			observation.topologyFingerprint =
+				TopologySignature(
+					a_current.vertices.size(),
+					a_current.triangles);
+			observation.vertexPositionFingerprint =
+				DiagnosticAllPositionFingerprint(
+					a_current.vertices);
+			observation.vertexNormalFingerprint =
+				DiagnosticAllNormalFingerprint(
+					a_current);
+			observation.affectedVertexCount =
+				a_baseline.affectedIndices.size();
+			observation.maxFitOffset =
+				a_baseline.baseline.maxFitOffset;
+			observation.averageFitOffset =
+				a_baseline.baseline.averageFitOffset;
+			observation.affectedPositionFingerprint =
+				DiagnosticPositionFingerprint(
+					a_current.vertices,
+					a_baseline.affectedIndices);
+			observation.affectedNormalFingerprint =
+				DiagnosticNormalFingerprint(
+					a_current,
+					a_baseline.affectedIndices);
+			observation.fitPresence =
+				AutoFitDiagnostics::FitPresence::
+					unavailable;
+			observation.unavailable =
+				a_baseUnavailable;
+
+			const bool topologyCanUseIndices =
+				observation.topologyFingerprint ==
+					a_baseline.baseline
+						.topologyFingerprint ||
+				observation.topologyFingerprint ==
+					a_baseline
+						.appliedTopologyFingerprint;
+			if (topologyCanUseIndices &&
+			    observation.affectedVertexCount != 0)
+			{
+				double fitDistanceSum = 0.0;
+				double inputDistanceSum = 0.0;
+				float fitDistanceMax = 0.0F;
+				float inputDistanceMax = 0.0F;
+				bool usable = true;
+				for (std::size_t index = 0;
+				     index <
+				     a_baseline.affectedIndices
+					     .size();
+				     ++index)
+				{
+					const auto vertex =
+						a_baseline
+							.affectedIndices[
+								index];
+					if (vertex >=
+					    a_current.vertices.size())
+					{
+						usable = false;
+						break;
+					}
+					const auto fittedDistance =
+						std::sqrt(
+							DistanceSquared(
+								a_current
+									.vertices
+										[vertex],
+								a_baseline
+									.fittedPositions
+										[index]));
+					const auto inputDistance =
+						std::sqrt(
+							DistanceSquared(
+								a_current
+									.vertices
+										[vertex],
+								a_baseline
+									.inputPositions
+										[index]));
+					fitDistanceMax =
+						std::max(
+							fitDistanceMax,
+							fittedDistance);
+					inputDistanceMax =
+						std::max(
+							inputDistanceMax,
+							inputDistance);
+					fitDistanceSum +=
+						fittedDistance;
+					inputDistanceSum +=
+						inputDistance;
+				}
+				if (usable &&
+				    !a_baseline.affectedIndices
+					     .empty())
+				{
+					observation
+						.maxDistanceFromBaselineFit =
+						fitDistanceMax;
+					observation
+						.averageDistanceFromBaselineFit =
+						static_cast<float>(
+							fitDistanceSum /
+							a_baseline
+								.affectedIndices
+								.size());
+					if (observation
+							    .affectedPositionFingerprint ==
+					    a_baseline
+						    .fittedPositionFingerprint ||
+					    fitDistanceMax <= 1.0e-4F)
+					{
+						observation.fitPresence =
+							AutoFitDiagnostics::
+								FitPresence::
+									present;
+					}
+					else if (observation
+							     .affectedPositionFingerprint ==
+						     a_baseline
+							     .inputPositionFingerprint ||
+					         inputDistanceMax <=
+						         1.0e-4F)
+					{
+						observation.fitPresence =
+							AutoFitDiagnostics::
+								FitPresence::
+									missing;
+					}
+					else
+					{
+						observation.fitPresence =
+							AutoFitDiagnostics::
+								FitPresence::
+									indeterminate;
+					}
+					observation.unavailable.clear();
+				}
+			}
+
+			const auto resolveMask =
+				[&](const MaskIdentity& a_identity,
+				    const std::string_view a_scope)
+					-> ResolvedMaskLayer {
+					return ResolveMaskLayer(
+						maskStore.Find(
+							a_identity,
+							a_baseline
+								.baseTriangles
+								.size()),
+						a_baseline
+							.baseVertexCount,
+						a_baseline
+							.baseTriangles,
+						a_baseline
+							.baseline
+							.shapeName,
+						a_scope);
+				};
+			const auto appearance =
+				resolveMask(
+					a_baseline
+						.appearanceMaskIdentity,
+					"appearance");
+			const auto shoe = resolveMask(
+				a_baseline.shoeMaskIdentity,
+				"shoe");
+			observation.appearanceMaskExists =
+				appearance.present;
+			observation.appearanceMaskStale =
+				appearance.stale;
+			observation.shoeMaskExists =
+				shoe.present;
+			observation.shoeMaskStale =
+				shoe.stale;
+			const auto activeEntry =
+				std::ranges::find_if(
+					active,
+					[&](const auto& a_entry) {
+						return a_entry.geometry ==
+							       a_current
+								       .geometry &&
+						       a_entry.shapeName ==
+							       a_current
+								       .shapeName;
+					});
+			const bool partitionIsOurs =
+				activeEntry != active.end() &&
+				activeEntry->ours ==
+					a_current.partition;
+			observation.fitPartitionOwned =
+				partitionIsOurs;
+			const bool hasMask =
+				observation
+					.appearanceMaskExists ||
+				observation.shoeMaskExists ||
+				(activeEntry != active.end() &&
+				 activeEntry->hiddenTriangles != 0);
+			observation.maskAppliedVertices =
+				partitionIsOurs && hasMask ?
+					std::optional<std::size_t>{
+						DiagnosticVisibleVertexCount(
+							a_current)
+					} :
+					std::optional<std::size_t>{ 0 };
+			observation.maskAppliedTriangles =
+				partitionIsOurs && hasMask ?
+					std::optional<std::size_t>{
+						DiagnosticVisibleTriangleCount(
+							a_current)
+					} :
+					std::optional<std::size_t>{ 0 };
+			observation.subdivisionExists =
+				a_baseline.subdivisionPresent ||
+				(activeEntry != active.end() &&
+				 activeEntry->subdivided);
+			observation.subdivisionApplied =
+				partitionIsOurs &&
+				activeEntry != active.end() &&
+				activeEntry->subdivided &&
+				observation.topologyFingerprint ==
+					a_baseline
+						.appliedTopologyFingerprint;
+			observation.subdivisionMappingSupported =
+				!observation.subdivisionExists ||
+				observation.topologyFingerprint ==
+					a_baseline.baseline
+						.topologyFingerprint ||
+				observation.topologyFingerprint ==
+					a_baseline
+						.appliedTopologyFingerprint;
+			return observation;
+		}
+
+		void StartDiagnosticSession(
+			const Snapshot& a_snapshot,
+			RE::NiAVObject* a_stockingRoot,
+			const std::vector<CapturedGeometry>&
+				a_previousStockings,
+			const std::string_view a_resultSource)
+		{
+			if (a_stockingRoot == nullptr)
+			{
+				logger::debug(
+					"[AutoFitDiagnostics] session not started reason=stocking_root_unavailable");
+				return;
+			}
+			auto* player =
+				RE::PlayerCharacter::GetSingleton();
+			if (player == nullptr)
+			{
+				return;
+			}
+			const auto equipmentKey = std::format(
+				"{}|{}|{}",
+				a_snapshot.profileId,
+				a_snapshot.stockingKey,
+				a_snapshot.shoeKey);
+			if (diagnosticLastStartedKey ==
+			    equipmentKey)
+			{
+				return;
+			}
+
+			auto currentStockings =
+				CaptureAllStockingGeometries(
+					a_stockingRoot);
+			DiagnosticSessionBaseline baseline;
+			baseline.equipmentKey =
+				equipmentKey;
+			baseline.profileId =
+				a_snapshot.profileId;
+			baseline.stockingKey =
+				a_snapshot.stockingKey;
+			baseline.shoeKey =
+				a_snapshot.shoeKey;
+			for (const auto& channel :
+			     a_snapshot.channels)
+			{
+				if (channel.managed)
+				{
+					baseline.channels.push_back(
+						channel.name);
+				}
+			}
+
+			for (const auto& current :
+			     currentStockings)
+			{
+				const auto original =
+					std::ranges::find_if(
+						a_previousStockings,
+						[&](const auto& a_item) {
+							return a_item
+									   .geometry ==
+							       current
+									   .geometry &&
+							       a_item
+									   .shapeName ==
+							       current
+									   .shapeName;
+						});
+				if (original ==
+				    a_previousStockings.end() ||
+				    current.vertices.size() <
+					    original
+						    ->vertices.size())
+				{
+					continue;
+				}
+
+				DiagnosticShapeBaseline shape;
+				shape.baseline.shapeName =
+					current.shapeName;
+				shape.baseVertexCount =
+					static_cast<std::uint32_t>(
+						original
+							->vertices
+							.size());
+				shape.baseTriangles =
+					original->triangles;
+				shape.baseline.topologyFingerprint =
+					TopologySignature(
+						original
+							->vertices
+							.size(),
+						original
+							->triangles);
+				shape.appliedTopologyFingerprint =
+					TopologySignature(
+						current.vertices
+							.size(),
+						current.triangles);
+				shape.appearanceMaskIdentity =
+					MakeMaskIdentity(
+						a_snapshot,
+						current.shapeName,
+						shape.baseline
+							.topologyFingerprint,
+						MaskScope::appearance);
+				shape.shoeMaskIdentity =
+					MakeMaskIdentity(
+						a_snapshot,
+						current.shapeName,
+						shape.baseline
+							.topologyFingerprint,
+						MaskScope::shoe);
+				shape.appearanceMaskIdentity
+					.shoeKey.clear();
+
+				double movementSum = 0.0;
+				float movementMax = 0.0F;
+				for (std::size_t vertex = 0;
+				     vertex <
+				     original
+					     ->vertices.size();
+				     ++vertex)
+				{
+					const auto& input =
+						original
+							->vertices
+								[vertex];
+					const auto& fitted =
+						current.vertices
+							[vertex];
+					const float movement =
+						std::sqrt(
+							DistanceSquared(
+								fitted,
+								input));
+					if (movement <=
+					    1.0e-5F)
+					{
+						continue;
+					}
+					shape.affectedIndices
+						.push_back(
+							static_cast<
+								std::uint32_t>(
+								vertex));
+					shape.inputPositions
+						.push_back(input);
+					shape.fittedPositions
+						.push_back(fitted);
+					movementMax =
+						std::max(
+							movementMax,
+							movement);
+					movementSum += movement;
+				}
+				if (shape.affectedIndices
+					    .empty())
+				{
+					continue;
+				}
+
+				shape.baseline.geometryIdentity =
+					reinterpret_cast<
+						std::uintptr_t>(
+						current
+							.geometry
+							.get());
+				shape.baseline.skinIdentity =
+					reinterpret_cast<
+						std::uintptr_t>(
+						current
+							.skin
+							.get());
+				shape.baseline.partitionIdentity =
+					reinterpret_cast<
+						std::uintptr_t>(
+						current
+							.partition
+							.get());
+				shape.baseline.vertexCount =
+					current.vertexCount;
+				shape.baseline.triangleCount =
+					static_cast<
+						std::uint32_t>(
+						current
+							.triangles
+							.size());
+				shape.baseline.partitionCount =
+					current.partitionCount;
+				shape.baseline.layoutFingerprint =
+					DiagnosticLayoutFingerprint(
+						current);
+				shape.baseline
+					.vertexPositionFingerprint =
+					DiagnosticAllPositionFingerprint(
+						current.vertices);
+				shape.baseline
+					.vertexNormalFingerprint =
+					DiagnosticAllNormalFingerprint(
+						current);
+				shape.baseline
+					.affectedVertexCount =
+					shape.affectedIndices
+						.size();
+				shape.baseline.maxFitOffset =
+					movementMax;
+				shape.baseline.averageFitOffset =
+					static_cast<float>(
+						movementSum /
+						shape
+							.affectedIndices
+							.size());
+				shape.inputPositionFingerprint =
+					DiagnosticPositionFingerprint(
+						original
+							->vertices,
+						shape
+							.affectedIndices);
+				shape.fittedPositionFingerprint =
+					DiagnosticPositionFingerprint(
+						current.vertices,
+						shape
+							.affectedIndices);
+				shape.baseline
+					.affectedPositionFingerprint =
+					shape
+						.fittedPositionFingerprint;
+				shape.baseline
+					.affectedNormalFingerprint =
+					DiagnosticNormalFingerprint(
+						current,
+						shape
+							.affectedIndices);
+				shape.baseline.fitPresence =
+					AutoFitDiagnostics::
+						FitPresence::present;
+
+				const auto appearance =
+					ResolveMaskLayer(
+						maskStore.Find(
+							shape
+								.appearanceMaskIdentity,
+							shape
+								.baseTriangles
+								.size()),
+						shape.baseVertexCount,
+						shape.baseTriangles,
+						current.shapeName,
+						"appearance");
+				const auto shoe =
+					ResolveMaskLayer(
+						maskStore.Find(
+							shape
+								.shoeMaskIdentity,
+							shape
+								.baseTriangles
+								.size()),
+						shape.baseVertexCount,
+						shape.baseTriangles,
+						current.shapeName,
+						"shoe");
+				shape.appearanceMaskPresent =
+					appearance.present;
+				shape.shoeMaskPresent =
+					shoe.present;
+				shape.baseline
+					.appearanceMaskExists =
+					appearance.present;
+				shape.baseline
+					.appearanceMaskStale =
+					appearance.stale;
+				shape.baseline.shoeMaskExists =
+					shoe.present;
+				shape.baseline.shoeMaskStale =
+					shoe.stale;
+				const auto activeEntry =
+					std::ranges::find_if(
+						active,
+						[&](const auto& a_entry) {
+							return a_entry
+									       .geometry ==
+							       current
+									       .geometry &&
+							       a_entry
+									       .shapeName ==
+							       current
+									       .shapeName;
+						});
+				const bool partitionIsOurs =
+					activeEntry !=
+						active.end() &&
+					activeEntry->ours ==
+						current
+							.partition;
+				shape.baseline.fitPartitionOwned =
+					partitionIsOurs;
+				shape.subdivisionPresent =
+					activeEntry !=
+						active.end() &&
+					activeEntry
+						->subdivided;
+				shape.baseline
+					.subdivisionExists =
+					shape
+						.subdivisionPresent;
+				shape.baseline
+					.subdivisionApplied =
+					shape
+						.subdivisionPresent &&
+					partitionIsOurs;
+				shape.baseline
+					.subdivisionMappingSupported =
+					true;
+				if (shape
+					    .subdivisionPresent)
+				{
+					const auto* subdivisionSource =
+						appearance.subdivided &&
+								!appearance
+									 .stale ?
+							&appearance :
+							(shoe.subdivided &&
+									 !shoe.stale ?
+								 &shoe :
+								 nullptr);
+					if (subdivisionSource !=
+					    nullptr)
+					{
+						shape.refinedParents =
+							subdivisionSource
+								->record
+								->refinedParents;
+					}
+				}
+				const bool hasMask =
+					appearance.present ||
+					shoe.present ||
+					(activeEntry !=
+						 active.end() &&
+					 activeEntry
+							 ->hiddenTriangles !=
+						 0);
+				shape.baseline
+					.maskAppliedVertices =
+					partitionIsOurs &&
+							hasMask ?
+						std::optional<
+							std::size_t>{
+							DiagnosticVisibleVertexCount(
+								current)
+						} :
+						std::optional<
+							std::size_t>{
+							0
+						};
+				shape.baseline
+					.maskAppliedTriangles =
+					partitionIsOurs &&
+							hasMask ?
+						std::optional<
+							std::size_t>{
+							DiagnosticVisibleTriangleCount(
+								current)
+						} :
+						std::optional<
+							std::size_t>{
+							0
+						};
+				baseline.shapes.push_back(
+					std::move(shape));
+			}
+			if (baseline.shapes.empty())
+			{
+				logger::debug(
+					"[AutoFitDiagnostics] session not started reason=no_moved_shape_fit_vertices");
+				return;
+			}
+
+			AutoFitDiagnostics::Observation
+				baselineObservation;
+			baselineObservation.available = true;
+			baselineObservation.profileId =
+				baseline.profileId;
+			baselineObservation.stockingKey =
+				baseline.stockingKey;
+			baselineObservation.shoeKey =
+				baseline.shoeKey;
+			baselineObservation.morphs =
+				DiagnosticMorphObservation(
+					*player,
+					baseline.channels);
+			for (const auto& shape :
+			     baseline.shapes)
+			{
+				baselineObservation.shapes
+					.push_back(shape.baseline);
+			}
+
+			diagnosticBaseline =
+				std::move(baseline);
+			AutoFitDiagnostics::StartMetadata metadata;
+			metadata.triggerKind =
+				"explicit_manual_shape_fit";
+			metadata.resultSource =
+				std::string{ a_resultSource };
+			metadata.shapeFitStrength =
+				shapeFitStrength.load();
+			metadata.bodymorphVersion =
+				std::to_string(
+					SKEEIntegration::
+						GetSingleton()
+							.GetBodyMorphVersion());
+			metadata.v5CallbackRegistered =
+				false;
+			metadata.note =
+				"explicit manual fit only; finite 1Hz main-thread sampler; no callback or repair";
+			const auto started =
+				AutoFitDiagnostics::Start(
+					Manager::GetSingleton()
+							.ConfigDirectory() /
+						"auto-fit-diagnostics.log",
+					std::move(metadata),
+					std::move(
+						baselineObservation),
+					[this](
+						const std::uint64_t
+							a_sessionId) {
+						return PostDiagnosticTick(
+							a_sessionId);
+					});
+			if (started)
+			{
+				diagnosticLastStartedKey =
+					diagnosticBaseline
+						->equipmentKey;
+				const auto watched =
+					std::ranges::find_if(
+						diagnosticBaseline
+							->shapes,
+						[](const auto& a_shape) {
+							return a_shape
+								.baseline
+								.fitPartitionOwned;
+						});
+				if (watched !=
+				    diagnosticBaseline
+					    ->shapes
+					    .end())
+				{
+					AutoFitDiagnostics::
+						WatchPartition(
+							watched
+								->baseline
+								.skinIdentity,
+							watched
+								->baseline
+								.partitionIdentity,
+							watched
+								->baseline
+								.shapeName);
+				}
+			}
+			else
+			{
+				diagnosticBaseline.reset();
+			}
+		}
+
+		[[nodiscard]] bool PostDiagnosticTick(
+			const std::uint64_t a_sessionId)
+		{
+			auto* tasks = SKSE::GetTaskInterface();
+			if (tasks == nullptr)
+			{
+				return false;
+			}
+			tasks->AddTask([this, a_sessionId]() {
+				SubmitDiagnosticTick(a_sessionId);
+			});
+			return true;
+		}
+
+		void SubmitDiagnosticTick(
+			const std::uint64_t a_sessionId)
+		{
+			if (!diagnosticBaseline.has_value() ||
+			    AutoFitDiagnostics::SessionId() !=
+				    a_sessionId)
+			{
+				return;
+			}
+			const auto snapshot =
+				Manager::GetSingleton()
+					.GetSnapshot();
+			if (snapshot.profileId !=
+				    diagnosticBaseline
+					    ->profileId ||
+			    snapshot.stockingKey !=
+				    diagnosticBaseline
+					    ->stockingKey ||
+			    snapshot.shoeKey !=
+				    diagnosticBaseline
+					    ->shoeKey)
+			{
+				AutoFitDiagnostics::Stop(
+					"equipment_or_profile_changed");
+				return;
+			}
+			auto* player =
+				RE::PlayerCharacter::GetSingleton();
+			if (player == nullptr)
+			{
+				AutoFitDiagnostics::Stop(
+					"player_unavailable");
+				return;
+			}
+			const auto biped =
+				player->GetBiped(false);
+			if (!biped)
+			{
+				AutoFitDiagnostics::Stop(
+					"biped_unavailable");
+				return;
+			}
+			const auto* stockingObject =
+				FindCurrentStockingObject(
+					*biped,
+					snapshot);
+			if (stockingObject == nullptr ||
+			    stockingObject
+					    ->partClone ==
+				    nullptr)
+			{
+				AutoFitDiagnostics::Stop(
+					"target_stocking_unavailable");
+				return;
+			}
+
+			AutoFitDiagnostics::Observation
+				observation;
+			observation.available = true;
+			observation.profileId =
+				diagnosticBaseline->profileId;
+			observation.stockingKey =
+				diagnosticBaseline
+					->stockingKey;
+			observation.shoeKey =
+				diagnosticBaseline->shoeKey;
+			observation.morphs =
+				DiagnosticMorphObservation(
+					*player,
+					diagnosticBaseline
+						->channels);
+			bool shapeIdentityChanged =
+				false;
+			for (const auto& baseline :
+			     diagnosticBaseline->shapes)
+			{
+				auto* geometry = FindGeometry(
+					stockingObject
+						->partClone
+						.get(),
+					baseline.baseline
+						.shapeName);
+				if (geometry == nullptr)
+				{
+					AutoFitDiagnostics::
+						ShapeObservation
+							missing =
+							baseline
+								.baseline;
+					missing.geometryIdentity =
+						0;
+					missing.skinIdentity = 0;
+					missing.partitionIdentity =
+						0;
+					missing.fitPresence =
+						AutoFitDiagnostics::
+							FitPresence::
+								unavailable;
+					missing.unavailable =
+						"shape_not_found";
+					observation.shapes
+						.push_back(
+							std::move(
+								missing));
+					shapeIdentityChanged =
+						true;
+					continue;
+				}
+				CapturedGeometry current;
+				std::string reason;
+				if (!CaptureGeometryFromPointer(
+					    geometry,
+					    GeometryRole::stocking,
+					    current,
+					    reason))
+				{
+					AutoFitDiagnostics::
+						ShapeObservation
+							unavailable =
+							baseline
+								.baseline;
+					unavailable.geometryIdentity =
+						reinterpret_cast<
+							std::uintptr_t>(
+							geometry);
+					unavailable.skinIdentity =
+						0;
+					unavailable.partitionIdentity =
+						0;
+					unavailable.fitPresence =
+						AutoFitDiagnostics::
+							FitPresence::
+								unavailable;
+					unavailable.unavailable =
+						reason;
+					observation.shapes
+						.push_back(
+							std::move(
+								unavailable));
+					shapeIdentityChanged =
+						true;
+					continue;
+				}
+				shapeIdentityChanged =
+					shapeIdentityChanged ||
+					reinterpret_cast<
+						std::uintptr_t>(
+						geometry) !=
+						baseline.baseline
+							.geometryIdentity;
+				observation.shapes.push_back(
+					DiagnosticObserveShape(
+						baseline,
+						current,
+						{}));
+			}
+			AutoFitDiagnostics::Submit(
+				a_sessionId,
+				std::move(observation));
+			if (shapeIdentityChanged)
+			{
+				AutoFitDiagnostics::Stop(
+					"shape_identity_changed");
+			}
+		}
+#endif
+
 		void EvaluateMain(const std::string_view a_reason)
 		{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::evaluateMain,
+				AutoFitDiagnostics::IsActive() &&
+						a_reason == "player_node_update" ?
+					"player_node_update observe_only_suppressed" :
+					a_reason);
+			if (AutoFitDiagnostics::IsActive() &&
+			    a_reason == "player_node_update")
+			{
+				return;
+			}
+#endif
 			PurgeRetired();
 			if (geometryIdentityChanged.exchange(false))
 			{
@@ -7904,6 +9622,48 @@ namespace CosAdaptive::Clipping
 				!snapshot.shoeKey.empty();
 			const bool runtimeEnabled =
 				!settings.safeUninstallMode;
+			std::optional<SavedShapeFitMorphReapply>
+				savedShapeFitMorphRecovery;
+			if (savedShapeFitMorphReapply.has_value() &&
+			    savedShapeFitMorphReapply->finalGeometryReady)
+			{
+				savedShapeFitMorphRecovery =
+					std::move(*savedShapeFitMorphReapply);
+				savedShapeFitMorphReapply.reset();
+			}
+			const bool savedShapeFitMorphRecoveryMatches =
+				fitRequested &&
+				savedShapeFitMorphRecovery.has_value() &&
+				FoldAscii(
+					savedShapeFitMorphRecovery
+						->profileId) ==
+					FoldAscii(snapshot.profileId) &&
+				FoldAscii(
+					savedShapeFitMorphRecovery
+						->stockingKey) ==
+					FoldAscii(
+						snapshot.stockingKey) &&
+				FoldAscii(
+					savedShapeFitMorphRecovery
+						->shoeKey) ==
+					FoldAscii(snapshot.shoeKey);
+			if (savedShapeFitMorphRecovery.has_value() &&
+			    !savedShapeFitMorphRecoveryMatches)
+			{
+				logger::warn(
+					"[UnknownShoeShapeFit] saved Shape Fit final-geometry recovery cancelled because feature or equipment scope changed profile='{}' stocking='{}' shoe='{}'",
+					snapshot.profileId,
+					snapshot.stockingKey,
+					snapshot.shoeKey);
+			}
+			else if (savedShapeFitMorphRecoveryMatches)
+			{
+				logger::info(
+					"[UnknownShoeShapeFit] saved Shape Fit final-geometry recovery armed once profile='{}' stocking='{}' shoe='{}'",
+					snapshot.profileId,
+					snapshot.stockingKey,
+					snapshot.shoeKey);
+			}
 			if (fitRequested && runtimeEnabled)
 			{
 				LoadPackagedFlatFootReferences();
@@ -7986,7 +9746,10 @@ namespace CosAdaptive::Clipping
 				fitRequested ?
 					ObserveShapeFitSession(fitSessionKey) :
 					ShapeFitSessionMode::none;
-			const bool fitAutoStartAllowed =
+			// Only an explicit player-triggered calibration request may start
+			// the Shape Fit Worker. Saved-result Morph recovery stays a
+			// cache-replay path and never falls back to automatic calculation.
+			const bool explicitShapeFitCalibration =
 				fitSessionMode ==
 					ShapeFitSessionMode::none &&
 				this->shapeFitCalibrationRequested.load();
@@ -8011,6 +9774,13 @@ namespace CosAdaptive::Clipping
 			else
 			{
 				restoreRetryAttempts.store(0U);
+			}
+			if (a_reason == "player_node_update" &&
+			    restoreReport.replacedCount != 0)
+			{
+				logger::debug(
+					"[UnknownShoeShapeFit] player node update kept unverified replacement shapes={} for cache replay only",
+					restoreReport.replacedCount);
 			}
 			if (!restoreReport.AllRestored())
 			{
@@ -8284,6 +10054,7 @@ namespace CosAdaptive::Clipping
 			bool fitFromPersistedCache = false;
 			bool fitMissingTargetWeights = false;
 			std::string shapeFitPersistentKey;
+			std::string legacyShapeFitPersistentKey;
 			std::string shapeFitContextKey;
 			if (fitRequested &&
 			    hasTargetFeet &&
@@ -8321,16 +10092,31 @@ namespace CosAdaptive::Clipping
 								nullptr,
 							shapeFitStrength,
 							false,
+							true);
+					legacyShapeFitPersistentKey =
+						BuildShapeFitContextKey(
+							snapshot,
+							stockings,
+							flatStockings,
+							*sourceFeet,
+							*targetFeet,
+							hasShoeGeometry ?
+								shoe :
+								nullptr,
+							shapeFitStrength,
+							false,
+							false,
 							false);
 					auto lookup =
 						LookupShapeFitContext(
 							shapeFitContextKey);
 					if (!lookup.contextMatched &&
-					    !fitAutoStartAllowed)
+					    !explicitShapeFitCalibration)
 					{
 						fitWorkerResult =
 							BuildPersistedShapeFitResult(
 								shapeFitPersistentKey,
+								legacyShapeFitPersistentKey,
 								shapeFitContextKey,
 								snapshot,
 								stockings,
@@ -8339,7 +10125,8 @@ namespace CosAdaptive::Clipping
 								hasShoeGeometry ?
 									shoe :
 									nullptr,
-								shapeFitStrength);
+								shapeFitStrength,
+								true);
 						if (fitWorkerResult != nullptr)
 						{
 							fitCacheHit = true;
@@ -8351,12 +10138,24 @@ namespace CosAdaptive::Clipping
 								snapshot.stockingKey,
 								snapshot.shoeKey,
 								shapeFitStrength);
+							if (savedShapeFitMorphRecoveryMatches)
+							{
+								logger::info(
+									"[UnknownShoeShapeFit] saved Shape Fit final-geometry recovery started once profile='{}' stocking='{}' shoe='{}'",
+									snapshot.profileId,
+									snapshot.stockingKey,
+									snapshot.shoeKey);
+							}
 						}
 					}
 					if (!lookup.contextMatched &&
-					    fitAutoStartAllowed &&
+					    explicitShapeFitCalibration &&
 					    fitWorkerResult == nullptr)
 					{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+						this->diagnosticManualFitArmed =
+							true;
+#endif
 						lookup = ResolveShapeFitJob(
 							BuildShapeFitJob(
 								snapshot,
@@ -8381,41 +10180,79 @@ namespace CosAdaptive::Clipping
 						fitCacheHit =
 							lookup.cacheHit;
 					}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+					if (fitCacheHit)
+					{
+						AutoFitDiagnostics::Event(
+							AutoFitDiagnostics::
+								PluginEvent::
+									shapeFitCacheHit,
+							std::format(
+								"source={} pending={}",
+								fitFromPersistedCache ?
+									"persisted" :
+									"memory",
+								fitPending ? "yes" :
+											 "no"));
+					}
+#endif
+				}
+			}
+			else if (fitRequested &&
+			         !explicitShapeFitCalibration)
+			{
+				// Replaying a saved format-4 displacement does not need the
+				// computation references (source/target Feet or A_flat).
+				// Verify identity, topology and geometry constraints instead
+				// of starting the Shape Fit Worker.
+				fitWorkerResult =
+					BuildPersistedShapeFitResult(
+						shapeFitPersistentKey,
+						legacyShapeFitPersistentKey,
+						shapeFitContextKey,
+						snapshot,
+						stockings,
+						flatStockings,
+						*targetFeet,
+						hasShoeGeometry ? shoe : nullptr,
+						shapeFitStrength,
+						true);
+				if (fitWorkerResult != nullptr)
+				{
+					fitCacheHit = true;
+					fitFromPersistedCache = true;
+					logger::debug(
+						"[UnknownShoeShapeFit] persisted result cache hit without reference inputs profile='{}' stocking='{}' shoe='{}' strength={}",
+						snapshot.profileId,
+						snapshot.stockingKey,
+						snapshot.shoeKey,
+						shapeFitStrength);
+					if (savedShapeFitMorphRecoveryMatches)
+					{
+						logger::info(
+							"[UnknownShoeShapeFit] saved Shape Fit final-geometry recovery started once profile='{}' stocking='{}' shoe='{}'",
+							snapshot.profileId,
+							snapshot.stockingKey,
+							snapshot.shoeKey);
+					}
 				}
 			}
 			else
 			{
 				InvalidateShapeFit();
 			}
-			const bool validatedSparsePersistedResult =
-				fitFromPersistedCache &&
-				fitWorkerResult != nullptr &&
-				std::ranges::any_of(
-					fitWorkerResult->parts,
-					[](const auto& a_part) {
-						return a_part.result.status ==
-						       ShapeFit::ShapeFitStatus::planned;
-					}) &&
-				std::ranges::all_of(
-					fitWorkerResult->parts,
-					[](const auto& a_part) {
-						return a_part.result.status !=
-						           ShapeFit::ShapeFitStatus::planned ||
-						       a_part
-							       .persistedSparseFinalVertices;
-					});
 			const bool skipShapeFitRevalidation =
-				validatedSparsePersistedResult ||
+				fitFromPersistedCache ||
 				(a_reason == "manual_mask_saved" &&
 				 fitCacheHit &&
 				 !fitFromPersistedCache &&
 				 fitWorkerResult != nullptr);
 			if (skipShapeFitRevalidation)
 			{
-				if (validatedSparsePersistedResult)
+				if (fitFromPersistedCache)
 				{
 					logger::debug(
-						"[UnknownShoeShapeFit] retained trusted sparse persisted result source='trusted_sparse_persisted' profile='{}' stocking='{}' shoe='{}'",
+						"[UnknownShoeShapeFit] retained validated persisted result profile='{}' stocking='{}' shoe='{}'",
 						snapshot.profileId,
 						snapshot.stockingKey,
 						snapshot.shoeKey);
@@ -8444,13 +10281,30 @@ namespace CosAdaptive::Clipping
 							nullptr,
 						shapeFitStrength);
 			}
+			if (savedShapeFitMorphRecoveryMatches &&
+			    fitWorkerResult == nullptr &&
+			    !fitPending)
+			{
+				logger::warn(
+					"[UnknownShoeShapeFit] saved Shape Fit final-geometry recovery could not start; cache replay unavailable, waiting for an explicit retry profile='{}' stocking='{}' shoe='{}'",
+					snapshot.profileId,
+					snapshot.stockingKey,
+					snapshot.shoeKey);
+				SetStatus(
+					"failed: saved auto-fit recovery could not replay on the final Morph geometry",
+					ShapeFitState::calibrationRequired,
+					clippingRequested ?
+						ClippingState::noShoeSurface :
+						ClippingState::disabled);
+				return;
+			}
 			const bool fitCalibrationRequired =
 				fitRequested &&
 				hasTargetFeet &&
 				fitSessionMode == ShapeFitSessionMode::none &&
 				!fitPending &&
 				fitWorkerResult == nullptr &&
-				!fitAutoStartAllowed;
+				!explicitShapeFitCalibration;
 			const auto started = std::chrono::steady_clock::now();
 			std::size_t plannedShapes = 0;
 			std::size_t hiddenTriangles = 0;
@@ -8613,6 +10467,37 @@ namespace CosAdaptive::Clipping
 						composedMask.hiddenTriangles;
 					activeManualRecord = &composedRecord;
 				}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				if (hasManualMask || manualSubdivision)
+				{
+					AutoFitDiagnostics::Event(
+						AutoFitDiagnostics::
+							PluginEvent::maskRecomposed,
+						std::format(
+							"shape={} appearance_present={} shoe_present={} appearance_hidden={} shoe_hidden={} appearance_restored={} shoe_restored={} shoe_restore_blocked={} stale_appearance={} stale_shoe={} manual_subdivision={}",
+							stocking.shapeName,
+							appearanceMask.present ? "yes" :
+													  "no",
+							shoeMask.present ? "yes" :
+												"no",
+							composedMask
+								.appearanceHidden,
+							composedMask.shoeHidden,
+							composedMask
+								.appearanceRestored,
+							composedMask.shoeRestored,
+							composedMask
+										.shoeRestoreBlocked ?
+								"yes" :
+								"no",
+							appearanceMask.stale ? "yes" :
+												   "no",
+							shoeMask.stale ? "yes" :
+											  "no",
+							manualSubdivision ? "yes" :
+												 "no"));
+				}
+#endif
 				manualHiddenTriangles +=
 					composedMask.appearanceHidden +
 					composedMask.shoeHidden;
@@ -8909,6 +10794,18 @@ namespace CosAdaptive::Clipping
 						fitResult->stats.maxPullObserved);
 				}
 			}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			if (fitShapes != 0 &&
+			    diagnosticManualFitArmed)
+			{
+				StartDiagnosticSession(
+					snapshot,
+					stockingObject->partClone.get(),
+					stockings,
+					"manual_worker_final");
+				diagnosticManualFitArmed = false;
+			}
+#endif
 			if (fitShapes != 0 &&
 			    !fitFromPersistedCache &&
 			    !shapeFitPersistentKey.empty())
@@ -9490,6 +11387,11 @@ namespace CosAdaptive::Clipping
 			const ClipMaskRecord* a_manualRecord,
 			std::string& a_reason)
 		{
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::applyPlanStarted,
+				a_stocking.shapeName);
+#endif
 			if (!a_stocking.geometry ||
 			    !a_stocking.skin ||
 			    !a_stocking.partition ||
@@ -9791,6 +11693,11 @@ namespace CosAdaptive::Clipping
 			applied.positionsFullPrecision =
 				a_stocking.positionsFullPrecision;
 			applied.subdivided = subdivided;
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			const bool diagnosticNewPristine =
+				!pristinePartitions.contains(
+					a_stocking.geometry.get());
+#endif
 			if (!pristinePartitions.contains(
 					a_stocking.geometry.get()))
 			{
@@ -9805,6 +11712,49 @@ namespace CosAdaptive::Clipping
 			}
 			active.push_back(std::move(applied));
 			a_stocking.skin->skinPartition = copiedPointer;
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+			if (diagnosticNewPristine)
+			{
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						pristineBaselineEstablished,
+					std::format(
+						"source=apply_plan shape={} partition={} vertex_count={}",
+						a_stocking.shapeName,
+						reinterpret_cast<std::uintptr_t>(
+							a_stocking
+								.partition
+								.get()),
+						a_stocking.vertexCount));
+			}
+			if (a_updateIndices || subdivided)
+			{
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						maskApplied,
+					std::format(
+						"shape={} update_indices={} subdivided={} hidden_triangles={} manual_record={}",
+						a_stocking.shapeName,
+						a_updateIndices ? "yes" :
+										  "no",
+						subdivided ? "yes" : "no",
+						subdivided ?
+							hiddenSubTriangles :
+							(a_updateIndices ?
+								 a_plan.hiddenTriangles
+									 .size() :
+								 0U),
+						a_manualRecord != nullptr ?
+							"yes" :
+							"no"));
+			}
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::applyPlanCommitted,
+				std::format(
+					"shape={} subdivided={}",
+					a_stocking.shapeName,
+					subdivided));
+#endif
 			return true;
 		}
 
@@ -10010,7 +11960,7 @@ namespace CosAdaptive::Clipping
 			return result;
 		}
 
-		bool ConsumeSavedShapeFitMorphReapply()
+		bool PrepareSavedShapeFitMorphRecovery()
 		{
 			if (!savedShapeFitMorphReapply.has_value())
 			{
@@ -10018,9 +11968,8 @@ namespace CosAdaptive::Clipping
 					"[UnknownShoeClipping] saved Shape Fit Morph reapply has no saved result to restore");
 				return false;
 			}
-			auto saved =
-				std::move(*savedShapeFitMorphReapply);
-			savedShapeFitMorphReapply.reset();
+			auto& saved =
+				*savedShapeFitMorphReapply;
 			const auto snapshot =
 				Manager::GetSingleton().GetSnapshot();
 			if (FoldAscii(saved.profileId) !=
@@ -10038,6 +11987,7 @@ namespace CosAdaptive::Clipping
 					snapshot.profileId,
 					snapshot.stockingKey,
 					snapshot.shoeKey);
+				savedShapeFitMorphReapply.reset();
 				return false;
 			}
 			const std::unordered_set<std::string>
@@ -10089,9 +12039,63 @@ namespace CosAdaptive::Clipping
 							"no");
 					continue;
 				}
+				if (entry.ours != nullptr &&
+				    current != entry.ours.get() &&
+				    PartitionsMatch(current, entry.ours.get()))
+				{
+					RE::NiPointer<RE::NiSkinPartition>
+						alreadyFitted;
+					alreadyFitted.reset(current);
+					RendererLock lock;
+					if (!lock ||
+					    entry.original == nullptr ||
+					    entry.skin->skinPartition.get() !=
+						    current)
+					{
+						logger::warn(
+							"[UnknownShoeClipping] saved Shape Fit Morph reapply skipped an already-fitted copy shape='{}' reason=deferred_restore_unavailable",
+							entry.shapeName);
+						continue;
+					}
+					entry.skin->skinPartition =
+						entry.original;
+					Retire(alreadyFitted);
+					current = entry.original.get();
+					logger::info(
+						"[UnknownShoeClipping] saved Shape Fit Morph recovery restored base from an already-fitted copy shape='{}'",
+						entry.shapeName);
+				}
+				RE::NiPointer<RE::NiSkinPartition>
+					currentPointer;
+				currentPointer.reset(current);
+				pristinePartitions[
+					entry.geometry.get()] =
+					PristinePartition{
+						entry.geometry,
+						entry.skin,
+						std::move(currentPointer),
+						entry.shapeName
+					};
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+				AutoFitDiagnostics::Event(
+					AutoFitDiagnostics::PluginEvent::
+						pristineBaselineEstablished,
+					std::format(
+						"source=saved_morph_recovery shape={} partition={}",
+						entry.shapeName,
+						reinterpret_cast<std::uintptr_t>(
+							current)));
+#endif
 				const auto trust =
-					current ==
-							entry.original.get() ?
+					entry.original != nullptr &&
+							(current ==
+									entry.original
+										.get() ||
+							 PartitionsMatch(
+								 current,
+								 entry
+									 .original
+									 .get())) ?
 						ShapeFit::GeometrySource::
 							restoredExact :
 						ShapeFit::GeometrySource::
@@ -10110,6 +12114,7 @@ namespace CosAdaptive::Clipping
 				logger::warn(
 					"[UnknownShoeClipping] saved Shape Fit Morph reapply found no compatible active shape shape_count={}",
 					saved.shapeNames.size());
+				savedShapeFitMorphReapply.reset();
 				return false;
 			}
 			for (auto iter = accepted.rbegin();
@@ -10121,8 +12126,9 @@ namespace CosAdaptive::Clipping
 					static_cast<std::ptrdiff_t>(
 						*iter));
 			}
+			saved.finalGeometryReady = true;
 			logger::info(
-				"[UnknownShoeClipping] saved Shape Fit Morph reapply accepted known Morph rebuild shapes={} profile='{}' stocking='{}' shoe='{}'",
+				"[UnknownShoeClipping] saved Shape Fit Morph recovery prepared from known Morph rebuild shapes={} profile='{}' stocking='{}' shoe='{}'",
 				accepted.size(),
 				saved.profileId,
 				saved.stockingKey,
@@ -10143,7 +12149,7 @@ namespace CosAdaptive::Clipping
 			}
 			else if (a_reapplySavedShapeFit)
 			{
-				(void)ConsumeSavedShapeFitMorphReapply();
+				(void)PrepareSavedShapeFitMorphRecovery();
 			}
 			if (!deferredStockingMeshBases.has_value() ||
 			    deferredStockingMeshBases->shapes.empty())
@@ -11549,28 +13555,9 @@ namespace CosAdaptive::Clipping
 				a_shoeKey);
 			return false;
 		}
-		m_impl->LoadShapeFitResultCache();
-		auto next = m_impl->shapeFitResultCache;
-		std::erase_if(
-			next,
-			[&](const auto& a_entry) {
-				const auto& existing =
-					a_entry.second;
-				return FoldAscii(existing.profileId) ==
-					       FoldAscii(record.profileId) &&
-				       FoldAscii(existing.stockingKey) ==
-					       FoldAscii(record.stockingKey) &&
-				       FoldAscii(existing.shoeKey) ==
-					       FoldAscii(record.shoeKey);
-			});
-		next[record.persistentKey] = record;
 		std::string error;
-		const auto path =
-			Manager::GetSingleton().ConfigDirectory() /
-			kShapeFitResultCacheFile;
-		if (!m_impl->SaveShapeFitResultCache(
-				next,
-				path,
+		if (!m_impl->StoreShapeFitResult(
+				record,
 				error))
 		{
 			logger::warn(
@@ -11578,7 +13565,6 @@ namespace CosAdaptive::Clipping
 				error);
 			return false;
 		}
-		m_impl->shapeFitResultCache = std::move(next);
 		auto committedRecord =
 			std::move(*m_impl->pendingShapeFitResult);
 		m_impl->pendingShapeFitResult.reset();
@@ -12362,8 +14348,9 @@ namespace CosAdaptive::Clipping
 				"shape_fit_precondition_failed");
 			return;
 		}
-		// Equipment changes, menu opens and ordinary geometry refreshes must
-		// not start a worker. Only an explicit calibration request arms it.
+		// Explicit calibration forces one fresh calculation. Normal equipment
+		// and node refreshes may reuse a saved result, but never start Shape
+		// Fit when the result is missing or incompatible.
 		m_impl->CancelPostLoadRecovery();
 		m_impl->ClearShapeFitSession();
 		m_impl->autoCalibrationTransaction.store(
@@ -12435,6 +14422,45 @@ namespace CosAdaptive::Clipping
 		{
 			return;
 		}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+		if (AutoFitDiagnostics::IsActive() &&
+		    a_reason == "player_node_update")
+		{
+			AutoFitDiagnostics::Event(
+				AutoFitDiagnostics::PluginEvent::
+					requestEvaluation,
+				"player_node_update observe_only_suppressed");
+			return;
+		}
+#endif
+		if (a_reason == "player_node_update")
+		{
+			m_impl->geometryCacheRefresh.store(true);
+		}
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+		AutoFitDiagnostics::Event(
+			AutoFitDiagnostics::PluginEvent::requestEvaluation,
+			a_reason);
+		const bool diagnosticIdentityBoundary =
+			a_reason == "equip" ||
+			a_reason == "post_load_game" ||
+			a_reason == "new_game" ||
+			a_reason == "barefoot_snapshot" ||
+			a_reason == "profile_changed" ||
+			a_reason == "profiles_reloaded" ||
+			a_reason == "shape_fit_tuning_changed";
+		if (diagnosticIdentityBoundary)
+		{
+			if (AutoFitDiagnostics::IsActive())
+			{
+				AutoFitDiagnostics::Stop(
+					std::string{ a_reason });
+			}
+			m_impl->diagnosticBaseline.reset();
+			m_impl->diagnosticLastStartedKey.clear();
+			m_impl->diagnosticManualFitArmed = false;
+		}
+#endif
 		if (a_reason == "equip" ||
 		    a_reason == "post_load_game")
 		{

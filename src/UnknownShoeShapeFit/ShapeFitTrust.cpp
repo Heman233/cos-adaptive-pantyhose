@@ -263,8 +263,11 @@ namespace CosAdaptive::ShapeFit
 		const MeshView* const a_shoeSurface,
 		const Clipping::PlannerConfig* const a_shoeConfig,
 		const bool a_useFlatConstraintBaseline,
-		const bool a_revalidateGeometry)
+		const bool a_revalidateGeometry,
+		const bool a_allowMissingFlatReference)
 	{
+		const bool missingFlatAllowed =
+			a_allowMissingFlatReference && a_flatVertices.empty();
 		if (!AllowsShapeFitInput(a_expectedProof.source))
 		{
 			return Reject("shape_fit_input_source_untrusted");
@@ -289,13 +292,18 @@ namespace CosAdaptive::ShapeFit
 		}
 		if (a_inputVertices.empty() ||
 		    a_inputTriangles.empty() ||
-		    a_flatVertices.size() != a_inputVertices.size() ||
+		    (!missingFlatAllowed &&
+		     a_flatVertices.size() != a_inputVertices.size()) ||
 		    a_expectedProof.inputVertices !=
 			    a_inputVertices.size() ||
 		    a_expectedProof.inputTriangles !=
 			    a_inputTriangles.size())
 		{
 			return Reject("shape_fit_input_proof_mismatch");
+		}
+		if (missingFlatAllowed && a_useFlatConstraintBaseline)
+		{
+			return Reject("shape_fit_flat_reference_missing");
 		}
 		for (const auto& vertex : a_inputVertices)
 		{
@@ -305,12 +313,15 @@ namespace CosAdaptive::ShapeFit
 					"shape_fit_input_non_finite");
 			}
 		}
-		for (const auto& vertex : a_flatVertices)
+		if (!missingFlatAllowed)
 		{
-			if (!Finite(vertex))
+			for (const auto& vertex : a_flatVertices)
 			{
-				return Reject(
-					"shape_fit_flat_reference_non_finite");
+				if (!Finite(vertex))
+				{
+					return Reject(
+						"shape_fit_flat_reference_non_finite");
+				}
 			}
 		}
 		for (const auto& triangle : a_inputTriangles)
@@ -323,14 +334,19 @@ namespace CosAdaptive::ShapeFit
 					"shape_fit_input_triangle_out_of_range");
 			}
 		}
+		const bool flatReferenceMatches =
+			missingFlatAllowed ?
+				a_expectedProof.flatReferenceFingerprint == 0 &&
+					a_resultProof.flatReferenceFingerprint == 0 :
+				a_expectedProof.flatReferenceFingerprint ==
+					FingerprintVertices(a_flatVertices);
 		if (a_expectedProof.topology !=
 			    Clipping::TopologySignature(
 				    a_inputVertices.size(),
 				    a_inputTriangles) ||
 		    a_expectedProof.inputVertexFingerprint !=
 			    FingerprintVertices(a_inputVertices) ||
-		    a_expectedProof.flatReferenceFingerprint !=
-			    FingerprintVertices(a_flatVertices))
+		    !flatReferenceMatches)
 		{
 			return Reject("shape_fit_input_proof_mismatch");
 		}

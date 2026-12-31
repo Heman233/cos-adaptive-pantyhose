@@ -1081,6 +1081,213 @@ namespace
 			"repeated calculation must have a stable output fingerprint");
 	}
 
+	void TestCachedDisplacementAppliesToMovedInput()
+	{
+		const auto original = Triangle(-0.2F);
+		const auto target = BilateralFoot();
+		const auto originalPlan =
+			PlanShapeFit(
+				original.View(),
+				target.View(),
+				BasicConfig());
+		Require(
+			originalPlan.status == ShapeFitStatus::planned,
+			"displacement fixture must produce a planned fit");
+
+		constexpr Vec3 translation{ 0.05F, -0.02F, 0.01F };
+		auto moved = original;
+		for (auto& vertex : moved.vertices)
+		{
+			vertex.x += translation.x;
+			vertex.y += translation.y;
+			vertex.z += translation.z;
+		}
+		auto reconstructed = moved.vertices;
+		for (std::size_t index = 0;
+		     index < original.vertices.size();
+		     ++index)
+		{
+			const auto& planned =
+				originalPlan.vertices[index];
+			const auto& source =
+				original.vertices[index];
+			const Vec3 displacement{
+				planned.x - source.x,
+				planned.y - source.y,
+				planned.z - source.z
+			};
+			reconstructed[index] = {
+				moved.vertices[index].x + displacement.x,
+				moved.vertices[index].y + displacement.y,
+				moved.vertices[index].z + displacement.z
+			};
+			const Vec3 expected{
+				planned.x + translation.x,
+				planned.y + translation.y,
+				planned.z + translation.z
+			};
+			const auto difference = Vec3{
+				reconstructed[index].x - expected.x,
+				reconstructed[index].y - expected.y,
+				reconstructed[index].z - expected.z
+			};
+			Require(
+				difference.x * difference.x +
+						difference.y * difference.y +
+						difference.z * difference.z <=
+					1.0e-10F,
+				"cached displacement must translate with a uniformly moved input");
+		}
+
+		const auto proof = MakeInputProof(
+			moved,
+			moved,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"moved-input");
+		auto result = originalPlan;
+		result.vertices = reconstructed;
+		const auto validation =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				ShapeFit::FingerprintVertices(
+					result.vertices),
+				result,
+				moved.vertices,
+				moved.triangles,
+				moved.vertices,
+				BasicConfig());
+		Require(
+			validation.valid &&
+				validation.finalVertices.size() ==
+					moved.vertices.size() &&
+				validation.finalNormals.size() ==
+					moved.vertices.size(),
+			"reapplying a displacement to a compatible moved input must regenerate normals and pass validation");
+	}
+
+	void TestCachedDisplacementReplaysWithoutFlatReference()
+	{
+		const auto original = Triangle(-0.2F);
+		const auto target = BilateralFoot();
+		const auto originalPlan =
+			PlanShapeFit(
+				original.View(),
+				target.View(),
+				BasicConfig());
+		Require(
+			originalPlan.status == ShapeFitStatus::planned,
+			"displacement fixture must produce a planned fit");
+		constexpr Vec3 translation{ 0.05F, -0.02F, 0.01F };
+		auto moved = original;
+		for (auto& vertex : moved.vertices)
+		{
+			vertex.x += translation.x;
+			vertex.y += translation.y;
+			vertex.z += translation.z;
+		}
+		auto reconstructed = moved.vertices;
+		for (std::size_t index = 0;
+		     index < original.vertices.size();
+		     ++index)
+		{
+			const auto& planned = originalPlan.vertices[index];
+			const auto& source = original.vertices[index];
+			reconstructed[index] = {
+				moved.vertices[index].x + planned.x - source.x,
+				moved.vertices[index].y + planned.y - source.y,
+				moved.vertices[index].z + planned.z - source.z
+			};
+		}
+		auto proof = MakeInputProof(
+			moved,
+			moved,
+			ShapeFit::GeometrySource::firstTakeover,
+			"shape",
+			"moved-input");
+		proof.flatReferenceFingerprint = 0;
+		auto result = originalPlan;
+		result.vertices = reconstructed;
+		const auto fingerprint =
+			ShapeFit::FingerprintVertices(result.vertices);
+		const auto replay =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				moved.vertices,
+				moved.triangles,
+				std::span<const Vec3>{},
+				BasicConfig(),
+				nullptr,
+				nullptr,
+				false,
+				true,
+				true);
+		Require(
+			replay.valid &&
+				replay.finalVertices.size() ==
+					moved.vertices.size(),
+			"format-4 displacement replay must validate without A_flat while keeping geometry constraints");
+		const auto missingFlatRejected =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				moved.vertices,
+				moved.triangles,
+				std::span<const Vec3>{},
+				BasicConfig(),
+				nullptr,
+				nullptr,
+				true,
+				true,
+				true);
+		Require(
+			!missingFlatRejected.valid &&
+				missingFlatRejected.reason ==
+					"shape_fit_flat_reference_missing",
+			"missing A_flat must not silently use an empty flat constraint baseline");
+		const auto normalRequired =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				fingerprint,
+				result,
+				moved.vertices,
+				moved.triangles,
+				std::span<const Vec3>{},
+				BasicConfig());
+		Require(
+			!normalRequired.valid,
+			"ordinary Shape Fit validation must still require A_flat");
+		auto unsafe = result;
+		unsafe.vertices[0].z += 5.0F;
+		const auto unsafeCheck =
+			ShapeFit::ValidateOutput(
+				proof,
+				proof,
+				ShapeFit::FingerprintVertices(unsafe.vertices),
+				unsafe,
+				moved.vertices,
+				moved.triangles,
+				std::span<const Vec3>{},
+				BasicConfig(),
+				nullptr,
+				nullptr,
+				false,
+				true,
+				true);
+		Require(
+			!unsafeCheck.valid &&
+				unsafeCheck.reason ==
+					"shape_fit_output_displacement_exceeds_limit",
+			"missing A_flat must not lower displacement safety gates");
+	}
+
 	void TestShapeFitResultAbiIdentityMatchesHeader()
 	{
 		const auto expected =
@@ -1995,6 +2202,8 @@ int main()
 	TestLegacyReferenceCacheUsesTheSameBoundaryStabilizer();
 	TestReferenceTransferRejectsNonIdenticalTargetTopology();
 	TestRepeatedShapeFitHasStableFingerprints();
+	TestCachedDisplacementAppliesToMovedInput();
+	TestCachedDisplacementReplaysWithoutFlatReference();
 	TestShapeFitResultAbiIdentityMatchesHeader();
 	TestRestoreTrustIsPerShape();
 	TestSameTopologyDifferentVerticesMissesCache();

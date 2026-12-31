@@ -22,6 +22,10 @@
 #include "SKEEModelUpdateBatch.h"
 #include "SKEEIntegration.h"
 
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+#include "AutoFitDiagnostics.h"
+#endif
+
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
 #include "CosAdaptive.h"
 #include "UnknownShoeClipping/ClippingRuntime.h"
@@ -158,6 +162,11 @@ auto SKEEIntegration::QueueModelUpdate(
     }
 
     const auto actorID = a_actor.GetFormID();
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+    CosAdaptive::AutoFitDiagnostics::Event(
+        CosAdaptive::AutoFitDiagnostics::PluginEvent::morphUpdate,
+        std::format("actor={:08X} model_update_requested", actorID));
+#endif
     bool enqueue = false;
     {
         std::scoped_lock lock{g_pendingModelUpdatesMutex};
@@ -185,6 +194,12 @@ auto SKEEIntegration::QueueModelUpdate(
         return false;
     }
 
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+    CosAdaptive::AutoFitDiagnostics::Event(
+        CosAdaptive::AutoFitDiagnostics::PluginEvent::skeemodelUpdateQueued,
+        std::format("actor={:08X}", actorID));
+#endif
+
     taskInterface->AddTask([actorID]() {
         SKEEPendingModelUpdate pending;
         {
@@ -199,6 +214,11 @@ auto SKEEIntegration::QueueModelUpdate(
 
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
         if (actor == nullptr || SKEEIntegration::GetSingleton().m_bodyMorph == nullptr) {
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+            CosAdaptive::AutoFitDiagnostics::Event(
+                CosAdaptive::AutoFitDiagnostics::PluginEvent::skeemodelUpdateExecuted,
+                actor == nullptr ? "actor_unavailable" : "skee_unavailable");
+#endif
 #ifdef COS_UNKNOWN_SHOE_CLIPPING_EXPERIMENT
             const std::string_view reason =
                 actor == nullptr ?
@@ -286,8 +306,17 @@ auto SKEEIntegration::QueueModelUpdate(
                 }
             });
 #endif
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+        CosAdaptive::AutoFitDiagnostics::Event(
+            CosAdaptive::AutoFitDiagnostics::PluginEvent::skeemodelUpdateExecuted,
+            std::format("actor={:08X} modelUpdated={}", actorID, modelUpdated));
+#endif
     });
     return true;
 }
 
 }  // namespace CosAdaptive
+
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+#include "AutoFitDiagnosticsSKEE.inl"
+#endif

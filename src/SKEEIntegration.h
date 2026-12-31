@@ -20,7 +20,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace RE {
 class Actor;
@@ -47,6 +50,15 @@ public:
     [[nodiscard]] auto GetNamespacedMorphValue(RE::Actor& a_actor,
                                                std::string_view a_morphName) const
         -> std::optional<float>;
+#ifdef COS_AUTO_FIT_DIAGNOSTIC_BUILD
+    [[nodiscard]] auto GetBodyMorphVersion() const noexcept -> std::uint32_t;
+    [[nodiscard]] auto GetAggregateMorphValue(RE::Actor& a_actor,
+                                              std::string_view a_morphName) const
+        -> std::optional<float>;
+    [[nodiscard]] auto GetMorphKeyValues(RE::Actor& a_actor,
+                                         std::string_view a_morphName) const
+        -> std::vector<std::pair<std::string, float>>;
+#endif
     [[nodiscard]] bool QueueModelUpdate(
         RE::Actor& a_actor,
         bool a_refreshCanvasAfterMorph = false,

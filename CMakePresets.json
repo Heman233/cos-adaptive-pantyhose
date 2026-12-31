@@ -46,6 +46,21 @@
         "COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS": "ON",
         "COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME": "ON"
       }
+    },
+    {
+      "name": "msvc-flatrim-diagnostic-release",
+      "displayName": "MSVC Release (read-only auto-fit diagnostics)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ENABLE_SKYRIM_SE": "ON",
+        "ENABLE_SKYRIM_AE": "ON",
+        "ENABLE_SKYRIM_VR": "OFF",
+        "COS_BUILD_SAFETY_TESTS": "ON",
+        "COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS": "ON",
+        "COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME": "ON",
+        "COS_BUILD_AUTO_FIT_DIAGNOSTICS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -56,6 +71,10 @@
     {
       "name": "msvc-flatrim-release",
       "configurePreset": "msvc-flatrim-release"
+    },
+    {
+      "name": "msvc-flatrim-diagnostic-release",
+      "configurePreset": "msvc-flatrim-diagnostic-release"
     }
   ]
 }

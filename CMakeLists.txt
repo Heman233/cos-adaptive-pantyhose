@@ -17,6 +17,15 @@ option(COS_BUILD_UNKNOWN_SHOE_CLIPPING_TOOLS
     "Build the offline unknown-shoe clipping planner, tests, and JSON probe" OFF)
 option(COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME
     "Build the isolated SE+AE runtime clipping experiment into the plugin" OFF)
+option(COS_BUILD_AUTO_FIT_DIAGNOSTICS
+    "Build the read-only experimental auto-fit diagnostic observer" OFF)
+
+if(COS_BUILD_AUTO_FIT_DIAGNOSTICS AND
+   NOT COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
+    message(FATAL_ERROR
+        "COS_BUILD_AUTO_FIT_DIAGNOSTICS requires "
+        "COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME")
+endif()
 
 if(ENABLE_SKYRIM_VR)
     message(FATAL_ERROR "CosAdaptivePantyhose does not target Skyrim VR")
@@ -297,6 +306,17 @@ if(COS_BUILD_UNKNOWN_SHOE_CLIPPING_RUNTIME)
     target_link_libraries(${PROJECT_NAME} PRIVATE
         cos_unknown_shoe_clipping_core
         d3d11
+    )
+endif()
+
+if(COS_BUILD_AUTO_FIT_DIAGNOSTICS)
+    target_sources(${PROJECT_NAME} PRIVATE
+        src/AutoFitDiagnostics.cpp
+        src/AutoFitDiagnostics.h
+        src/AutoFitDiagnosticsSKEE.inl
+    )
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        COS_AUTO_FIT_DIAGNOSTIC_BUILD=1
     )
 endif()
 

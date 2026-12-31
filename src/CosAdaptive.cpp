@@ -436,6 +436,67 @@ auto EvaluateChannel(const MorphChannel& a_channel, float a_heelElevation) -> fl
     return value < a_channel.min ? a_channel.min : (value > a_channel.max ? a_channel.max : value);
 }
 
+auto InferHeelElevationForChannels(
+    const std::vector<MorphChannel>& a_channels,
+    const std::unordered_map<std::string, float>& a_targets,
+    const std::optional<float> a_fallback) -> std::optional<float>
+{
+    struct Target {
+        const MorphChannel* channel;
+        float value;
+    };
+    std::vector<Target> targets;
+    for (const auto& channel : a_channels) {
+        const auto iter = a_targets.find(channel.name);
+        if (iter == a_targets.end() ||
+            !std::isfinite(iter->second) ||
+            channel.points.empty()) {
+            continue;
+        }
+        targets.push_back(Target{ &channel, iter->second });
+    }
+    if (targets.empty()) {
+        return a_fallback;
+    }
+    const float fallback =
+        a_fallback.has_value() && std::isfinite(*a_fallback) ?
+            *a_fallback :
+            0.0F;
+    const auto evaluateError = [&](const float a_elevation) {
+        double error = 0.0;
+        for (const auto& target : targets) {
+            const double delta =
+                static_cast<double>(EvaluateChannel(*target.channel, a_elevation)) -
+                static_cast<double>(target.value);
+            error += delta * delta;
+        }
+        return error;
+    };
+    float best = fallback;
+    double bestError = evaluateError(best);
+    constexpr float kMinimumElevation = -1.0F;
+    constexpr float kMaximumElevation = 2.0F;
+    constexpr float kElevationStep = 0.001F;
+    for (int step = 0;
+         step <= static_cast<int>(
+                     (kMaximumElevation - kMinimumElevation) /
+                     kElevationStep);
+         ++step) {
+        const float elevation =
+            kMinimumElevation +
+            static_cast<float>(step) * kElevationStep;
+        const auto error = evaluateError(elevation);
+        if (error + 1.0e-12 < bestError ||
+            (std::abs(error - bestError) <= 1.0e-12 &&
+             std::abs(elevation - fallback) <
+                 std::abs(best - fallback))) {
+            best = elevation;
+            bestError = error;
+        }
+    }
+    return best;
+}
+
 auto HasAnyToken(std::string_view a_haystack, const std::vector<std::string>& a_needles) -> bool
 {
     const auto haystack = CaseFoldAscii(a_haystack);
@@ -4960,6 +5021,7 @@ void Manager::AutoCalibrateCurrent()
                                         kNormal,
                                     false,
                                     false,
+                                    false,
                                     captureOwnershipToken);
                             if (applied) {
                                 runtime.SetFootReferenceState(
@@ -5295,6 +5357,7 @@ void Manager::AutoCalibrateCurrent()
                 clearedChannels,
                 false,
                 MorphWritePolicy::Intent::kNormal,
+                false,
                 false,
                 false,
                 autoCalibrationOwnershipToken);
@@ -5944,6 +6007,31 @@ auto Manager::SaveCurrent(
                 heelElevation =
                     m_pendingCalibrationHeight->heelElevation;
                 previewMatches = !channels.empty();
+                if (!m_pendingCalibrationHeight
+                         ->temporaryAppliedChannels
+                         .empty()) {
+                    std::unordered_map<std::string, float>
+                        calibratedChannels;
+                    for (const auto& channel :
+                         m_pendingCalibrationHeight
+                             ->temporaryAppliedChannels) {
+                        if (channel.managed) {
+                            calibratedChannels[channel.name] =
+                                channel.value;
+                        }
+                    }
+                    if (!calibratedChannels.empty()) {
+                        channels =
+                            std::move(calibratedChannels);
+                        previewMatches = true;
+                        heelElevation =
+                            InferHeelElevationForChannels(
+                                currentProfile.profile
+                                    ->channels,
+                                channels,
+                                heelElevation);
+                    }
+                }
             }
         }
         const bool morphRequested =

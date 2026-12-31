@@ -98,8 +98,12 @@ namespace CosAdaptive::ShapeFit
 		// Exact reference plans constrain against flat vertices. Use the same
 		// baseline for final validation instead of re-constraining the live pose.
 		const bool a_useFlatConstraintBaseline = false,
-		// Saved sparse results already passed geometry and shoe coverage
-		// checks before persistence. Reusing them across a pose change must
-		// not revalidate unchanged live boundary vertices against a new pose.
-		const bool a_revalidateGeometry = true);
+		// Legacy sparse absolute results may skip live boundary revalidation.
+		// Saved vertex displacements must keep this enabled against the new
+		// input pose and regenerate normals from the reconstructed output.
+		const bool a_revalidateGeometry = true,
+		// Saved format-4 displacements can be replayed without the flat
+		// reference. Geometry, displacement and shoe validation stay active;
+		// only the flat-baseline proof is replaced by the current base.
+		const bool a_allowMissingFlatReference = false);
 }
